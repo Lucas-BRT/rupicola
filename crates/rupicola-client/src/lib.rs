@@ -3,6 +3,7 @@
 //! Callers depend on the [`Api`] trait: [`HttpApi`] talks to a real backend and, with the
 //! `mock` feature, `MockApi` lets a test script the answers without one.
 
+use rupicola_api::CredentialId;
 use rupicola_api::{ProjectId, Sha256Hex};
 mod error;
 mod http;
@@ -88,7 +89,7 @@ pub trait Api: Send + Sync {
     async fn create_token(&self, token: &str, form: &NewCredential) -> Result<IssuedCredential>;
 
     /// Revokes one of the caller's sessions or machine tokens by its id.
-    async fn delete_token(&self, token: &str, id: &str) -> Result<()>;
+    async fn delete_token(&self, token: &str, id: &CredentialId) -> Result<()>;
 
     /// Who `token` belongs to.
     async fn me(&self, token: &str) -> Result<Me>;
@@ -436,7 +437,12 @@ pub trait Api: Send + Sync {
         form: &NewCredential,
     ) -> Result<IssuedCredential>;
 
-    async fn delete_device(&self, token: &str, project: &ProjectId, device: &str) -> Result<()>;
+    async fn delete_device(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        device: &CredentialId,
+    ) -> Result<()>;
 
     async fn deletion_policy(&self, token: &str, project: &ProjectId) -> Result<PolicyView>;
 

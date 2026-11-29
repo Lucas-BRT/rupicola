@@ -63,7 +63,8 @@ pub fn derive_json_schema(input: TokenStream) -> TokenStream {
 /// - `#[newtype(validate = path)]` — `path: fn(&str) -> Result<(), &'static str>`; replaces
 ///   the infallible conversions with `parse`/`TryFrom`/`FromStr` and a validating
 ///   `Deserialize` (so do not derive `Deserialize`)
-/// - `#[newtype(redact)]` — redacting `Debug` and no `Display` (so do not derive `Debug`)
+/// - `#[newtype(redact)]` — redacting `Debug` and no `Display` (so do not derive `Debug`);
+///   not bindable in queries unless `#[newtype(sql)]` is added
 /// - `#[newtype(numeric)]` — wraps an integer with `new`/`get`/`From`/`Display`/`FromStr`
 ///
 /// With the deriving crate's `sqlx` feature on, the wrapper also gets `Type` and `Encode`
@@ -197,6 +198,16 @@ mod tests {
         ));
         assert!(out.contains("[redacted]"));
         assert!(!out.contains("Display"));
+        assert!(!out.contains("Encode"));
+    }
+
+    #[test]
+    fn new_type_redacted_binds_only_when_asked() {
+        let out = expanded(&parse_quote!(
+            #[newtype(redact, sql)]
+            struct Digest(String);
+        ));
+        assert!(out.contains("Encode"));
     }
 
     #[test]

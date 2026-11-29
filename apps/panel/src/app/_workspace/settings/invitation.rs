@@ -27,7 +27,12 @@ async fn submit(panel: Arc<Panel>, account: Account, form: Invitation) -> PageRe
     }
     panel
         .api
-        .redeem_invite(&account.session, &Redeem { code: form.code })
+        .redeem_invite(
+            &account.session,
+            &Redeem {
+                code: form.code.into(),
+            },
+        )
         .await
         .map_err(|e| auth::api_error(&e))?;
     Ok(redirect("/projects"))

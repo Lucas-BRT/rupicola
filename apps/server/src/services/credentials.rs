@@ -17,7 +17,10 @@ use crate::{
     services::{access::require, auth::issue_session},
     state::AppState,
 };
+use rupicola_api::CredentialId;
+use rupicola_api::InviteCode;
 use rupicola_api::ProjectId;
+use rupicola_api::TokenDigest;
 use rupicola_api::{
     Credential, Invite, IssuedCredential, IssuedInvite, NewInvite, Project, Register, Role,
     SessionToken, TokenKind,
@@ -38,7 +41,7 @@ async fn issue(
 ) -> Result<IssuedCredential, ApiError> {
     let token = secret::token();
     let credential = Credential {
-        id: secret::digest(&token),
+        id: TokenDigest::of(token.as_str()).credential_id(),
         kind,
         label,
         project_id: project.cloned(),
@@ -95,7 +98,7 @@ pub async fn list_tokens(
 pub async fn delete_token(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &CredentialId,
 ) -> Result<(), ApiError> {
     let handle = principal.session_person()?;
     let mut tx = state.db.begin().await?;
@@ -147,7 +150,7 @@ pub async fn delete_device(
     state: &AppState,
     principal: &Principal,
     project: &ProjectId,
-    device: &str,
+    device: &CredentialId,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.session_person()?;
@@ -177,9 +180,9 @@ pub async fn create_invite(
     let actor = principal.session_person()?;
     let hours = i64::from(form.hours.unwrap_or(DEFAULT_INVITE_HOURS));
     check_invite_hours(hours)?;
-    let code = secret::token();
+    let code = secret::invite_code();
     let invite = Invite {
-        id: secret::digest(&code),
+        id: TokenDigest::of(code.as_str()).credential_id(),
         role: form.role,
         created_by: Some(actor.to_owned()),
         expires_at: now_ms() + hours * HOUR_MS,
@@ -211,7 +214,7 @@ pub async fn delete_invite(
     state: &AppState,
     principal: &Principal,
     project: &ProjectId,
-    invite: &str,
+    invite: &CredentialId,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.session_person()?;
@@ -234,10 +237,10 @@ pub async fn delete_invite(
 async fn take_invite(
     state: &AppState,
     db: &mut SqliteConnection,
-    code: &str,
+    code: &InviteCode,
 ) -> Result<InviteGrant, ApiError> {
     if let Some(grant) =
-        credentials::take_invite(db, &secret::digest(code.trim()), now_ms()).await?
+        credentials::take_invite(db, &TokenDigest::of(code.as_str().trim()), now_ms()).await?
     {
         return Ok(grant);
     }
@@ -280,7 +283,7 @@ pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, 
 pub async fn redeem(
     state: &AppState,
     principal: &Principal,
-    code: &str,
+    code: &InviteCode,
 ) -> Result<Project, ApiError> {
     let handle = principal.session_person()?;
     state.lockout.check(INVITE_LOCKOUT_KEY).await?;

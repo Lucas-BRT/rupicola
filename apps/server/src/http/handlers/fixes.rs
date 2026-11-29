@@ -682,7 +682,7 @@ mod tests {
             )
             .await,
         );
-        let machine = issued.token;
+        let machine = issued.token.into_inner();
         let override_body = format!(
             r#"{{"title":"Move route","problems":["{}"],"comparisons":[{{"label":"main","before":"{}","after":"{}"}}],"mismatch_override_reason":"Intentional route rename"}}"#,
             problem.id,

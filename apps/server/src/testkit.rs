@@ -175,7 +175,9 @@ pub fn header<'a>(response: &'a str, name: &str) -> Option<&'a str> {
 }
 
 pub fn token_of(response: &str) -> String {
-    json::<rupicola_api::SessionToken>(response).token
+    json::<rupicola_api::SessionToken>(response)
+        .token
+        .into_inner()
 }
 
 /// Creates an account directly in the database, as an invitation will.

@@ -9,6 +9,7 @@ use axum::{
     extract::FromRequestParts,
     http::{header, request::Parts},
 };
+use rupicola_api::SecretToken;
 
 /// What precedes the secret in an `Authorization` header.
 const BEARER_PREFIX: &str = "Bearer ";
@@ -23,7 +24,7 @@ impl FromRequestParts<Shared> for Principal {
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.strip_prefix(BEARER_PREFIX))
             .ok_or(ApiError::Unauthorized)?;
-        services::auth::principal(state, secret).await
+        services::auth::principal(state, &SecretToken::from(secret)).await
     }
 }
 

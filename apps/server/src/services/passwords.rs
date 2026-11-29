@@ -31,7 +31,7 @@ impl Passwords {
     pub fn new() -> anyhow::Result<Self> {
         Ok(Self {
             work: Arc::new(Semaphore::new(PASSWORD_WORKERS)),
-            dummy: hash(&secret::token())?,
+            dummy: hash(secret::token().as_str())?,
         })
     }
 

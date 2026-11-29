@@ -1,7 +1,7 @@
 //! Strongly typed wrappers shared by the backend and its clients.
 
 use crate::{JsonSchema, NewType};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
 /// A value that does not satisfy the invariant of the type being built from it.
@@ -55,6 +55,46 @@ impl Sha256Hex {
     }
 }
 
+/// A bearer secret, shown once. The server keeps only its [`TokenDigest`].
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, NewType)]
+#[serde(transparent)]
+#[newtype(redact)]
+pub struct SecretToken(String);
+
+/// An invitation code, shown once. Any text is accepted, so that a wrong code reaches the
+/// server and counts against the sign-up lockout.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, NewType)]
+#[serde(transparent)]
+#[newtype(redact)]
+pub struct InviteCode(String);
+
+/// The SHA-256 of a secret: what the server stores and compares.
+#[derive(Clone, PartialEq, Eq, Serialize, JsonSchema, NewType)]
+#[serde(transparent)]
+#[newtype(validate = sha256_hex, redact, sql)]
+pub struct TokenDigest(String);
+
+impl TokenDigest {
+    /// The digest of `secret`.
+    #[must_use]
+    pub fn of(secret: &str) -> Self {
+        Self(Sha256Hex::of(secret.as_bytes()).into_inner())
+    }
+
+    /// The public name of the credential or invitation this digest belongs to.
+    #[must_use]
+    pub fn credential_id(&self) -> CredentialId {
+        CredentialId(self.0.clone())
+    }
+}
+
+/// Names a stored credential or invitation, to list and revoke it. It is the secret's
+/// digest, so it does not reveal the secret.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema, NewType)]
+#[serde(transparent)]
+#[newtype(validate = sha256_hex)]
+pub struct CredentialId(String);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,6 +106,19 @@ mod tests {
             assert!(serde_json::from_str::<ProjectId>(bad).is_err());
         }
         assert!(ProjectId::parse("a".repeat(MAX_PROJECT_ID_LEN + 1)).is_err());
+    }
+
+    #[test]
+    fn secrets_never_show_in_debug_output() {
+        let text = "hunter2";
+        for shown in [
+            format!("{:?}", SecretToken::from(text)),
+            format!("{:?}", InviteCode::from(text)),
+            format!("{:?}", TokenDigest::of(text)),
+        ] {
+            assert!(shown.contains("[redacted]"), "{shown}");
+            assert!(!shown.contains(text), "{shown}");
+        }
     }
 
     #[test]

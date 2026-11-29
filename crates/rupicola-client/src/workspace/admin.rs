@@ -1,6 +1,7 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
+use rupicola_api::CredentialId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     AuditEvent, AuthSessionOps, Credential, Credentials, IssuedCredential, IssuedInvite,
@@ -53,7 +54,7 @@ impl<A: Api> TokenOps for WorkspaceClient<A> {
         self.api.create_token(&self.token, form).await
     }
 
-    async fn token_delete(&self, id: &str) -> Result<()> {
+    async fn token_delete(&self, id: &CredentialId) -> Result<()> {
         self.api.delete_token(&self.token, id).await
     }
 }
@@ -88,7 +89,7 @@ impl<A: Api> ProjectAdminOps for WorkspaceClient<A> {
         self.api.create_device(&self.token, project, form).await
     }
 
-    async fn device_delete(&self, project: &ProjectId, device: &str) -> Result<()> {
+    async fn device_delete(&self, project: &ProjectId, device: &CredentialId) -> Result<()> {
         self.api.delete_device(&self.token, project, device).await
     }
 

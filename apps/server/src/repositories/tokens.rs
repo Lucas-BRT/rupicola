@@ -1,5 +1,6 @@
 //! The `tokens` table: every credential, stored as the SHA-256 of its secret.
 
+use rupicola_api::TokenDigest;
 use sqlx::SqliteExecutor;
 
 /// The live token with a digest, and what its owner is.
@@ -14,7 +15,7 @@ pub struct Bearer {
 
 pub async fn bearer(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &TokenDigest,
     now: i64,
 ) -> sqlx::Result<Option<Bearer>> {
     sqlx::query_as(
@@ -28,7 +29,11 @@ pub async fn bearer(
     .await
 }
 
-pub async fn touch(db: impl SqliteExecutor<'_>, digest: &str, now: i64) -> sqlx::Result<()> {
+pub async fn touch(
+    db: impl SqliteExecutor<'_>,
+    digest: &TokenDigest,
+    now: i64,
+) -> sqlx::Result<()> {
     sqlx::query("UPDATE tokens SET last_used_at = ?1 WHERE digest = ?2")
         .bind(now)
         .bind(digest)
@@ -47,7 +52,7 @@ pub async fn purge_expired(db: impl SqliteExecutor<'_>, now: i64) -> sqlx::Resul
 
 pub async fn insert_session(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &TokenDigest,
     handle: &str,
     created_at: i64,
     expires_at: i64,
@@ -65,7 +70,7 @@ pub async fn insert_session(
     .map(drop)
 }
 
-pub async fn delete(db: impl SqliteExecutor<'_>, digest: &str) -> sqlx::Result<()> {
+pub async fn delete(db: impl SqliteExecutor<'_>, digest: &TokenDigest) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM tokens WHERE digest = ?1")
         .bind(digest)
         .execute(db)
@@ -77,7 +82,7 @@ pub async fn delete(db: impl SqliteExecutor<'_>, digest: &str) -> sqlx::Result<(
 pub async fn delete_other_sessions(
     db: impl SqliteExecutor<'_>,
     handle: &str,
-    keep: &str,
+    keep: &TokenDigest,
 ) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM tokens WHERE kind = 'session' AND handle = ?1 AND digest <> ?2")
         .bind(handle)

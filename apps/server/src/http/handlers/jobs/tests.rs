@@ -41,7 +41,7 @@ async fn device(port: u16, owner: &str) -> String {
     )
     .await;
     assert_eq!(status(&issued), StatusCode::CREATED, "{issued}");
-    json::<IssuedCredential>(&issued).token
+    json::<IssuedCredential>(&issued).token.into_inner()
 }
 
 async fn claim(port: u16, token: &str) -> String {

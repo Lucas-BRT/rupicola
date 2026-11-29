@@ -9,6 +9,7 @@ struct Opts {
     validate: Option<Path>,
     redact: bool,
     numeric: bool,
+    sql: bool,
 }
 
 fn parse_opts(input: &DeriveInput) -> syn::Result<Opts> {
@@ -22,6 +23,8 @@ fn parse_opts(input: &DeriveInput) -> syn::Result<Opts> {
                 opts.validate = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("redact") {
                 opts.redact = true;
+            } else if meta.path.is_ident("sql") {
+                opts.sql = true;
             } else if meta.path.is_ident("numeric") {
                 opts.numeric = true;
             } else {
@@ -193,7 +196,8 @@ fn sql(input: &DeriveInput, inner: &Type) -> TokenStream2 {
 pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream2> {
     let opts = parse_opts(input)?;
     let inner = inner_type(input)?;
-    let sql = sql(input, inner);
+    // A secret must not reach a query by accident, so a redacted wrapper has to ask.
+    let sql = (!opts.redact || opts.sql).then(|| sql(input, inner));
     if opts.numeric {
         let numeric = numeric(input, inner);
         return Ok(quote!(#numeric #sql));

@@ -14,7 +14,9 @@ async fn sign_in_through(api: &dyn Api) -> Result<String, ClientError> {
         handle: HANDLE.to_owned(),
         password: PASSWORD.to_owned(),
     };
-    api.sign_in(&form).await.map(|session| session.token)
+    api.sign_in(&form)
+        .await
+        .map(|session| session.token.into_inner())
 }
 
 #[tokio::test]
@@ -25,7 +27,7 @@ async fn a_test_scripts_the_answer_and_the_call_is_checked() {
         .times(1)
         .returning(|_| {
             Ok(SessionToken {
-                token: TOKEN.to_owned(),
+                token: rupicola_api::SecretToken::from(TOKEN),
                 expires_at: 0,
             })
         });

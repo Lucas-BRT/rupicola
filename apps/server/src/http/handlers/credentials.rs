@@ -11,6 +11,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
+use rupicola_api::CredentialId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     Credential, Invite, IssuedCredential, IssuedInvite, NewCredential, NewInvite, Project, Redeem,
@@ -34,7 +35,7 @@ handler!(
 
 handler!(
     /// `DELETE /v1/tokens/{id}`
-    no_content delete_token(id) => credentials::delete_token
+    no_content delete_token(id: CredentialId) => credentials::delete_token
 );
 
 /// `POST /v1/projects/{id}/devices`
@@ -56,7 +57,7 @@ handler!(
 
 handler!(
     /// `DELETE /v1/projects/{id}/devices/{device}`
-    no_content delete_device(project: ProjectId, device) => credentials::delete_device
+    no_content delete_device(project: ProjectId, device: CredentialId) => credentials::delete_device
 );
 
 handler!(
@@ -71,7 +72,7 @@ handler!(
 
 handler!(
     /// `DELETE /v1/projects/{id}/invites/{invite}`
-    no_content delete_invite(project: ProjectId, invite) => credentials::delete_invite
+    no_content delete_invite(project: ProjectId, invite: CredentialId) => credentials::delete_invite
 );
 
 handler!(
@@ -124,7 +125,7 @@ mod tests {
         )
         .await;
         assert_eq!(status(&issued), StatusCode::CREATED, "{issued}");
-        json::<IssuedInvite>(&issued).code
+        json::<IssuedInvite>(&issued).code.into_inner()
     }
 
     fn registration(code: &str, handle: &str) -> String {
@@ -258,7 +259,7 @@ mod tests {
             )
             .await,
         );
-        let machine = issued.token;
+        let machine = issued.token.into_inner();
 
         let me: Me = json(&call(port, "GET", "/v1/me", Some(&machine), None).await);
         assert_eq!(
@@ -320,7 +321,7 @@ mod tests {
             )
             .await,
         );
-        let device = issued.token;
+        let device = issued.token.into_inner();
 
         let me: Me = json(&call(port, "GET", "/v1/me", Some(&device), None).await);
         assert_eq!(

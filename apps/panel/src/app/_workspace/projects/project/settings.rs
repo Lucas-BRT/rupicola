@@ -153,7 +153,7 @@ async fn change_project_access(
                 .create_invite(&account.session, id, &NewInvite { role, hours: None })
                 .await
                 .map_err(|e| auth::api_error(&e))?;
-            Ok(Some(issued.code))
+            Ok(Some(issued.code.into_inner()))
         }
         "revoke-member" => {
             api.remove_member(&account.session, id, value)
@@ -175,10 +175,11 @@ async fn change_project_access(
                 )
                 .await
                 .map_err(|e| auth::api_error(&e))?;
-            Ok(Some(issued.token))
+            Ok(Some(issued.token.into_inner()))
         }
         "revoke-device" => {
-            api.delete_device(&account.session, id, value)
+            let device = value.parse().map_err(|_| StatusCode::NOT_FOUND)?;
+            api.delete_device(&account.session, id, &device)
                 .await
                 .map_err(|e| auth::api_error(&e))?;
             Ok(None)
@@ -299,7 +300,7 @@ mod tests {
             .returning(|_, _, form| {
                 Ok(IssuedCredential {
                     credential: Credential {
-                        id: "dev-1".to_owned(),
+                        id: rupicola_api::TokenDigest::of("dev-1").credential_id(),
                         kind: rupicola_api::TokenKind::Device,
                         project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                         label: form.label.clone(),
@@ -307,12 +308,16 @@ mod tests {
                         last_used_at: None,
                         expires_at: None,
                     },
-                    token: "rpk_dev_abc".to_owned(),
+                    token: rupicola_api::SecretToken::from("rpk_dev_abc"),
                 })
             });
         api.expect_delete_device()
             .times(1)
-            .withf(|tok, proj, dev| tok == "sess-1" && proj == "demo" && dev == "dev-1")
+            .withf(|tok, proj, dev| {
+                tok == "sess-1"
+                    && proj == "demo"
+                    && *dev == rupicola_api::TokenDigest::of("dev-1").credential_id()
+            })
             .returning(|_, _, _| Ok(()));
         let panel = Panel::for_test(api);
         let acc = test_account();
@@ -341,7 +346,13 @@ mod tests {
             &panel,
             &acc,
             &"demo".parse().unwrap(),
-            &action_form("revoke-device", "dev-1", ""),
+            &action_form(
+                "revoke-device",
+                rupicola_api::TokenDigest::of("dev-1")
+                    .credential_id()
+                    .as_str(),
+                "",
+            ),
         )
         .await
         .unwrap();

@@ -10,6 +10,8 @@ use crate::{
     repositories::{accounts, tokens},
     state::AppState,
 };
+use rupicola_api::SecretToken;
+use rupicola_api::TokenDigest;
 use rupicola_api::{Credentials, PasswordChange, SessionToken, Setup, TokenKind};
 use subtle::ConstantTimeEq;
 
@@ -21,11 +23,11 @@ const TOKEN_TOUCH_INTERVAL_MS: i64 = 60_000;
 const MAX_HANDLE_LEN: usize = 128;
 
 /// The owner of the live token whose secret is `secret`, and a note that it was used.
-pub async fn principal(state: &AppState, secret: &str) -> Result<Principal, ApiError> {
+pub async fn principal(state: &AppState, secret: &SecretToken) -> Result<Principal, ApiError> {
     if !secret::well_formed(secret) {
         return Err(ApiError::Unauthorized);
     }
-    let digest = secret::digest(secret);
+    let digest = TokenDigest::of(secret.as_str());
     let now = now_ms();
     let bearer = tokens::bearer(&state.db, &digest, now)
         .await?
@@ -79,7 +81,7 @@ pub async fn issue_session(state: &AppState, handle: &str) -> Result<SessionToke
     tokens::purge_expired(&state.db, created_at).await?;
     tokens::insert_session(
         &state.db,
-        &secret::digest(&token),
+        &TokenDigest::of(token.as_str()),
         handle,
         created_at,
         expires_at,
@@ -143,8 +145,9 @@ pub async fn setup(state: &AppState, form: Setup) -> Result<SessionToken, ApiErr
     let code_ok = match (&state.setup_code, form.code.as_deref()) {
         (Some(expected), Some(code)) => bool::from(
             expected
+                .as_str()
                 .as_bytes()
-                .ct_eq(secret::digest(code.trim()).as_bytes()),
+                .ct_eq(TokenDigest::of(code.trim()).as_str().as_bytes()),
         ),
         (Some(_), None) => false,
         (None, _) => state.open_setup,

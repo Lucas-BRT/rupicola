@@ -115,8 +115,8 @@ async fn devices_card(
                 <form method="post" action=(action) class="entry">
                     csrf(token: token)
                     <input type="hidden" name="action" value="revoke-device">
-                    <input type="hidden" name="value" value=(&dev.id)>
-                    <span><strong>(&dev.label)</strong><small class="mono">(&dev.id)</small></span>
+                    <input type="hidden" name="value" value=(dev.id.as_str())>
+                    <span><strong>(&dev.label)</strong><small class="mono">(dev.id.as_str())</small></span>
                     <button class="button button-danger" type="submit">"Revoke"</button>
                 </form>
             }

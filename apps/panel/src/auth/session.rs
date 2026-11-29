@@ -211,7 +211,7 @@ pub async fn register(
         panel
             .api
             .register(&Register {
-                code,
+                code: code.into(),
                 handle: handle.clone(),
                 password: form.password,
             })
@@ -244,7 +244,7 @@ fn start_session(panel: &Panel, session: &rupicola_api::SessionToken) -> Respons
     let mut response = redirect("/dashboard");
     response.headers_mut().append(
         header::SET_COOKIE,
-        cookie_header(panel, SESSION_COOKIE, &session.token, age),
+        cookie_header(panel, SESSION_COOKIE, session.token.as_str(), age),
     );
     response
         .headers_mut()

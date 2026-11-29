@@ -2,6 +2,7 @@
 
 use super::ApiError;
 use rupicola_api::ProjectId;
+use rupicola_api::TokenDigest;
 use rupicola_api::{Role, TokenKind};
 
 /// The verified owner of the bearer token on a request.
@@ -10,7 +11,7 @@ pub struct Principal {
     pub handle: Option<String>,
     pub admin: bool,
     pub project: Option<ProjectId>,
-    pub(crate) digest: String,
+    pub(crate) digest: TokenDigest,
 }
 
 impl Principal {
@@ -32,7 +33,7 @@ impl Principal {
 
     /// Identifies the credential, which tells two callers with the same name apart.
     pub fn key(&self) -> &str {
-        &self.digest
+        self.digest.as_str()
     }
 
     /// The name written in the audit trail for what this caller does.

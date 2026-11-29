@@ -93,7 +93,7 @@ async fn project_admin_device_ops_forward_requests() {
         .withf(|tok, proj| tok == "tok" && proj == "demo")
         .returning(|_, _| {
             Ok(vec![Credential {
-                id: "dev-1".to_owned(),
+                id: rupicola_api::TokenDigest::of("dev-1").credential_id(),
                 kind: TokenKind::Device,
                 project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                 label: "ci-runner".to_owned(),
@@ -108,7 +108,7 @@ async fn project_admin_device_ops_forward_requests() {
         .returning(|_, _, form| {
             Ok(IssuedCredential {
                 credential: Credential {
-                    id: "dev-2".to_owned(),
+                    id: rupicola_api::TokenDigest::of("dev-2").credential_id(),
                     kind: TokenKind::Device,
                     project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                     label: form.label.clone(),
@@ -116,12 +116,16 @@ async fn project_admin_device_ops_forward_requests() {
                     last_used_at: None,
                     expires_at: None,
                 },
-                token: "rpk_dev_secret".to_owned(),
+                token: rupicola_api::SecretToken::from("rpk_dev_secret"),
             })
         });
     mock.expect_delete_device()
         .times(1)
-        .withf(|tok, proj, dev| tok == "tok" && proj == "demo" && dev == "dev-1")
+        .withf(|tok, proj, dev| {
+            tok == "tok"
+                && proj == "demo"
+                && *dev == rupicola_api::TokenDigest::of("dev-1").credential_id()
+        })
         .returning(|_, _, _| Ok(()));
 
     let client = WorkspaceClient::new(mock, "tok");
@@ -144,7 +148,10 @@ async fn project_admin_device_ops_forward_requests() {
         .unwrap();
     assert_eq!(issued.token, "rpk_dev_secret");
     client
-        .device_delete(&rupicola_api::ProjectId::parse("demo").unwrap(), "dev-1")
+        .device_delete(
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            &rupicola_api::TokenDigest::of("dev-1").credential_id(),
+        )
         .await
         .unwrap();
 }

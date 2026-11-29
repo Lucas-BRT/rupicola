@@ -47,9 +47,6 @@ pub use text_enum::UnknownValue;
 pub use topics::*;
 pub use types::*;
 
-/// Placeholder used when formatting secret fields in `Debug` output.
-const REDACTED: &str = "[redacted]";
-
 /// Path prefix of every versioned API route.
 pub const PREFIX: &str = "/v1";
 
@@ -101,7 +98,7 @@ pub struct SetupStatus {
 /// A bearer token and when it stops working (Unix milliseconds).
 #[derive(Clone, Deserialize, Serialize)]
 pub struct SessionToken {
-    pub token: String,
+    pub token: SecretToken,
     pub expires_at: i64,
 }
 
@@ -475,32 +472,23 @@ pub struct NewInvite {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Invite {
     /// SHA-256 of the code; the code itself is shown only once.
-    pub id: String,
+    pub id: CredentialId,
     pub role: Role,
     pub created_by: Option<String>,
     pub expires_at: i64,
 }
 
 /// A new invitation: give `code` to the invitee.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct IssuedInvite {
-    pub code: String,
+    pub code: InviteCode,
     pub invite: Invite,
-}
-
-impl std::fmt::Debug for IssuedInvite {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IssuedInvite")
-            .field("code", &REDACTED)
-            .field("invite", &self.invite)
-            .finish()
-    }
 }
 
 /// `POST /v1/register`: create an account with an invitation code.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Register {
-    pub code: String,
+    pub code: InviteCode,
     pub handle: String,
     pub password: String,
 }
@@ -508,7 +496,7 @@ pub struct Register {
 /// `POST /v1/invites/redeem`: a signed-in person joins the inviting project.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Redeem {
-    pub code: String,
+    pub code: InviteCode,
 }
 
 /// `POST /v1/tokens` and `POST /v1/projects/{id}/devices`.
@@ -521,7 +509,7 @@ pub struct NewCredential {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Credential {
     /// SHA-256 of the secret; use it to revoke the credential.
-    pub id: String,
+    pub id: CredentialId,
     pub kind: TokenKind,
     pub label: String,
     pub project_id: Option<ProjectId>,
@@ -531,19 +519,10 @@ pub struct Credential {
 }
 
 /// A new credential: `token` is the bearer secret, shown only this once.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct IssuedCredential {
-    pub token: String,
+    pub token: SecretToken,
     pub credential: Credential,
-}
-
-impl std::fmt::Debug for IssuedCredential {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IssuedCredential")
-            .field("token", &REDACTED)
-            .field("credential", &self.credential)
-            .finish()
-    }
 }
 
 /// Availability and OS install guidance for one capture backend on the host.
@@ -600,7 +579,7 @@ mod tests {
         let issued = IssuedInvite {
             code: SECRET_CODE.into(),
             invite: Invite {
-                id: "inv-id".into(),
+                id: TokenDigest::of("invite").credential_id(),
                 role: Role::Reviewer,
                 created_by: Some("owner".into()),
                 expires_at: SAMPLE_EXPIRY_MS,
@@ -608,7 +587,7 @@ mod tests {
         };
         let debug = format!("{issued:?}");
         assert!(!debug.contains(SECRET_CODE));
-        assert!(debug.contains(REDACTED));
+        assert!(debug.contains("[redacted]"));
     }
 
     #[test]
@@ -619,7 +598,7 @@ mod tests {
         let issued = IssuedCredential {
             token: SECRET_TOKEN.into(),
             credential: Credential {
-                id: "cred-id".into(),
+                id: TokenDigest::of("credential").credential_id(),
                 kind: TokenKind::Machine,
                 label: "ci".into(),
                 project_id: None,
@@ -630,6 +609,6 @@ mod tests {
         };
         let debug = format!("{issued:?}");
         assert!(!debug.contains(SECRET_TOKEN));
-        assert!(debug.contains(REDACTED));
+        assert!(debug.contains("[redacted]"));
     }
 }

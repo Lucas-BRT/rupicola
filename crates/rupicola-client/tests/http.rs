@@ -52,7 +52,7 @@ fn error(status: StatusCode, code: &str, message: &str) -> (StatusCode, Json<Err
 
 fn credential() -> Credential {
     Credential {
-        id: TOKEN_ID.to_owned(),
+        id: id_of(TOKEN_ID),
         kind: TokenKind::Machine,
         label: TOKEN_LABEL.to_owned(),
         project_id: None,
@@ -93,6 +93,11 @@ const INVITE_CODE: &str = "invite-code";
 const MACHINE_TOKEN: &str = "machine-secret";
 const TOKEN_LABEL: &str = "laptop";
 const TOKEN_ID: &str = "digest-1";
+
+/// The id of the fixture credential named `name`.
+fn id_of(name: &str) -> rupicola_api::CredentialId {
+    rupicola_api::TokenDigest::of(name).credential_id()
+}
 const AUDIT_EVENT: &str = "member-added";
 const WRONG_PASSWORD_MESSAGE: &str = "the current password is incorrect";
 
@@ -215,9 +220,9 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/invites",
             post(|Json(form): Json<NewInvite>| async move {
                 Json(IssuedInvite {
-                    code: INVITE_CODE.to_owned(),
+                    code: rupicola_api::InviteCode::from(INVITE_CODE),
                     invite: Invite {
-                        id: "digest".to_owned(),
+                        id: id_of("digest"),
                         role: form.role,
                         created_by: None,
                         expires_at: 0,
@@ -248,7 +253,7 @@ fn access_routes() -> Router {
             get(|| async { Json(vec![credential()]) }).post(
                 |Json(form): Json<NewCredential>| async move {
                     Json(IssuedCredential {
-                        token: MACHINE_TOKEN.to_owned(),
+                        token: rupicola_api::SecretToken::from(MACHINE_TOKEN),
                         credential: Credential {
                             label: form.label,
                             ..credential()
@@ -260,7 +265,7 @@ fn access_routes() -> Router {
         .route(
             "/v1/tokens/{id}",
             delete(|Path(id): Path<String>| async move {
-                if id == TOKEN_ID {
+                if id == id_of(TOKEN_ID).as_str() {
                     StatusCode::NO_CONTENT
                 } else {
                     StatusCode::NOT_FOUND
@@ -329,7 +334,7 @@ async fn serve() -> (HttpApi, Arc<AtomicUsize>) {
             post(|Json(form): Json<Credentials>| async move {
                 if form.password == PASSWORD {
                     Ok(Json(SessionToken {
-                        token: TOKEN.to_owned(),
+                        token: rupicola_api::SecretToken::from(TOKEN),
                         expires_at: 0,
                     }))
                 } else {
@@ -501,9 +506,9 @@ async fn machine_tokens_are_issued_listed_and_revoked() {
     assert_eq!(issued.token, MACHINE_TOKEN);
     assert_eq!(issued.credential.label, "ci");
     assert_eq!(api.tokens(TOKEN).await.unwrap(), vec![credential()]);
-    api.delete_token(TOKEN, TOKEN_ID).await.unwrap();
+    api.delete_token(TOKEN, &id_of(TOKEN_ID)).await.unwrap();
     assert_eq!(
-        api.delete_token(TOKEN, "missing").await.err(),
+        api.delete_token(TOKEN, &id_of("missing")).await.err(),
         Some(ClientError::NotFound)
     );
 }
@@ -538,7 +543,7 @@ async fn an_invitation_is_issued_and_redeemed() {
         api.redeem_invite(
             TOKEN,
             &Redeem {
-                code: "wrong".to_owned()
+                code: rupicola_api::InviteCode::from("wrong")
             }
         )
         .await

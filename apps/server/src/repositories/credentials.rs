@@ -1,14 +1,17 @@
 //! Credentials other than sessions in the `tokens` table, and the `invites` table.
 
 use crate::{domain::ApiError, repositories::corrupt};
+use rupicola_api::CredentialId;
 use rupicola_api::ProjectId;
+use rupicola_api::TokenDigest;
 use rupicola_api::{Credential, Invite, TokenKind};
 use sqlx::SqliteExecutor;
 
 /// A `tokens` row, as shown to its owner.
 #[derive(sqlx::FromRow)]
 struct CredentialRow {
-    digest: String,
+    #[sqlx(try_from = "String")]
+    digest: CredentialId,
     kind: String,
     label: String,
     project_id: Option<String>,
@@ -34,7 +37,8 @@ impl CredentialRow {
 /// An `invites` row.
 #[derive(sqlx::FromRow)]
 struct InviteRow {
-    digest: String,
+    #[sqlx(try_from = "String")]
+    digest: CredentialId,
     role: String,
     created_by: Option<String>,
     expires_at: i64,
@@ -120,7 +124,7 @@ pub async fn devices(
 /// Revokes one of a person's credentials, returning its label.
 pub async fn delete_of_person(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &CredentialId,
     handle: &str,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("DELETE FROM tokens WHERE digest = ?1 AND handle = ?2 RETURNING label")
@@ -133,7 +137,7 @@ pub async fn delete_of_person(
 /// Revokes one of a project's devices, returning its label.
 pub async fn delete_device(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &CredentialId,
     project: &ProjectId,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar(
@@ -186,7 +190,7 @@ pub async fn invites(
 /// Withdraws an invitation; `false` when there was none.
 pub async fn delete_invite(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &CredentialId,
     project: &ProjectId,
 ) -> sqlx::Result<bool> {
     let removed = sqlx::query("DELETE FROM invites WHERE digest = ?1 AND project_id = ?2")
@@ -201,7 +205,7 @@ pub async fn delete_invite(
 /// Consumes a live invitation, returning what it grants.
 pub async fn take_invite(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
+    digest: &TokenDigest,
     now: i64,
 ) -> sqlx::Result<Option<InviteGrant>> {
     sqlx::query_as(

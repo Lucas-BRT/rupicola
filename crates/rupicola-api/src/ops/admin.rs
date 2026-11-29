@@ -2,10 +2,10 @@
 
 use super::{ArtifactBytes, OpsBase};
 use crate::{
-    AuditEvent, Capture, Credential, Credentials, IssuedCredential, IssuedInvite, LimitSettings,
-    LimitValue, Member, Missing, MissingQuery, NewCredential, NewInvite, PasswordChange,
-    PolicyView, Project, ProjectId, Redeem, Register, SessionToken, Setup, Sha256Hex,
-    record::CaptureRecord,
+    AuditEvent, Capture, Credential, CredentialId, Credentials, IssuedCredential, IssuedInvite,
+    LimitSettings, LimitValue, Member, Missing, MissingQuery, NewCredential, NewInvite,
+    PasswordChange, PolicyView, Project, ProjectId, Redeem, Register, SessionToken, Setup,
+    Sha256Hex, record::CaptureRecord,
 };
 use async_trait::async_trait;
 
@@ -57,7 +57,7 @@ pub trait AuthSessionOps: OpsBase {
 pub trait TokenOps: OpsBase {
     async fn token_list(&self) -> Result<Vec<Credential>, Self::Error>;
     async fn token_create(&self, form: &NewCredential) -> Result<IssuedCredential, Self::Error>;
-    async fn token_delete(&self, id: &str) -> Result<(), Self::Error>;
+    async fn token_delete(&self, id: &CredentialId) -> Result<(), Self::Error>;
 }
 
 /// Project membership, devices, invitations, limits, deletion policy, and audit trail administration.
@@ -77,7 +77,11 @@ pub trait ProjectAdminOps: OpsBase {
         project: &ProjectId,
         form: &NewCredential,
     ) -> Result<IssuedCredential, Self::Error>;
-    async fn device_delete(&self, project: &ProjectId, device: &str) -> Result<(), Self::Error>;
+    async fn device_delete(
+        &self,
+        project: &ProjectId,
+        device: &CredentialId,
+    ) -> Result<(), Self::Error>;
     async fn deletion_policy_get(&self, project: &ProjectId) -> Result<PolicyView, Self::Error>;
     async fn deletion_policy_set(
         &self,

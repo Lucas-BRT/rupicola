@@ -1,3 +1,4 @@
+use rupicola_api::CredentialId;
 use rupicola_api::{ProjectId, Sha256Hex};
 mod transport;
 
@@ -77,10 +78,10 @@ impl Api for HttpApi {
         self.post_json(token, "/tokens", form).await
     }
 
-    async fn delete_token(&self, token: &str, id: &str) -> Result<()> {
+    async fn delete_token(&self, token: &str, id: &CredentialId) -> Result<()> {
         Self::send(self.request(
             Method::DELETE,
-            &format!("/tokens/{}", encode_segment(id)),
+            &format!("/tokens/{}", encode_segment(id.as_str())),
             Some(token),
         ))
         .await
@@ -962,13 +963,18 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn delete_device(&self, token: &str, project: &ProjectId, device: &str) -> Result<()> {
+    async fn delete_device(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        device: &CredentialId,
+    ) -> Result<()> {
         self.delete_empty(
             token,
             &format!(
                 "/projects/{}/devices/{}",
                 encode_segment(project.as_str()),
-                encode_segment(device)
+                encode_segment(device.as_str())
             ),
         )
         .await

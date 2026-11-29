@@ -6,6 +6,7 @@ use crate::{
     storage::blobs::Blobs,
 };
 use anyhow::Context;
+use rupicola_api::TokenDigest;
 use sqlx::SqlitePool;
 use std::{path::Path, sync::Arc};
 
@@ -17,7 +18,7 @@ pub struct AppState {
     pub passwords: Passwords,
     pub lockout: Lockout,
     /// SHA-256 of the setup code that may create the first administrator, if set.
-    pub setup_code: Option<String>,
+    pub setup_code: Option<TokenDigest>,
     /// Whether the first administrator may be created without a setup code
     /// (only while listening on loopback).
     pub open_setup: bool,
@@ -74,7 +75,7 @@ impl AppState {
             blobs,
             passwords: Passwords::new()?,
             lockout: Lockout::default(),
-            setup_code: setup_code.map(crate::domain::secret::digest),
+            setup_code: setup_code.map(TokenDigest::of),
             open_setup,
             limits,
             cited_deletion: std::sync::atomic::AtomicBool::new(true),
