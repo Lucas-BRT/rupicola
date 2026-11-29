@@ -1,6 +1,7 @@
 //! `/tokens`, `/projects/{id}/devices`, `/projects/{id}/invites`, `/register` and
 //! `/invites/redeem`.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::credentials,
@@ -20,7 +21,7 @@ use rupicola_api::{
 pub async fn create_token(
     State(state): State<Shared>,
     principal: Principal,
-    Json(form): Json<NewCredential>,
+    ApiJson(form): ApiJson<NewCredential>,
 ) -> Result<(StatusCode, Json<IssuedCredential>), ApiError> {
     let issued = credentials::create_token(&state, &principal, &form.label).await?;
     Ok((StatusCode::CREATED, Json(issued)))
@@ -41,7 +42,7 @@ pub async fn create_device(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(form): Json<NewCredential>,
+    ApiJson(form): ApiJson<NewCredential>,
 ) -> Result<(StatusCode, Json<IssuedCredential>), ApiError> {
     let project = crate::http::extract::segment(&project)?;
     let issued = credentials::create_device(&state, &principal, &project, &form.label).await?;
@@ -82,7 +83,7 @@ handler!(
 pub async fn redeem(
     State(state): State<Shared>,
     principal: Principal,
-    Json(form): Json<Redeem>,
+    ApiJson(form): ApiJson<Redeem>,
 ) -> Result<Json<Project>, ApiError> {
     credentials::redeem(&state, &principal, &form.code)
         .await

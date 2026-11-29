@@ -1,5 +1,6 @@
 //! `/projects` and `/projects/{id}`: the projects, their members and their audit trail.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::projects,
@@ -33,7 +34,7 @@ pub async fn update(
     State(state): State<Shared>,
     principal: Principal,
     Path(id): Path<String>,
-    Json(form): Json<ProjectUpdate>,
+    ApiJson(form): ApiJson<ProjectUpdate>,
 ) -> Result<Json<Project>, ApiError> {
     let id = crate::http::extract::segment(&id)?;
     projects::rename(&state, &principal, &id, &form.label)
@@ -56,7 +57,7 @@ pub async fn put_member(
     State(state): State<Shared>,
     principal: Principal,
     Path((id, handle)): Path<(String, String)>,
-    Json(form): Json<MemberRole>,
+    ApiJson(form): ApiJson<MemberRole>,
 ) -> Result<Json<Member>, ApiError> {
     let id = crate::http::extract::segment(&id)?;
     projects::put_member(&state, &principal, &id, &handle.into(), form.role)

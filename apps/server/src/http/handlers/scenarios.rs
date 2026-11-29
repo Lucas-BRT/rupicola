@@ -1,5 +1,6 @@
 //! `/projects/{id}/scenarios` handlers.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::scenarios,
@@ -18,7 +19,7 @@ pub async fn put(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(scenario): Json<Scenario>,
+    ApiJson(scenario): ApiJson<Scenario>,
 ) -> Result<(StatusCode, Json<ScenarioVersion>), ApiError> {
     let project = crate::http::extract::segment(&project)?;
     let (version, created) = scenarios::put(&state, &principal, &project, &scenario).await?;

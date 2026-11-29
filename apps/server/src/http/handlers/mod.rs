@@ -68,7 +68,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, $b).await.map(axum::Json)
@@ -80,7 +80,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
@@ -94,7 +94,7 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $svc(&state, &principal, &$b).await.map(axum::Json)
         }
@@ -105,7 +105,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b).await.map(axum::Json)
@@ -117,7 +117,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
@@ -144,7 +144,7 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $svc(&state, &principal, $b)
                 .await
@@ -157,7 +157,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, $b)
@@ -171,7 +171,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b)
@@ -196,7 +196,7 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
             $svc(&state, &principal, $b).await?;
             Ok(axum::http::StatusCode::NO_CONTENT)
@@ -208,7 +208,7 @@ macro_rules! handler {
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
             $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b).await?;
@@ -246,7 +246,7 @@ macro_rules! handler {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $svc(&state, $b)
                 .await

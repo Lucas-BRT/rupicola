@@ -1,5 +1,6 @@
 //! `PUT /projects/{id}/captures/{capture}`: publishing a capture record.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::publish::{Published, publish},
@@ -18,7 +19,7 @@ pub async fn put(
     State(state): State<Shared>,
     principal: Principal,
     Path((project, id)): Path<(String, String)>,
-    Json(record): Json<CaptureRecord>,
+    ApiJson(record): ApiJson<CaptureRecord>,
 ) -> Result<(StatusCode, Json<Capture>), ApiError> {
     let project = crate::http::extract::segment(&project)?;
     Ok(

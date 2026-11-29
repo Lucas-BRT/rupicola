@@ -1,5 +1,6 @@
 //! `/projects/{id}/jobs` and `/jobs/{id}` handlers.
 
+use crate::http::extract::ApiQuery;
 use crate::{
     domain::{ApiError, Principal},
     services::jobs,
@@ -7,7 +8,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -32,7 +33,7 @@ pub async fn list(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Query(query): Query<ListQuery>,
+    ApiQuery(query): ApiQuery<ListQuery>,
 ) -> Result<Json<Vec<Job>>, ApiError> {
     let project = crate::http::extract::segment(&project)?;
     jobs::list(&state, &principal, &project, query.open)

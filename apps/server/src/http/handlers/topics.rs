@@ -1,5 +1,6 @@
 //! `/projects/{id}/topics` and `/topics/{id}`: a project's topic tree and what is filed in it.
 
+use crate::http::extract::{ApiJson, ApiQuery};
 use crate::{
     domain::{ApiError, Principal},
     services::topics,
@@ -7,7 +8,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::StatusCode,
 };
 use rupicola_api::{
@@ -25,7 +26,7 @@ pub async fn create(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(form): Json<NewTopic>,
+    ApiJson(form): ApiJson<NewTopic>,
 ) -> Result<(StatusCode, Json<Topic>), ApiError> {
     let project = crate::http::extract::segment(&project)?;
     let (topic, made) = topics::create(&state, &principal, &project, &form).await?;
@@ -42,7 +43,7 @@ pub async fn rename(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Json(form): Json<TopicRename>,
+    ApiJson(form): ApiJson<TopicRename>,
 ) -> Result<Json<Topic>, ApiError> {
     topics::rename(&state, &principal, &topic, &form.name, form.generation)
         .await
@@ -65,7 +66,7 @@ pub async fn remove(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Query(removal): Query<Removal>,
+    ApiQuery(removal): ApiQuery<Removal>,
 ) -> Result<StatusCode, ApiError> {
     topics::remove(&state, &principal, &topic, removal.recursive).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -82,7 +83,7 @@ pub async fn captures(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Query(listing): Query<Listing>,
+    ApiQuery(listing): ApiQuery<Listing>,
 ) -> Result<Json<Vec<CaptureSummary>>, ApiError> {
     topics::captures(&state, &principal, &topic, listing.direct)
         .await

@@ -1,5 +1,6 @@
 //! `/captures/{id}/parents`, `/captures/{id}/lineage` and `/captures/{a}/compare/{b}`.
 
+use crate::http::extract::ApiQuery;
 use crate::{
     domain::{ApiError, Principal},
     services::lineage,
@@ -7,7 +8,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
 };
 use rupicola_api::{CaptureDiff, CaptureId, Lineage, LineageGraph, ParentsEdit};
 
@@ -22,7 +23,7 @@ pub async fn graph(
     State(state): State<Shared>,
     principal: Principal,
     Path(capture): Path<String>,
-    Query(reach): Query<Reach>,
+    ApiQuery(reach): ApiQuery<Reach>,
 ) -> Result<Json<LineageGraph>, ApiError> {
     let capture = crate::http::extract::segment(&capture)?;
     lineage::graph(&state, &principal, &capture, reach.depth)
