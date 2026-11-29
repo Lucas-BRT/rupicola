@@ -2,11 +2,13 @@
 //!
 //! - [`RowInto`]: generates `From<Row>` / `TryFrom<Row>` conversions for SQLite row structs.
 //! - [`JsonSchema`]: generates `rupicola_api::JsonSchema` implementations for API DTOs.
+//! - [`NewType`]: generates the accessors, conversions and validation of a wrapper type.
 //! - [`McpTools`]: generates `Call::catalog()`, `Call::TOOL_NAMES`, and `Call::run()` from the
 //!   `Call` enum so MCP tool schemas, descriptions, and dispatch stay in one place.
 
 mod json_schema;
 mod mcp_tools;
+mod newtype;
 mod row_into;
 
 use proc_macro::TokenStream;
@@ -53,6 +55,24 @@ pub fn derive_json_schema(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Generates the boilerplate of a one-field wrapper. Pair it with `#[serde(transparent)]`.
+///
+/// By default the struct wraps a `String` and converts infallibly from strings.
+///
+/// Struct attributes:
+/// - `#[newtype(validate = path)]` — `path: fn(&str) -> Result<(), &'static str>`; replaces
+///   the infallible conversions with `parse`/`TryFrom`/`FromStr` and a validating
+///   `Deserialize` (so do not derive `Deserialize`)
+/// - `#[newtype(redact)]` — redacting `Debug` and no `Display` (so do not derive `Debug`)
+/// - `#[newtype(numeric)]` — wraps an integer with `new`/`get`/`From`/`Display`/`FromStr`
+#[proc_macro_derive(NewType, attributes(newtype))]
+pub fn derive_new_type(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    newtype::expand(&input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Generates `catalog()`, `TOOL_NAMES`, and `run()` on the MCP `Call` enum.
 ///
 /// Each variant must carry:
@@ -73,7 +93,7 @@ pub fn derive_mcp_tools(input: TokenStream) -> TokenStream {
 
 #[cfg(test)]
 mod tests {
-    use super::{json_schema, mcp_tools, row_into};
+    use super::{json_schema, mcp_tools, newtype, row_into};
     use syn::parse_quote;
 
     #[test]
@@ -135,5 +155,74 @@ mod tests {
             }
         };
         assert!(mcp_tools::expand(&input).is_err());
+    }
+
+    fn expanded(input: &syn::DeriveInput) -> String {
+        newtype::expand(input).unwrap().to_string()
+    }
+
+    #[test]
+    fn new_type_plain_string_converts_infallibly() {
+        let out = expanded(&parse_quote!(
+            struct Id(String);
+        ));
+        assert!(out.contains("fn as_str"));
+        assert!(out.contains("Infallible"));
+        assert!(out.contains("Display for Id"));
+        assert!(!out.contains("Deserialize"));
+    }
+
+    #[test]
+    fn new_type_validated_only_converts_fallibly() {
+        let out = expanded(&parse_quote!(
+            #[newtype(validate = check)]
+            struct Id(String);
+        ));
+        assert!(out.contains("fn parse"));
+        assert!(out.contains("Deserialize < 'de > for Id"));
+        assert!(!out.contains("convert :: From <"));
+        assert!(!out.contains("Infallible"));
+    }
+
+    #[test]
+    fn new_type_redacted_has_debug_and_no_display() {
+        let out = expanded(&parse_quote!(
+            #[newtype(redact)]
+            struct Secret(String);
+        ));
+        assert!(out.contains("[redacted]"));
+        assert!(!out.contains("Display"));
+    }
+
+    #[test]
+    fn new_type_numeric_wraps_integers() {
+        let out = expanded(&parse_quote!(
+            #[newtype(numeric)]
+            struct Millis(i64);
+        ));
+        assert!(out.contains("fn get"));
+        assert!(!out.contains("fn as_str"));
+    }
+
+    #[test]
+    fn new_type_rejects_other_shapes() {
+        let input = parse_quote!(
+            struct Pair(String, String);
+        );
+        assert!(newtype::expand(&input).is_err());
+    }
+
+    #[test]
+    fn json_schema_accepts_one_field_tuple_structs() {
+        for input in [
+            parse_quote!(
+                struct Id(String);
+            ),
+            parse_quote!(
+                struct Millis(i64);
+            ),
+        ] {
+            assert!(json_schema::expand(&input).is_ok());
+        }
     }
 }

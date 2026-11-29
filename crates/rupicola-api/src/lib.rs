@@ -27,6 +27,7 @@ mod scenarios;
 pub mod schema;
 mod selections;
 mod topics;
+mod types;
 pub use design::*;
 pub use design_system::*;
 pub use fixes::*;
@@ -38,12 +39,13 @@ pub use plan_spec::*;
 pub use problems::*;
 pub use project_config::*;
 pub use removal::*;
-pub use rupicola_macros::JsonSchema;
+pub use rupicola_macros::{JsonSchema, NewType};
 pub use scenarios::*;
 pub use schema::JsonSchema;
 pub use selections::*;
 pub use text_enum::UnknownValue;
 pub use topics::*;
+pub use types::*;
 
 /// Placeholder used when formatting secret fields in `Debug` output.
 const REDACTED: &str = "[redacted]";
