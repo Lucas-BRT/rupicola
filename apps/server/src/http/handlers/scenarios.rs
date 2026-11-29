@@ -29,38 +29,20 @@ pub async fn put(
     Ok((status, Json(version)))
 }
 
-/// `GET /v1/projects/{id}/scenarios`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<ScenarioSummary>>, ApiError> {
-    scenarios::list(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/scenarios`
+    list(project) -> Vec<ScenarioSummary> => scenarios::list
+);
 
-/// `GET /v1/projects/{id}/scenarios/{name}`
-pub async fn latest(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, name)): Path<(String, String)>,
-) -> Result<Json<ScenarioVersion>, ApiError> {
-    scenarios::latest(&state, &principal, &project, &name)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/scenarios/{name}`
+    latest(project, name) -> ScenarioVersion => scenarios::latest
+);
 
-/// `GET /v1/projects/{id}/scenarios/{name}/{hash}`
-pub async fn version(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, name, hash)): Path<(String, String, String)>,
-) -> Result<Json<ScenarioVersion>, ApiError> {
-    scenarios::version(&state, &principal, &project, &name, &hash)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/scenarios/{name}/{hash}`
+    version(project, name, hash) -> ScenarioVersion => scenarios::version
+);
 
 #[cfg(test)]
 mod tests {

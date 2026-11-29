@@ -26,23 +26,15 @@ pub async fn create_token(
     Ok((StatusCode::CREATED, Json(issued)))
 }
 
-/// `GET /v1/tokens`
-pub async fn list_tokens(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<Json<Vec<Credential>>, ApiError> {
-    credentials::list_tokens(&state, &principal).await.map(Json)
-}
+handler!(
+    /// `GET /v1/tokens`
+    list_tokens() -> Vec<Credential> => credentials::list_tokens
+);
 
-/// `DELETE /v1/tokens/{id}`
-pub async fn delete_token(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<StatusCode, ApiError> {
-    credentials::delete_token(&state, &principal, &id).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/tokens/{id}`
+    no_content delete_token(id) => credentials::delete_token
+);
 
 /// `POST /v1/projects/{id}/devices`
 pub async fn create_device(
@@ -55,67 +47,35 @@ pub async fn create_device(
     Ok((StatusCode::CREATED, Json(issued)))
 }
 
-/// `GET /v1/projects/{id}/devices`
-pub async fn list_devices(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<Credential>>, ApiError> {
-    credentials::list_devices(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/devices`
+    list_devices(project) -> Vec<Credential> => credentials::list_devices
+);
 
-/// `DELETE /v1/projects/{id}/devices/{device}`
-pub async fn delete_device(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, device)): Path<(String, String)>,
-) -> Result<StatusCode, ApiError> {
-    credentials::delete_device(&state, &principal, &project, &device).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/projects/{id}/devices/{device}`
+    no_content delete_device(project, device) => credentials::delete_device
+);
 
-/// `POST /v1/projects/{id}/invites`
-pub async fn create_invite(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<NewInvite>,
-) -> Result<(StatusCode, Json<IssuedInvite>), ApiError> {
-    let issued = credentials::create_invite(&state, &principal, &project, form).await?;
-    Ok((StatusCode::CREATED, Json(issued)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/invites`
+    created create_invite(project; form: NewInvite) -> IssuedInvite => move credentials::create_invite
+);
 
-/// `GET /v1/projects/{id}/invites`
-pub async fn list_invites(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<Invite>>, ApiError> {
-    credentials::list_invites(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/invites`
+    list_invites(project) -> Vec<Invite> => credentials::list_invites
+);
 
-/// `DELETE /v1/projects/{id}/invites/{invite}`
-pub async fn delete_invite(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, invite)): Path<(String, String)>,
-) -> Result<StatusCode, ApiError> {
-    credentials::delete_invite(&state, &principal, &project, &invite).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/projects/{id}/invites/{invite}`
+    no_content delete_invite(project, invite) => credentials::delete_invite
+);
 
-/// `POST /v1/register`
-pub async fn register(
-    State(state): State<Shared>,
-    Json(form): Json<Register>,
-) -> Result<(StatusCode, Json<SessionToken>), ApiError> {
-    let session = credentials::register(&state, form).await?;
-    Ok((StatusCode::CREATED, Json(session)))
-}
+handler!(
+    /// `POST /v1/register`
+    anon created register(; form: Register) -> SessionToken => move credentials::register
+);
 
 /// `POST /v1/invites/redeem`
 pub async fn redeem(

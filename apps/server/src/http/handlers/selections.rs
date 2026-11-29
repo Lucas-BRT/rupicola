@@ -1,37 +1,17 @@
 //! `/projects/{id}/selections` and `/selections/{id}` handlers.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::selections,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::selections;
 use rupicola_api::{NewSelection, Selection};
 
-/// `POST /v1/projects/{id}/selections`: keeps a selection to cite later.
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<NewSelection>,
-) -> Result<(StatusCode, Json<Selection>), ApiError> {
-    selections::create(&state, &principal, &project, &form)
-        .await
-        .map(|selection| (StatusCode::CREATED, Json(selection)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/selections`: keeps a selection to cite later.
+    created create(project; form: NewSelection) -> Selection => selections::create
+);
 
-/// `GET /v1/selections/{id}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Selection>, ApiError> {
-    selections::get(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/selections/{id}`
+    get(id) -> Selection => selections::get
+);
 
 #[cfg(test)]
 mod tests {

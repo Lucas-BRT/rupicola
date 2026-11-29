@@ -1,123 +1,58 @@
 //! `/settings` and `/projects/{id}/settings`: the upload limits an administrator sets for
 //! the server and an owner tightens for a project.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::settings,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-};
+use crate::services::settings;
 use rupicola_api::{LimitSettings, LimitValue, RecaptureSettings, RecaptureSettingsPatch};
 
-/// `GET /v1/settings`
-pub async fn server(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::server(&state, &principal).await.map(Json)
-}
+handler!(
+    /// `GET /v1/settings`
+    server() -> LimitSettings => settings::server
+);
 
-/// `PUT /v1/settings/{key}`
-pub async fn set_server(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(raw): Path<String>,
-    Json(value): Json<LimitValue>,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::set_server(&state, &principal, &raw, value)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/settings/{key}`
+    set_server(raw; value: LimitValue) -> LimitSettings => move settings::set_server
+);
 
-/// `DELETE /v1/settings/{key}`
-pub async fn reset_server(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(raw): Path<String>,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::reset_server(&state, &principal, &raw)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `DELETE /v1/settings/{key}`
+    reset_server(raw) -> LimitSettings => settings::reset_server
+);
 
-/// `GET /v1/projects/{id}/settings`
-pub async fn project(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::project(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/settings`
+    project(project) -> LimitSettings => settings::project
+);
 
-/// `PUT /v1/projects/{id}/settings/{key}`
-pub async fn set_project(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, raw)): Path<(String, String)>,
-    Json(value): Json<LimitValue>,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::set_project(&state, &principal, &project, &raw, value)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/projects/{id}/settings/{key}`
+    set_project(project, raw; value: LimitValue) -> LimitSettings => move settings::set_project
+);
 
-/// `DELETE /v1/projects/{id}/settings/{key}`
-pub async fn reset_project(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, raw)): Path<(String, String)>,
-) -> Result<Json<LimitSettings>, ApiError> {
-    settings::reset_project(&state, &principal, &project, &raw)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `DELETE /v1/projects/{id}/settings/{key}`
+    reset_project(project, raw) -> LimitSettings => settings::reset_project
+);
 
-/// `GET /v1/settings/capture`
-pub async fn capture_server(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<Json<RecaptureSettings>, ApiError> {
-    settings::capture_server(&state, &principal).await.map(Json)
-}
+handler!(
+    /// `GET /v1/settings/capture`
+    capture_server() -> RecaptureSettings => settings::capture_server
+);
 
-/// `PATCH /v1/settings/capture`
-pub async fn update_capture_server(
-    State(state): State<Shared>,
-    principal: Principal,
-    Json(patch): Json<RecaptureSettingsPatch>,
-) -> Result<Json<RecaptureSettings>, ApiError> {
-    settings::update_capture_server(&state, &principal, &patch)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PATCH /v1/settings/capture`
+    update_capture_server(; patch: RecaptureSettingsPatch) -> RecaptureSettings => settings::update_capture_server
+);
 
-/// `GET /v1/projects/{id}/capture-settings`
-pub async fn capture_project(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<RecaptureSettings>, ApiError> {
-    settings::capture_project(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/capture-settings`
+    capture_project(project) -> RecaptureSettings => settings::capture_project
+);
 
-/// `PATCH /v1/projects/{id}/capture-settings`
-pub async fn update_capture_project(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(patch): Json<RecaptureSettingsPatch>,
-) -> Result<Json<RecaptureSettings>, ApiError> {
-    settings::update_capture_project(&state, &principal, &project, &patch)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PATCH /v1/projects/{id}/capture-settings`
+    update_capture_project(project; patch: RecaptureSettingsPatch) -> RecaptureSettings => settings::update_capture_project
+);
 
 #[cfg(test)]
 mod tests {

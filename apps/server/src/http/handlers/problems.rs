@@ -1,126 +1,58 @@
 //! `/projects/{id}/problems` and `/problems/{id}` handlers.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::problems,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::problems;
 use rupicola_api::{Comment, NewComment, NewProblem, Problem, ProblemPatch, ProblemSummary};
 
-/// `POST /v1/projects/{id}/problems`
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<NewProblem>,
-) -> Result<(StatusCode, Json<Problem>), ApiError> {
-    problems::create(&state, &principal, &project, &form)
-        .await
-        .map(|problem| (StatusCode::CREATED, Json(problem)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/problems`
+    created create(project; form: NewProblem) -> Problem => problems::create
+);
 
-/// `GET /v1/projects/{id}/problems`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<ProblemSummary>>, ApiError> {
-    problems::list(&state, &principal, &project).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/problems`
+    list(project) -> Vec<ProblemSummary> => problems::list
+);
 
-/// `GET /v1/projects/{id}/problems/details`
-pub async fn list_details(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<Problem>>, ApiError> {
-    problems::list_details(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/problems/details`
+    list_details(project) -> Vec<Problem> => problems::list_details
+);
 
-/// `POST /v1/projects/{id}/captures/{capture}/analyze`
-pub async fn analyze_capture(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, capture)): Path<(String, String)>,
-) -> Result<Json<Vec<Problem>>, ApiError> {
-    problems::analyze_capture(&state, &principal, &project, &capture)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `POST /v1/projects/{id}/captures/{capture}/analyze`
+    analyze_capture(project, capture) -> Vec<Problem> => problems::analyze_capture
+);
 
-/// `GET /v1/problems/{id}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Problem>, ApiError> {
-    problems::get(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/problems/{id}`
+    get(id) -> Problem => problems::get
+);
 
-/// `PATCH /v1/problems/{id}`
-pub async fn update(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(patch): Json<ProblemPatch>,
-) -> Result<Json<Problem>, ApiError> {
-    problems::update(&state, &principal, &id, &patch)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PATCH /v1/problems/{id}`
+    update(id; patch: ProblemPatch) -> Problem => problems::update
+);
 
-/// `DELETE /v1/problems/{id}`
-pub async fn delete(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<StatusCode, ApiError> {
-    problems::delete(&state, &principal, &id)
-        .await
-        .map(|()| StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/problems/{id}`
+    no_content delete(id) => problems::delete
+);
 
-/// `POST /v1/problems/{id}/comments`
-pub async fn comment(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(form): Json<NewComment>,
-) -> Result<(StatusCode, Json<Comment>), ApiError> {
-    problems::comment(&state, &principal, &id, &form)
-        .await
-        .map(|comment| (StatusCode::CREATED, Json(comment)))
-}
+handler!(
+    /// `POST /v1/problems/{id}/comments`
+    created comment(id; form: NewComment) -> Comment => problems::comment
+);
 
-/// `PUT /v1/problems/{id}/selections/{selection}`: the problem cites one more selection.
-pub async fn cite_selection(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((id, selection)): Path<(String, String)>,
-) -> Result<Json<Problem>, ApiError> {
-    problems::cite_selection(&state, &principal, &id, &selection)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/problems/{id}/selections/{selection}`: the problem cites one more selection.
+    cite_selection(id, selection) -> Problem => problems::cite_selection
+);
 
-/// `DELETE /v1/problems/{id}/selections/{selection}`: the problem stops citing a selection,
-/// which stays.
-pub async fn uncite_selection(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((id, selection)): Path<(String, String)>,
-) -> Result<Json<Problem>, ApiError> {
-    problems::uncite_selection(&state, &principal, &id, &selection)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `DELETE /v1/problems/{id}/selections/{selection}`: the problem stops citing a selection,
+    /// which stays.
+    uncite_selection(id, selection) -> Problem => problems::uncite_selection
+);
 
 #[cfg(test)]
 mod tests {

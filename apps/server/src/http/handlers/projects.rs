@@ -8,36 +8,23 @@ use crate::{
 use axum::{
     Json,
     extract::{Path, State},
-    http::StatusCode,
 };
 use rupicola_api::{AuditEvent, Member, MemberRole, NewProject, Project, ProjectUpdate};
 
-/// `GET /v1/projects`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<Json<Vec<Project>>, ApiError> {
-    projects::list(&state, &principal).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects`
+    list() -> Vec<Project> => projects::list
+);
 
-/// `POST /v1/projects`
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Json(form): Json<NewProject>,
-) -> Result<(StatusCode, Json<Project>), ApiError> {
-    let project = projects::create(&state, &principal, form).await?;
-    Ok((StatusCode::CREATED, Json(project)))
-}
+handler!(
+    /// `POST /v1/projects`
+    created create(; form: NewProject) -> Project => move projects::create
+);
 
-/// `GET /v1/projects/{id}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Project>, ApiError> {
-    projects::get(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}`
+    get(id) -> Project => projects::get
+);
 
 /// `PATCH /v1/projects/{id}`
 pub async fn update(
@@ -51,24 +38,15 @@ pub async fn update(
         .map(Json)
 }
 
-/// `DELETE /v1/projects/{id}`
-pub async fn delete(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<StatusCode, ApiError> {
-    projects::delete(&state, &principal, &id).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/projects/{id}`
+    no_content delete(id) => projects::delete
+);
 
-/// `GET /v1/projects/{id}/members`
-pub async fn members(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Vec<Member>>, ApiError> {
-    projects::members(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/members`
+    members(id) -> Vec<Member> => projects::members
+);
 
 /// `PUT /v1/projects/{id}/members/{handle}`
 pub async fn put_member(
@@ -82,24 +60,15 @@ pub async fn put_member(
         .map(Json)
 }
 
-/// `DELETE /v1/projects/{id}/members/{handle}`
-pub async fn delete_member(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((id, handle)): Path<(String, String)>,
-) -> Result<StatusCode, ApiError> {
-    projects::delete_member(&state, &principal, &id, &handle).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/projects/{id}/members/{handle}`
+    no_content delete_member(id, handle) => projects::delete_member
+);
 
-/// `GET /v1/projects/{id}/audit`
-pub async fn audit_log(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Vec<AuditEvent>>, ApiError> {
-    projects::audit_log(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/audit`
+    audit_log(id) -> Vec<AuditEvent> => projects::audit_log
+);
 
 #[cfg(test)]
 mod tests {
