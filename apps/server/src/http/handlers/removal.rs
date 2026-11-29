@@ -97,7 +97,7 @@ mod tests {
             )
             .await,
         );
-        (port, state, [ana, bruno, dani], problem.id)
+        (port, state, [ana, bruno, dani], problem.id.into_inner())
     }
 
     async fn citations(port: u16, token: &str, capture: &str) -> Citations {

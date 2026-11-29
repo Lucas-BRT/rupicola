@@ -2,6 +2,8 @@ use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
 use rupicola_api::CaptureId;
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 use rupicola_api::{
@@ -23,8 +25,8 @@ impl<A: Api> ProblemReadOps for WorkspaceClient<A> {
         self.api.problems_detailed(&self.token, project).await
     }
 
-    async fn problem_get(&self, id: &str) -> Result<Problem> {
-        self.api.problem(&self.token, id).await
+    async fn problem_get(&self, id: &ProblemId) -> Result<Problem> {
+        self.api.problem(&self.token, id.as_str()).await
     }
 }
 
@@ -34,16 +36,20 @@ impl<A: Api> ProblemWriteOps for WorkspaceClient<A> {
         self.api.create_problem(&self.token, project, form).await
     }
 
-    async fn problem_delete(&self, id: &str) -> Result<()> {
-        self.api.delete_problem(&self.token, id).await
+    async fn problem_delete(&self, id: &ProblemId) -> Result<()> {
+        self.api.delete_problem(&self.token, id.as_str()).await
     }
 
-    async fn problem_triage(&self, id: &str, patch: &ProblemPatch) -> Result<Problem> {
-        self.api.update_problem(&self.token, id, patch).await
+    async fn problem_triage(&self, id: &ProblemId, patch: &ProblemPatch) -> Result<Problem> {
+        self.api
+            .update_problem(&self.token, id.as_str(), patch)
+            .await
     }
 
-    async fn problem_comment(&self, id: &str, form: &NewComment) -> Result<Comment> {
-        self.api.comment_problem(&self.token, id, form).await
+    async fn problem_comment(&self, id: &ProblemId, form: &NewComment) -> Result<Comment> {
+        self.api
+            .comment_problem(&self.token, id.as_str(), form)
+            .await
     }
 
     async fn problem_analyze(
@@ -59,15 +65,23 @@ impl<A: Api> ProblemWriteOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> ProblemSelectionOps for WorkspaceClient<A> {
-    async fn problem_cite_selection(&self, id: &str, selection: &SelectionId) -> Result<Problem> {
+    async fn problem_cite_selection(
+        &self,
+        id: &ProblemId,
+        selection: &SelectionId,
+    ) -> Result<Problem> {
         self.api
-            .cite_problem_selection(&self.token, id, selection.as_str())
+            .cite_problem_selection(&self.token, id.as_str(), selection.as_str())
             .await
     }
 
-    async fn problem_uncite_selection(&self, id: &str, selection: &SelectionId) -> Result<Problem> {
+    async fn problem_uncite_selection(
+        &self,
+        id: &ProblemId,
+        selection: &SelectionId,
+    ) -> Result<Problem> {
         self.api
-            .uncite_problem_selection(&self.token, id, selection.as_str())
+            .uncite_problem_selection(&self.token, id.as_str(), selection.as_str())
             .await
     }
 }
@@ -82,8 +96,8 @@ impl<A: Api> FixReadOps for WorkspaceClient<A> {
         self.api.fixes_detailed(&self.token, project).await
     }
 
-    async fn fix_get(&self, id: &str) -> Result<Fix> {
-        self.api.fix(&self.token, id).await
+    async fn fix_get(&self, id: &FixId) -> Result<Fix> {
+        self.api.fix(&self.token, id.as_str()).await
     }
 }
 
@@ -93,12 +107,12 @@ impl<A: Api> FixWriteOps for WorkspaceClient<A> {
         self.api.create_fix(&self.token, project, form).await
     }
 
-    async fn fix_step(&self, id: &str, form: &NewStep) -> Result<Step> {
-        self.api.add_step(&self.token, id, form).await
+    async fn fix_step(&self, id: &FixId, form: &NewStep) -> Result<Step> {
+        self.api.add_step(&self.token, id.as_str(), form).await
     }
 
-    async fn fix_review(&self, id: &str, form: &NewReview) -> Result<Fix> {
-        self.api.review_fix(&self.token, id, form).await
+    async fn fix_review(&self, id: &FixId, form: &NewReview) -> Result<Fix> {
+        self.api.review_fix(&self.token, id.as_str(), form).await
     }
 }
 
@@ -106,18 +120,18 @@ impl<A: Api> FixWriteOps for WorkspaceClient<A> {
 impl<A: Api> FixSelectionOps for WorkspaceClient<A> {
     async fn fix_cite_selection(
         &self,
-        id: &str,
+        id: &FixId,
         selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix> {
         self.api
-            .cite_fix_selection(&self.token, id, selection.as_str(), link)
+            .cite_fix_selection(&self.token, id.as_str(), selection.as_str(), link)
             .await
     }
 
-    async fn fix_uncite_selection(&self, id: &str, selection: &SelectionId) -> Result<Fix> {
+    async fn fix_uncite_selection(&self, id: &FixId, selection: &SelectionId) -> Result<Fix> {
         self.api
-            .uncite_fix_selection(&self.token, id, selection.as_str())
+            .uncite_fix_selection(&self.token, id.as_str(), selection.as_str())
             .await
     }
 }

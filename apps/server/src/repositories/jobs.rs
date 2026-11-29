@@ -2,6 +2,7 @@
 
 use crate::domain::ApiError;
 use rupicola_api::CaptureId;
+use rupicola_api::FixId;
 use rupicola_api::ProjectId;
 use rupicola_api::{Job, JobCapture, JobStatus, TreeSpec};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -68,7 +69,7 @@ impl JobRow {
             project_id: self.project_id,
             scenario: self.scenario,
             hash: self.hash,
-            fix: self.fix_id,
+            fix: super::stored(self.fix_id)?,
             trees,
             status: self.status.parse().map_err(anyhow::Error::from)?,
             cells_total: u32::try_from(self.cells_total).map_err(anyhow::Error::from)?,
@@ -92,7 +93,7 @@ pub struct NewRow<'a> {
     pub project: &'a ProjectId,
     pub scenario: &'a str,
     pub hash: &'a str,
-    pub fix: Option<&'a str>,
+    pub fix: Option<&'a FixId>,
     pub trees: &'a [TreeSpec],
     pub cells_total: u32,
     pub created_by: Option<&'a str>,
@@ -342,7 +343,7 @@ pub async fn cancel(db: &SqlitePool, id: &str, now: i64) -> Result<bool, ApiErro
 /// Returns `(scenario, hash)` of the most recent job created for `fix_id`, if any.
 pub async fn latest_scenario_for_fix(
     db: &SqlitePool,
-    fix_id: &str,
+    fix_id: &FixId,
 ) -> Result<Option<(String, String)>, ApiError> {
     let row: Option<(String, String)> = sqlx::query_as(
         "SELECT scenario, hash FROM capture_jobs
@@ -355,7 +356,11 @@ pub async fn latest_scenario_for_fix(
 }
 
 /// Cancels any open (`queued` or `running`) jobs for `fix_id`.
-pub async fn cancel_open_for_fix(db: &SqlitePool, fix_id: &str, now: i64) -> Result<u64, ApiError> {
+pub async fn cancel_open_for_fix(
+    db: &SqlitePool,
+    fix_id: &FixId,
+    now: i64,
+) -> Result<u64, ApiError> {
     Ok(sqlx::query(
         "UPDATE capture_jobs SET status = 'cancelled', finished_at = ?2, lease_expires_at = NULL
          WHERE fix_id = ?1 AND status IN ('queued', 'running')",

@@ -3,6 +3,8 @@ use crate::{
     domain::ApiError,
     repositories::{MAX_LIST_ITEMS, push_in, selections},
 };
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 use rupicola_api::{Fix, FixSelection, Review, Step};
@@ -207,6 +209,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fi
     for keyed in fix_rows {
         let id = keyed.id;
         let row = keyed.row;
+        let fix_id = FixId::try_from(id.clone()).map_err(crate::repositories::corrupt)?;
         let fix_selections = selections_by_fix.remove(&id).unwrap_or_default();
         let reviews = reviews_by_id
             .remove(&id)
@@ -215,7 +218,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fi
             .map(Review::try_from)
             .collect::<Result<Vec<_>, _>>()?;
         detailed.push(Fix {
-            id: id.clone(),
+            id: fix_id.clone(),
             project_id: row
                 .project_id
                 .try_into()
@@ -224,12 +227,17 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fi
             summary: row.summary,
             git_ref: row.git_ref,
             status: row.status.parse().map_err(anyhow::Error::from)?,
-            problems: problems_by_id.remove(&id).unwrap_or_default(),
+            problems: problems_by_id
+                .remove(&id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|problem| ProblemId::try_from(problem).map_err(crate::repositories::corrupt))
+                .collect::<Result<_, _>>()?,
             tactics: tactics_by_id.remove(&id).unwrap_or_default(),
             files: files_by_id.remove(&id).unwrap_or_default(),
             comparisons: comparisons_of(
                 comparisons_by_id.remove(&id).unwrap_or_default(),
-                &id,
+                &fix_id,
                 &approved,
             )?,
             selections: fix_selections,

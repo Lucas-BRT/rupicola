@@ -3,6 +3,8 @@
 
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 mod batch;
@@ -21,6 +23,7 @@ use std::collections::{BTreeSet, HashMap};
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
 #[row(try_into = FixSummary)]
 struct SummaryRow {
+    #[row(try_from)]
     id: String,
     title: String,
     #[row(parse)]
@@ -75,21 +78,23 @@ pub(super) struct ComparisonRow {
 pub(super) async fn approved_ids(
     db: &SqlitePool,
     project: &ProjectId,
-) -> Result<BTreeSet<String>, ApiError> {
+) -> Result<BTreeSet<FixId>, ApiError> {
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM fixes WHERE project_id = ?1 AND status = ?2")
             .bind(project)
             .bind(FixStatus::Approved.as_str())
             .fetch_all(db)
             .await?;
-    Ok(ids.into_iter().collect())
+    ids.into_iter()
+        .map(|id| FixId::try_from(id).map_err(crate::repositories::corrupt))
+        .collect()
 }
 
 /// Converts comparison rows and flags the integrated ones the approved fixes have outdated.
 pub(super) fn comparisons_of(
     rows: Vec<ComparisonRow>,
-    fix: &str,
-    approved: &BTreeSet<String>,
+    fix: &FixId,
+    approved: &BTreeSet<FixId>,
 ) -> Result<Vec<Comparison>, ApiError> {
     rows.into_iter()
         .map(|row| {
@@ -128,7 +133,7 @@ pub(super) struct ReviewRow {
 }
 
 /// The project that owns `fix`, if it exists.
-pub async fn project_of(db: &SqlitePool, fix: &str) -> Result<Option<ProjectId>, ApiError> {
+pub async fn project_of(db: &SqlitePool, fix: &FixId) -> Result<Option<ProjectId>, ApiError> {
     let project: Option<String> = sqlx::query_scalar("SELECT project_id FROM fixes WHERE id = ?1")
         .bind(fix)
         .fetch_optional(db)
@@ -139,7 +144,7 @@ pub async fn project_of(db: &SqlitePool, fix: &str) -> Result<Option<ProjectId>,
 /// Whether `problem` belongs to `project`.
 pub async fn problem_belongs(
     db: &SqlitePool,
-    problem: &str,
+    problem: &ProblemId,
     project: &ProjectId,
 ) -> Result<bool, ApiError> {
     let belongs: Option<i64> =
@@ -218,7 +223,7 @@ pub async fn problem_evidence_plans(
 /// Inserts a fix header row inside `tx`.
 pub async fn insert(
     tx: &mut SqliteConnection,
-    id: &str,
+    id: &FixId,
     project: &ProjectId,
     form: &NewFix,
     author: Option<&str>,
@@ -249,8 +254,8 @@ pub async fn insert(
 /// Links `fix` to `problem` inside `tx`.
 pub async fn link_problem(
     tx: &mut SqliteConnection,
-    fix: &str,
-    problem: &str,
+    fix: &FixId,
+    problem: &ProblemId,
 ) -> Result<(), ApiError> {
     sqlx::query("INSERT INTO fix_problems (fix_id, problem_id) VALUES (?1, ?2)")
         .bind(fix)
@@ -263,7 +268,7 @@ pub async fn link_problem(
 /// Updates a problem's status and timestamp inside `tx`.
 pub async fn set_problem_status(
     tx: &mut SqliteConnection,
-    problem: &str,
+    problem: &ProblemId,
     status: ProblemStatus,
     now: i64,
 ) -> Result<(), ApiError> {
@@ -279,7 +284,7 @@ pub async fn set_problem_status(
 /// Inserts tactics, files, comparisons and steps of a new fix inside `tx`.
 pub async fn insert_details(
     tx: &mut SqliteConnection,
-    id: &str,
+    id: &FixId,
     form: &NewFix,
     now: i64,
 ) -> Result<(), ApiError> {
@@ -331,7 +336,7 @@ pub async fn insert_details(
 /// Inserts one step on `fix` inside `tx`.
 pub async fn insert_step(
     tx: &mut SqliteConnection,
-    fix: &str,
+    fix: &FixId,
     step: &NewStep,
     now: i64,
 ) -> Result<(), ApiError> {
@@ -353,7 +358,7 @@ pub async fn insert_step(
 }
 
 /// Updates `fixes.updated_at` inside `tx`.
-pub async fn touch(tx: &mut SqliteConnection, fix: &str, now: i64) -> Result<(), ApiError> {
+pub async fn touch(tx: &mut SqliteConnection, fix: &FixId, now: i64) -> Result<(), ApiError> {
     sqlx::query("UPDATE fixes SET updated_at = ?2 WHERE id = ?1")
         .bind(fix)
         .bind(now)
@@ -366,7 +371,7 @@ pub async fn touch(tx: &mut SqliteConnection, fix: &str, now: i64) -> Result<(),
 pub async fn cite(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    fix: &str,
+    fix: &FixId,
     selection: &str,
     role: FixSelectionRole,
     position: i64,
@@ -389,7 +394,7 @@ pub async fn cite(
 /// Next selection position for `fix` inside `tx`.
 pub async fn next_selection_position(
     tx: &mut SqliteConnection,
-    fix: &str,
+    fix: &FixId,
 ) -> Result<i64, ApiError> {
     let next = sqlx::query_scalar(
         "SELECT coalesce(max(position) + 1, 0) FROM fix_selections WHERE fix_id = ?1",
@@ -401,7 +406,7 @@ pub async fn next_selection_position(
 }
 
 /// Removes `selection` from `fix`'s cited selections.
-pub async fn uncite(db: &SqlitePool, fix: &str, selection: &str) -> Result<(), ApiError> {
+pub async fn uncite(db: &SqlitePool, fix: &FixId, selection: &str) -> Result<(), ApiError> {
     sqlx::query("DELETE FROM fix_selections WHERE fix_id = ?1 AND selection_id = ?2")
         .bind(fix)
         .bind(selection)
@@ -427,12 +432,12 @@ pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<FixSummary
 /// Records a review, updates the fix status and returns the linked problem ids inside `tx`.
 pub async fn apply_review(
     tx: &mut SqliteConnection,
-    fix: &str,
+    fix: &FixId,
     author: Option<&str>,
     outcome: FixStatus,
     comment: &str,
     now: i64,
-) -> Result<Vec<String>, ApiError> {
+) -> Result<Vec<ProblemId>, ApiError> {
     sqlx::query(
         "INSERT INTO fix_reviews (id, fix_id, author, outcome, comment, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -456,11 +461,28 @@ pub async fn apply_review(
             .bind(fix)
             .fetch_all(&mut *tx)
             .await?;
-    Ok(problems)
+    problems
+        .into_iter()
+        .map(|problem| ProblemId::try_from(problem).map_err(crate::repositories::corrupt))
+        .collect()
+}
+
+/// The problems fix `id` answers, in a stable order.
+async fn linked_problems(db: &SqlitePool, id: &FixId) -> Result<Vec<ProblemId>, ApiError> {
+    let linked: Vec<String> = sqlx::query_scalar(
+        "SELECT problem_id FROM fix_problems WHERE fix_id = ?1 ORDER BY problem_id",
+    )
+    .bind(id)
+    .fetch_all(db)
+    .await?;
+    linked
+        .into_iter()
+        .map(|problem| ProblemId::try_from(problem).map_err(crate::repositories::corrupt))
+        .collect()
 }
 
 /// Loads one fix with its problems, tactics, files, comparisons, selections, steps and reviews.
-pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
+pub async fn load(db: &SqlitePool, id: &FixId) -> Result<Fix, ApiError> {
     let row: FixRow = sqlx::query_as(
         "SELECT project_id, title, summary, git_ref, status, mismatch_override_reason, author, created_at, updated_at
          FROM fixes WHERE id = ?1",
@@ -469,12 +491,7 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let problems = sqlx::query_scalar(
-        "SELECT problem_id FROM fix_problems WHERE fix_id = ?1 ORDER BY problem_id",
-    )
-    .bind(id)
-    .fetch_all(db)
-    .await?;
+    let problems = linked_problems(db, id).await?;
     let tactics =
         sqlx::query_scalar("SELECT tactic FROM fix_tactics WHERE fix_id = ?1 ORDER BY tactic")
             .bind(id)
@@ -562,7 +579,7 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
 pub async fn approved_with_refs(
     db: &SqlitePool,
     project: &ProjectId,
-) -> Result<Vec<(String, String)>, ApiError> {
+) -> Result<Vec<(FixId, String)>, ApiError> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT id, git_ref FROM fixes
          WHERE project_id = ?1 AND status = 'approved'
@@ -572,7 +589,14 @@ pub async fn approved_with_refs(
     .bind(project)
     .fetch_all(db)
     .await?;
-    Ok(rows)
+    rows.into_iter()
+        .map(|(id, git_ref)| {
+            Ok((
+                id.try_into().map_err(crate::repositories::corrupt)?,
+                git_ref,
+            ))
+        })
+        .collect()
 }
 
 /// Pending fixes of `project` with a `git_ref`, excluding `exclude_fix`.
@@ -580,7 +604,7 @@ pub async fn pending_with_refs(
     db: &SqlitePool,
     project: &ProjectId,
     exclude_fix: &str,
-) -> Result<Vec<(String, String)>, ApiError> {
+) -> Result<Vec<(FixId, String)>, ApiError> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT id, git_ref FROM fixes
          WHERE project_id = ?1 AND status = 'pending-review' AND id != ?2
@@ -591,13 +615,20 @@ pub async fn pending_with_refs(
     .bind(exclude_fix)
     .fetch_all(db)
     .await?;
-    Ok(rows)
+    rows.into_iter()
+        .map(|(id, git_ref)| {
+            Ok((
+                id.try_into().map_err(crate::repositories::corrupt)?,
+                git_ref,
+            ))
+        })
+        .collect()
 }
 
 /// Replaces comparisons of `fix_id` for `views` with `comparisons`, preserving other views.
 pub async fn replace_comparisons_for_views(
     tx: &mut SqliteConnection,
-    fix_id: &str,
+    fix_id: &FixId,
     views: &[rupicola_api::ComparisonView],
     comparisons: &[Comparison],
 ) -> Result<(), ApiError> {
@@ -651,7 +682,7 @@ pub async fn replace_comparisons_for_views(
 pub async fn replace_auto_selections(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    fix_id: &str,
+    fix_id: &FixId,
     before_label: &str,
     after_label: &str,
     new_links: &[(FixSelectionRole, SelectionId)],

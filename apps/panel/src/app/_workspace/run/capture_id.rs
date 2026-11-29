@@ -509,7 +509,7 @@ mod tests {
             .withf(|_, prob, sel| prob == "prob-5" && sel == "sel-1")
             .returning(|_, _, _| {
                 Ok(Problem {
-                    id: "prob-5".to_owned(),
+                    id: rupicola_api::ProblemId::parse("prob-5").unwrap(),
                     project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
                     title: "T".to_owned(),
                     status: ProblemStatus::Open,

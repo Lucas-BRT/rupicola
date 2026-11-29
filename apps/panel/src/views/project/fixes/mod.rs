@@ -84,7 +84,10 @@ pub async fn fixes_tab(
                         for fix in &filtered {
                             let fix_job = open_jobs
                                 .iter()
-                                .find(|j| j.fix.as_deref() == Some(fix.id.as_str()));
+                                .find(|j| {
+                                    j.fix.as_ref().map(rupicola_api::FixId::as_str)
+                                        == Some(fix.id.as_str())
+                                });
                             let baseline = if fix.comparisons.is_empty() {
                                 linked_baseline_first(fix, &problems)
                             } else {

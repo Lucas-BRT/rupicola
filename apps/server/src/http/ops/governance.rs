@@ -5,6 +5,8 @@ use crate::{
 };
 use async_trait::async_trait;
 use rupicola_api::CaptureId;
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 use rupicola_api::{
@@ -26,7 +28,7 @@ impl ProblemReadOps for ServerOps {
         problems::list_details(&self.state, &self.principal, project).await
     }
 
-    async fn problem_get(&self, id: &str) -> Result<Problem, ApiError> {
+    async fn problem_get(&self, id: &ProblemId) -> Result<Problem, ApiError> {
         problems::get(&self.state, &self.principal, id).await
     }
 }
@@ -41,15 +43,23 @@ impl ProblemWriteOps for ServerOps {
         problems::create(&self.state, &self.principal, project, form).await
     }
 
-    async fn problem_delete(&self, id: &str) -> Result<(), ApiError> {
+    async fn problem_delete(&self, id: &ProblemId) -> Result<(), ApiError> {
         problems::delete(&self.state, &self.principal, id).await
     }
 
-    async fn problem_triage(&self, id: &str, patch: &ProblemPatch) -> Result<Problem, ApiError> {
+    async fn problem_triage(
+        &self,
+        id: &ProblemId,
+        patch: &ProblemPatch,
+    ) -> Result<Problem, ApiError> {
         problems::update(&self.state, &self.principal, id, patch).await
     }
 
-    async fn problem_comment(&self, id: &str, form: &NewComment) -> Result<Comment, ApiError> {
+    async fn problem_comment(
+        &self,
+        id: &ProblemId,
+        form: &NewComment,
+    ) -> Result<Comment, ApiError> {
         problems::comment(&self.state, &self.principal, id, form).await
     }
 
@@ -66,7 +76,7 @@ impl ProblemWriteOps for ServerOps {
 impl ProblemSelectionOps for ServerOps {
     async fn problem_cite_selection(
         &self,
-        id: &str,
+        id: &ProblemId,
         selection: &SelectionId,
     ) -> Result<Problem, ApiError> {
         problems::cite_selection(&self.state, &self.principal, id, selection.as_str()).await
@@ -74,7 +84,7 @@ impl ProblemSelectionOps for ServerOps {
 
     async fn problem_uncite_selection(
         &self,
-        id: &str,
+        id: &ProblemId,
         selection: &SelectionId,
     ) -> Result<Problem, ApiError> {
         problems::uncite_selection(&self.state, &self.principal, id, selection.as_str()).await
@@ -91,7 +101,7 @@ impl FixReadOps for ServerOps {
         fixes::list_details(&self.state, &self.principal, project).await
     }
 
-    async fn fix_get(&self, id: &str) -> Result<Fix, ApiError> {
+    async fn fix_get(&self, id: &FixId) -> Result<Fix, ApiError> {
         fixes::get(&self.state, &self.principal, id).await
     }
 }
@@ -102,11 +112,11 @@ impl FixWriteOps for ServerOps {
         fixes::create(&self.state, &self.principal, project, form).await
     }
 
-    async fn fix_step(&self, id: &str, form: &NewStep) -> Result<Step, ApiError> {
+    async fn fix_step(&self, id: &FixId, form: &NewStep) -> Result<Step, ApiError> {
         fixes::add_step(&self.state, &self.principal, id, form.clone()).await
     }
 
-    async fn fix_review(&self, id: &str, form: &NewReview) -> Result<Fix, ApiError> {
+    async fn fix_review(&self, id: &FixId, form: &NewReview) -> Result<Fix, ApiError> {
         fixes::review(&self.state, &self.principal, id, form).await
     }
 }
@@ -115,7 +125,7 @@ impl FixWriteOps for ServerOps {
 impl FixSelectionOps for ServerOps {
     async fn fix_cite_selection(
         &self,
-        id: &str,
+        id: &FixId,
         selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix, ApiError> {
@@ -124,7 +134,7 @@ impl FixSelectionOps for ServerOps {
 
     async fn fix_uncite_selection(
         &self,
-        id: &str,
+        id: &FixId,
         selection: &SelectionId,
     ) -> Result<Fix, ApiError> {
         fixes::uncite_selection(&self.state, &self.principal, id, selection.as_str()).await

@@ -171,7 +171,7 @@ async fn work_calls_reach_their_routes() {
         title: TITLE.to_owned(),
         summary: String::new(),
         git_ref: None,
-        problems: vec![PROBLEM.to_owned()],
+        problems: vec![rupicola_api::ProblemId::parse(PROBLEM).unwrap()],
         tactics: vec![],
         files: vec![],
         comparisons: vec![],

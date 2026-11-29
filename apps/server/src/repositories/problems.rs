@@ -3,6 +3,7 @@
 use crate::{domain::ApiError, repositories::selections};
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 use rupicola_api::{
@@ -15,6 +16,7 @@ use sqlx::{SqliteConnection, SqlitePool};
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
 #[row(try_into = ProblemSummary)]
 struct SummaryRow {
+    #[row(try_from)]
     id: String,
     title: String,
     #[row(parse)]
@@ -57,8 +59,9 @@ struct RuleRow {
 
 /// A `problem_comments` row.
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
-#[row(into = Comment)]
+#[row(try_into = Comment)]
 struct CommentRow {
+    #[row(try_from)]
     id: String,
     author: Option<String>,
     text: String,
@@ -74,7 +77,7 @@ impl ProblemRow {
         comments: Vec<CommentRow>,
     ) -> Result<Problem, ApiError> {
         Ok(Problem {
-            id: self.id,
+            id: self.id.try_into().map_err(super::corrupt)?,
             project_id: self.project_id.try_into().map_err(super::corrupt)?,
             title: self.title,
             status: self.status.parse().map_err(anyhow::Error::from)?,
@@ -88,7 +91,10 @@ impl ProblemRow {
             rules: rules.into_iter().map(Rule::from).collect(),
             evidence,
             selections,
-            comments: comments.into_iter().map(Comment::from).collect(),
+            comments: comments
+                .into_iter()
+                .map(Comment::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             author: self.author,
             created_at: self.created_at,
             updated_at: self.updated_at,
@@ -97,7 +103,10 @@ impl ProblemRow {
 }
 
 /// The project that owns `problem`, if it exists.
-pub async fn project_of(db: &SqlitePool, problem: &str) -> Result<Option<ProjectId>, ApiError> {
+pub async fn project_of(
+    db: &SqlitePool,
+    problem: &ProblemId,
+) -> Result<Option<ProjectId>, ApiError> {
     let project: Option<String> =
         sqlx::query_scalar("SELECT project_id FROM problems WHERE id = ?1")
             .bind(problem)
@@ -126,7 +135,7 @@ pub async fn resolve_evidence_capture(
 /// Inserts a problem row with `status` and its rules inside `tx`.
 pub async fn insert_with_status(
     tx: &mut SqliteConnection,
-    id: &str,
+    id: &ProblemId,
     project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
@@ -299,7 +308,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Pr
 /// Applies `patch` to `problem` inside `tx`.
 pub async fn update(
     tx: &mut SqliteConnection,
-    id: &str,
+    id: &ProblemId,
     patch: &ProblemPatch,
     now: i64,
 ) -> Result<(), ApiError> {
@@ -321,7 +330,7 @@ pub async fn update(
 /// Inserts a comment on `problem` inside `tx`.
 pub async fn insert_comment(
     tx: &mut SqliteConnection,
-    problem: &str,
+    problem: &ProblemId,
     comment: &Comment,
 ) -> Result<(), ApiError> {
     sqlx::query(
@@ -339,7 +348,11 @@ pub async fn insert_comment(
 }
 
 /// Updates `problems.updated_at` inside `tx`.
-pub async fn touch(tx: &mut SqliteConnection, problem: &str, now: i64) -> Result<(), ApiError> {
+pub async fn touch(
+    tx: &mut SqliteConnection,
+    problem: &ProblemId,
+    now: i64,
+) -> Result<(), ApiError> {
     sqlx::query("UPDATE problems SET updated_at = ?2 WHERE id = ?1")
         .bind(problem)
         .bind(now)
@@ -352,7 +365,7 @@ pub async fn touch(tx: &mut SqliteConnection, problem: &str, now: i64) -> Result
 pub async fn cite(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    problem: &str,
+    problem: &ProblemId,
     selection: &str,
     position: usize,
 ) -> Result<(), ApiError> {
@@ -372,7 +385,7 @@ pub async fn cite(
 /// Next selection position for `problem` inside `tx`.
 pub async fn next_selection_position(
     tx: &mut SqliteConnection,
-    problem: &str,
+    problem: &ProblemId,
 ) -> Result<usize, ApiError> {
     let next: i64 = sqlx::query_scalar(
         "SELECT coalesce(max(position) + 1, 0) FROM problem_selections WHERE problem_id = ?1",
@@ -386,7 +399,7 @@ pub async fn next_selection_position(
 /// Removes `selection` from `problem`'s cited selections inside `tx`.
 pub async fn uncite(
     tx: &mut SqliteConnection,
-    problem: &str,
+    problem: &ProblemId,
     selection: &str,
 ) -> Result<(), ApiError> {
     sqlx::query("DELETE FROM problem_selections WHERE problem_id = ?1 AND selection_id = ?2")
@@ -398,7 +411,7 @@ pub async fn uncite(
 }
 
 /// Permanently deletes a problem and its cascaded rows.
-pub async fn delete(tx: &mut SqliteConnection, id: &str) -> Result<(), ApiError> {
+pub async fn delete(tx: &mut SqliteConnection, id: &ProblemId) -> Result<(), ApiError> {
     let result = sqlx::query("DELETE FROM problems WHERE id = ?1")
         .bind(id)
         .execute(&mut *tx)
@@ -410,7 +423,7 @@ pub async fn delete(tx: &mut SqliteConnection, id: &str) -> Result<(), ApiError>
 }
 
 /// Loads one problem with its rules, selections, derived evidence and comments.
-pub async fn load(db: &SqlitePool, id: &str) -> Result<Problem, ApiError> {
+pub async fn load(db: &SqlitePool, id: &ProblemId) -> Result<Problem, ApiError> {
     let row: ProblemRow = sqlx::query_as(
         "SELECT id, project_id, title, status, severity, origin, route, viewport, theme, diagnosis,
            proposed_solution, author, created_at, updated_at

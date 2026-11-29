@@ -170,7 +170,7 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
         })
         .collect();
     Problem {
-        id: problem.id,
+        id: problem.id.into_inner(),
         title: problem.title,
         status: problem.status,
         severity: problem.severity,
@@ -206,8 +206,12 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
 
 fn fix_of(fix: Fix) -> FixRecord {
     FixRecord {
-        id: fix.id,
-        problem_ids: fix.problems,
+        id: fix.id.into_inner(),
+        problem_ids: fix
+            .problems
+            .into_iter()
+            .map(rupicola_api::ProblemId::into_inner)
+            .collect(),
         title: fix.title,
         summary: fix.summary,
         status: fix.status,
@@ -288,17 +292,17 @@ pub async fn problems(
         .await
         .as_ref()
         .map_err(|e| *e)?;
-    let mut linked: BTreeMap<&String, &String> = BTreeMap::new();
+    let mut linked: BTreeMap<&str, &String> = BTreeMap::new();
     for fix in fixes {
         for problem in &fix.problem_ids {
-            linked.entry(problem).or_insert(&fix.id);
+            linked.entry(problem.as_str()).or_insert(&fix.id);
         }
     }
     let mut list: Vec<Problem> = detailed
         .iter()
         .cloned()
         .map(|problem| {
-            let fix = linked.get(&problem.id).copied();
+            let fix = linked.get(problem.id.as_str()).copied();
             problem_of(problem, assets, fix)
         })
         .collect();
@@ -331,7 +335,7 @@ mod tests {
 
     fn problem() -> ApiProblem {
         ApiProblem {
-            id: PROBLEM.to_owned(),
+            id: rupicola_api::ProblemId::parse(PROBLEM).unwrap(),
             project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Gap".to_owned(),
             status: ProblemStatus::NeedsReprocess,
@@ -386,13 +390,13 @@ mod tests {
     #[test]
     fn a_fix_links_its_files_by_media_url_and_numbers_its_steps() {
         let fix = Fix {
-            id: FIX.to_owned(),
+            id: rupicola_api::FixId::parse(FIX).unwrap(),
             project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Close the gap".to_owned(),
             summary: String::new(),
             git_ref: None,
             status: FixStatus::Approved,
-            problems: vec![PROBLEM.to_owned()],
+            problems: vec![rupicola_api::ProblemId::parse(PROBLEM).unwrap()],
             tactics: vec![],
             files: vec![],
             comparisons: vec![Comparison {

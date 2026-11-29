@@ -388,7 +388,7 @@ async fn organize_section(
                         <select id="sel-prob" name="problem_id">
                             <option value="">"Standalone selection"</option>
                             for p in problems {
-                                <option value=(&p.id)>(&p.title)</option>
+                                <option value=(p.id.as_str())>(&p.title)</option>
                             }
                         </select>
                     }

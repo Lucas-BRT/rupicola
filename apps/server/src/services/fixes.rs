@@ -17,6 +17,8 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::ArtifactId;
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
@@ -30,7 +32,7 @@ use std::collections::BTreeSet;
 async fn fix_access(
     state: &AppState,
     principal: &Principal,
-    fix: &str,
+    fix: &FixId,
     role: Role,
 ) -> Result<ProjectId, ApiError> {
     let project = fixes::project_of(&state.db, fix)
@@ -50,8 +52,8 @@ async fn check_references<'a>(
     state: &AppState,
     project: &ProjectId,
     form: &'a NewFix,
-) -> Result<BTreeSet<&'a str>, ApiError> {
-    let problems: BTreeSet<&str> = form.problems.iter().map(String::as_str).collect();
+) -> Result<BTreeSet<&'a ProblemId>, ApiError> {
+    let problems: BTreeSet<&ProblemId> = form.problems.iter().collect();
     for problem in &problems {
         if !fixes::problem_belongs(&state.db, problem, project).await? {
             return Err(ApiError::invalid(
@@ -156,7 +158,7 @@ async fn verify_comparison_parity(
     principal: &Principal,
     project: &ProjectId,
     form: &NewFix,
-    problems: &BTreeSet<&str>,
+    problems: &BTreeSet<&ProblemId>,
 ) -> Result<(), ApiError> {
     let has_override = form
         .mismatch_override_reason
@@ -180,7 +182,7 @@ async fn verify_comparison_parity(
         return Ok(());
     }
 
-    let prob_ids: Vec<&str> = problems.iter().copied().collect();
+    let prob_ids: Vec<&str> = problems.iter().map(|problem| problem.as_str()).collect();
     let prob_evidence = fixes::problem_evidence_plans(&state.db, &prob_ids).await?;
     let prob_captures: BTreeSet<&str> = prob_evidence.iter().map(|(c, _)| c.as_str()).collect();
     let prob_digests: BTreeSet<&str> = prob_evidence
@@ -253,7 +255,10 @@ pub async fn create(
     validate(form)?;
     let problems = check_references(state, project, form).await?;
     verify_comparison_parity(state, principal, project, form, &problems).await?;
-    let id = uuid::Uuid::now_v7().to_string();
+    let id: FixId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
     let now = now_ms();
     let mut tx = state.db.begin().await?;
     fixes::insert(
@@ -311,7 +316,7 @@ pub async fn list_details(
 }
 
 /// Loads one fix after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Fix, ApiError> {
+pub async fn get(state: &AppState, principal: &Principal, id: &FixId) -> Result<Fix, ApiError> {
     fix_access(state, principal, id, Role::Reader).await?;
     fixes::load(&state.db, id).await
 }
@@ -320,7 +325,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Fi
 pub async fn add_step(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     step: NewStep,
 ) -> Result<Step, ApiError> {
     let project = fixes::project_of(&state.db, id)
@@ -346,7 +351,7 @@ pub async fn add_step(
 pub async fn review(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     form: &NewReview,
 ) -> Result<Fix, ApiError> {
     let project = fix_access(state, principal, id, Role::Reviewer).await?;
@@ -378,7 +383,7 @@ pub async fn review(
     if form.outcome == FixStatus::Approved
         && settings::auto_recapture_enabled(state, &project).await?
     {
-        enqueue_integrated_recaptures(state, principal, &project, id, now).await?;
+        enqueue_integrated_recaptures(state, principal, &project, id.as_str(), now).await?;
     }
     fixes::load(&state.db, id).await
 }
@@ -442,7 +447,7 @@ async fn enqueue_integrated_recaptures(
 pub async fn cite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     selection: &str,
     link: &FixSelectionLink,
 ) -> Result<Fix, ApiError> {
@@ -461,7 +466,7 @@ pub async fn cite_selection(
 pub async fn uncite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     selection: &str,
 ) -> Result<Fix, ApiError> {
     fix_access(state, principal, id, Role::Reviewer).await?;

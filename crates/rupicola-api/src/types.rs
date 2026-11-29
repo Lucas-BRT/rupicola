@@ -126,6 +126,14 @@ entity_ids! {
     FindingId,
     /// Names a frozen selection.
     SelectionId,
+    /// Names a filed problem.
+    ProblemId,
+    /// Names a fix.
+    FixId,
+    /// Names a comment on a problem.
+    CommentId,
+    /// Names an audit trail event.
+    AuditEventId,
 }
 
 #[cfg(test)]

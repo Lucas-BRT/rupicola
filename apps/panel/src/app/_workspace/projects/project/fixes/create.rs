@@ -114,7 +114,11 @@ pub async fn create_fix_action(
         title: title.into(),
         summary: summary.into(),
         git_ref: None,
-        problems,
+        problems: problems
+            .into_iter()
+            .map(rupicola_api::ProblemId::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
         tactics: list(&form.tactics),
         files: list(&form.files),
         comparisons,

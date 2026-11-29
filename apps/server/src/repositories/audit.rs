@@ -2,13 +2,15 @@
 
 use crate::domain::secret::now_ms;
 use rupicola_api::AuditEvent;
+use rupicola_api::AuditEventId;
 use rupicola_api::ProjectId;
 use sqlx::SqliteExecutor;
 
 /// An `audit_events` row.
 #[derive(sqlx::FromRow)]
 struct AuditRow {
-    id: String,
+    #[sqlx(try_from = "String")]
+    id: AuditEventId,
     actor: String,
     event: String,
     occurred_at: i64,

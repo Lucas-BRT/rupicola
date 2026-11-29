@@ -8,6 +8,8 @@ use super::{
 };
 use crate::ArtifactId;
 use crate::CaptureId;
+use crate::FixId;
+use crate::ProblemId;
 use crate::SelectionId;
 use crate::{
     Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval, CaptureSummary,
@@ -183,7 +185,7 @@ pub trait ProblemReadOps: OpsBase {
     async fn problem_list(&self, project: &ProjectId) -> Result<Vec<ProblemSummary>, Self::Error>;
     async fn problem_list_detailed(&self, project: &ProjectId)
     -> Result<Vec<Problem>, Self::Error>;
-    async fn problem_get(&self, id: &str) -> Result<Problem, Self::Error>;
+    async fn problem_get(&self, id: &ProblemId) -> Result<Problem, Self::Error>;
 }
 
 #[async_trait]
@@ -193,9 +195,17 @@ pub trait ProblemWriteOps: OpsBase {
         project: &ProjectId,
         form: &NewProblem,
     ) -> Result<Problem, Self::Error>;
-    async fn problem_delete(&self, id: &str) -> Result<(), Self::Error>;
-    async fn problem_triage(&self, id: &str, patch: &ProblemPatch) -> Result<Problem, Self::Error>;
-    async fn problem_comment(&self, id: &str, form: &NewComment) -> Result<Comment, Self::Error>;
+    async fn problem_delete(&self, id: &ProblemId) -> Result<(), Self::Error>;
+    async fn problem_triage(
+        &self,
+        id: &ProblemId,
+        patch: &ProblemPatch,
+    ) -> Result<Problem, Self::Error>;
+    async fn problem_comment(
+        &self,
+        id: &ProblemId,
+        form: &NewComment,
+    ) -> Result<Comment, Self::Error>;
     async fn problem_analyze(
         &self,
         project: &ProjectId,
@@ -207,12 +217,12 @@ pub trait ProblemWriteOps: OpsBase {
 pub trait ProblemSelectionOps: OpsBase {
     async fn problem_cite_selection(
         &self,
-        id: &str,
+        id: &ProblemId,
         selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
     async fn problem_uncite_selection(
         &self,
-        id: &str,
+        id: &ProblemId,
         selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
 }
@@ -223,27 +233,27 @@ pub trait ProblemSelectionOps: OpsBase {
 pub trait FixReadOps: OpsBase {
     async fn fix_list(&self, project: &ProjectId) -> Result<Vec<FixSummary>, Self::Error>;
     async fn fix_list_detailed(&self, project: &ProjectId) -> Result<Vec<Fix>, Self::Error>;
-    async fn fix_get(&self, id: &str) -> Result<Fix, Self::Error>;
+    async fn fix_get(&self, id: &FixId) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
 pub trait FixWriteOps: OpsBase {
     async fn fix_create(&self, project: &ProjectId, form: &NewFix) -> Result<Fix, Self::Error>;
-    async fn fix_step(&self, id: &str, form: &NewStep) -> Result<Step, Self::Error>;
-    async fn fix_review(&self, id: &str, form: &NewReview) -> Result<Fix, Self::Error>;
+    async fn fix_step(&self, id: &FixId, form: &NewStep) -> Result<Step, Self::Error>;
+    async fn fix_review(&self, id: &FixId, form: &NewReview) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
 pub trait FixSelectionOps: OpsBase {
     async fn fix_cite_selection(
         &self,
-        id: &str,
+        id: &FixId,
         selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix, Self::Error>;
     async fn fix_uncite_selection(
         &self,
-        id: &str,
+        id: &FixId,
         selection: &SelectionId,
     ) -> Result<Fix, Self::Error>;
 }

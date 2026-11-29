@@ -132,7 +132,7 @@ impl JobsArgs {
                         scenario,
                         hash,
                         trees: trees.into_iter().map(|tree| tree.0).collect(),
-                        fix,
+                        fix: fix.map(rupicola_api::FixId::parse).transpose()?,
                     };
                     let job = remote
                         .api

@@ -451,7 +451,7 @@ async fn fix_job_pairs_isolated_and_integrated_diffs_and_approval_triggers_recap
     );
     assert_eq!(open_jobs.len(), 1);
     let recapture = &open_jobs[0];
-    assert_eq!(recapture.fix.as_deref(), Some(fix_b.id.as_str()));
+    assert_eq!(recapture.fix.as_ref(), Some(&fix_b.id));
     assert_eq!(recapture.trees.len(), 2);
     assert_eq!(recapture.trees[0].fixes, vec![fix_a.id.clone()]);
 

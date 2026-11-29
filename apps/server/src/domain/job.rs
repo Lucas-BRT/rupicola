@@ -1,6 +1,7 @@
 //! Capture job rules: what a request must satisfy, and how long a runner keeps a job.
 
 use super::ApiError;
+use rupicola_api::FixId;
 use rupicola_api::{NewJob, TreeSpec};
 use rupicola_capture::session::valid_id;
 use std::collections::BTreeSet;
@@ -21,7 +22,7 @@ pub const TREE_APPROVED_FIX: &str = "approved-fix";
 pub fn compose_fix_trees(
     base_ref: &str,
     fix_ref: &str,
-    approved: &[(String, String)],
+    approved: &[(FixId, String)],
     include_isolated: bool,
 ) -> Vec<TreeSpec> {
     let mut trees = Vec::new();
@@ -41,7 +42,7 @@ pub fn compose_fix_trees(
     }
     if !approved.is_empty() {
         let approved_refs: Vec<String> = approved.iter().map(|(_, r)| r.clone()).collect();
-        let approved_ids: Vec<String> = approved.iter().map(|(id, _)| id.clone()).collect();
+        let approved_ids: Vec<FixId> = approved.iter().map(|(id, _)| id.clone()).collect();
         trees.push(TreeSpec {
             name: TREE_APPROVED.to_owned(),
             base: base_ref.to_owned(),
@@ -200,7 +201,7 @@ mod tests {
         assert_eq!(isolated_only[1].name, TREE_FIX);
         assert_eq!(isolated_only[1].merge, vec!["fix/b"]);
 
-        let approved = vec![("fix-a".to_owned(), "fix/a".to_owned())];
+        let approved = vec![(FixId::parse("fix-a").unwrap(), "fix/a".to_owned())];
         let both = compose_fix_trees("develop", "fix/b", &approved, true);
         assert_eq!(both.len(), 4);
         assert_eq!(both[2].name, TREE_APPROVED);

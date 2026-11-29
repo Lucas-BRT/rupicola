@@ -123,7 +123,7 @@ mod tests {
             .withf(|tok, prob, sel| tok == "sess-1" && prob == "prob-1" && sel == "sel-9")
             .returning(|_, _, _| {
                 Ok(Problem {
-                    id: "prob-1".to_owned(),
+                    id: rupicola_api::ProblemId::parse("prob-1").unwrap(),
                     project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
                     title: "Broken".to_owned(),
                     status: ProblemStatus::Open,

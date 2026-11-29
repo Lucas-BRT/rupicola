@@ -5,6 +5,8 @@ use crate::{
 };
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::FixId;
+use rupicola_api::ProblemId;
 use rupicola_api::SelectionId;
 use rupicola_api::{
     CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect, DocumentEdit,
@@ -120,7 +122,7 @@ pub(super) enum Call {
         project: ProjectId,
     },
     ProblemGet {
-        id: String,
+        id: ProblemId,
     },
     ProblemCreate {
         project: ProjectId,
@@ -128,15 +130,15 @@ pub(super) enum Call {
         problem: NewProblem,
     },
     ProblemDelete {
-        id: String,
+        id: ProblemId,
     },
     ProblemTriage {
-        id: String,
+        id: ProblemId,
         #[serde(flatten)]
         patch: ProblemPatch,
     },
     ProblemComment {
-        id: String,
+        id: ProblemId,
         #[serde(flatten)]
         comment: NewComment,
     },
@@ -145,11 +147,11 @@ pub(super) enum Call {
         capture: CaptureId,
     },
     ProblemCiteSelection {
-        id: String,
+        id: ProblemId,
         selection: SelectionId,
     },
     ProblemUnciteSelection {
-        id: String,
+        id: ProblemId,
         selection: SelectionId,
     },
     FixList {
@@ -159,7 +161,7 @@ pub(super) enum Call {
         project: ProjectId,
     },
     FixGet {
-        id: String,
+        id: FixId,
     },
     FixCreate {
         project: ProjectId,
@@ -167,23 +169,23 @@ pub(super) enum Call {
         fix: NewFix,
     },
     FixStep {
-        id: String,
+        id: FixId,
         #[serde(flatten)]
         step: NewStep,
     },
     FixReview {
-        id: String,
+        id: FixId,
         #[serde(flatten)]
         review: NewReview,
     },
     FixCiteSelection {
-        id: String,
+        id: FixId,
         selection: SelectionId,
         #[serde(flatten)]
         link: FixSelectionLink,
     },
     FixUnciteSelection {
-        id: String,
+        id: FixId,
         selection: SelectionId,
     },
     DesignList {

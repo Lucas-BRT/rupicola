@@ -209,7 +209,7 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/audit",
             get(|Path(id): Path<String>| async move {
                 Json(vec![AuditEvent {
-                    id: "1".to_owned(),
+                    id: rupicola_api::AuditEventId::parse("1").unwrap(),
                     actor: id,
                     event: AUDIT_EVENT.to_owned(),
                     occurred_at: 0,

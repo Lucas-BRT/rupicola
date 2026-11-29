@@ -1,6 +1,8 @@
 //! Problems: defects found in a project's interface.
 
 use crate::ArtifactId;
+use crate::CommentId;
+use crate::ProblemId;
 use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
@@ -127,7 +129,7 @@ pub struct NewComment {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Comment {
-    pub id: String,
+    pub id: CommentId,
     pub author: Option<String>,
     pub text: String,
     pub created_at: i64,
@@ -135,7 +137,7 @@ pub struct Comment {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Problem {
-    pub id: String,
+    pub id: ProblemId,
     pub project_id: ProjectId,
     pub title: String,
     pub status: ProblemStatus,
@@ -160,7 +162,7 @@ pub struct Problem {
 /// One row of `GET /v1/projects/{id}/problems`, most recently updated first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ProblemSummary {
-    pub id: String,
+    pub id: ProblemId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,

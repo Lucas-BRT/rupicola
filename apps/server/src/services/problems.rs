@@ -17,6 +17,7 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::ArtifactId;
+use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem, ProblemPatch,
@@ -29,7 +30,7 @@ use std::collections::HashSet;
 async fn problem_access(
     state: &AppState,
     principal: &Principal,
-    problem: &str,
+    problem: &ProblemId,
     role: Role,
 ) -> Result<ProjectId, ApiError> {
     let project = problems::project_of(&state.db, problem)
@@ -63,7 +64,7 @@ async fn insert_problem_in_tx(
     project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
-) -> Result<String, ApiError> {
+) -> Result<ProblemId, ApiError> {
     validate(form)?;
     let mut seen = HashSet::new();
     let mut anchors = Vec::new();
@@ -89,7 +90,10 @@ async fn insert_problem_in_tx(
         });
     }
     proofs.extend(form.selections.iter().cloned());
-    let id = uuid::Uuid::now_v7().to_string();
+    let id: ProblemId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
     let now = now_ms();
     problems::insert_with_status(
         tx,
@@ -216,7 +220,11 @@ pub async fn analyze_capture(
 }
 
 /// Loads one problem after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Problem, ApiError> {
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProblemId,
+) -> Result<Problem, ApiError> {
     problem_access(state, principal, id, Role::Reader).await?;
     problems::load(&state.db, id).await
 }
@@ -225,7 +233,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Pr
 pub async fn update(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     patch: &ProblemPatch,
 ) -> Result<Problem, ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
@@ -247,13 +255,16 @@ pub async fn update(
 pub async fn comment(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     form: &NewComment,
 ) -> Result<Comment, ApiError> {
     problem_access(state, principal, id, Role::Reviewer).await?;
     let text = validate_comment(&form.text)?;
     let comment = Comment {
-        id: uuid::Uuid::now_v7().to_string(),
+        id: uuid::Uuid::now_v7()
+            .to_string()
+            .try_into()
+            .map_err(anyhow::Error::from)?,
         author: principal.handle.clone(),
         text: text.to_owned(),
         created_at: now_ms(),
@@ -269,7 +280,7 @@ pub async fn comment(
 pub async fn cite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     selection: &str,
 ) -> Result<Problem, ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
@@ -288,7 +299,7 @@ pub async fn cite_selection(
 pub async fn uncite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     selection: &str,
 ) -> Result<Problem, ApiError> {
     problem_access(state, principal, id, Role::Reviewer).await?;
@@ -300,7 +311,11 @@ pub async fn uncite_selection(
 }
 
 /// Permanently deletes `id` from its project.
-pub async fn delete(state: &AppState, principal: &Principal, id: &str) -> Result<(), ApiError> {
+pub async fn delete(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProblemId,
+) -> Result<(), ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
     let mut tx = state.db.begin().await?;
     problems::delete(&mut tx, id).await?;

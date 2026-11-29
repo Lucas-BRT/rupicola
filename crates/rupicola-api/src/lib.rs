@@ -174,7 +174,7 @@ pub struct MemberRole {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct AuditEvent {
-    pub id: String,
+    pub id: AuditEventId,
     pub actor: String,
     pub event: String,
     pub occurred_at: i64,

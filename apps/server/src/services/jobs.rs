@@ -19,6 +19,7 @@ use crate::{
     state::{AppState, Shared},
 };
 use rupicola_api::ArtifactId;
+use rupicola_api::FixId;
 use rupicola_api::ProjectId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
@@ -77,7 +78,7 @@ pub async fn create(
             project,
             scenario: &form.scenario,
             hash: &version.hash,
-            fix: form.fix.as_deref(),
+            fix: form.fix.as_ref(),
             trees: &form.trees,
             cells_total: u32::try_from(cells).map_err(anyhow::Error::from)?,
             created_by: principal.handle.as_deref(),
@@ -126,7 +127,7 @@ pub async fn recapture_from_capture(
             project: &source.project_id,
             scenario: &source.scenario,
             hash: &digest,
-            fix: form.fix.as_deref(),
+            fix: form.fix.as_ref(),
             trees: &trees,
             cells_total: u32::try_from(trees.len()).map_err(anyhow::Error::from)?,
             created_by: principal.handle.as_deref(),
@@ -309,7 +310,7 @@ async fn pair_fix_comparisons(
     principal: &Principal,
     project: &ProjectId,
     job: &Job,
-    fix_id: &str,
+    fix_id: &FixId,
 ) -> Result<(), ApiError> {
     if fixes::project_of(&state.db, fix_id).await?.as_ref() != Some(project) {
         return Ok(());
@@ -419,7 +420,7 @@ async fn replace_isolated_selections(
     tx: &mut sqlx::SqliteConnection,
     project: &ProjectId,
     principal: &Principal,
-    fix_id: &str,
+    fix_id: &FixId,
     comparisons: &[Comparison],
 ) -> Result<(), ApiError> {
     let mut before_items = Vec::new();
