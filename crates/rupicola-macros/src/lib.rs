@@ -65,6 +65,9 @@ pub fn derive_json_schema(input: TokenStream) -> TokenStream {
 ///   `Deserialize` (so do not derive `Deserialize`)
 /// - `#[newtype(redact)]` — redacting `Debug` and no `Display` (so do not derive `Debug`)
 /// - `#[newtype(numeric)]` — wraps an integer with `new`/`get`/`From`/`Display`/`FromStr`
+///
+/// With the deriving crate's `sqlx` feature on, the wrapper also gets `Type` and `Encode`
+/// for SQLite, but no `Decode`.
 #[proc_macro_derive(NewType, attributes(newtype))]
 pub fn derive_new_type(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -170,6 +173,8 @@ mod tests {
         assert!(out.contains("Infallible"));
         assert!(out.contains("Display for Id"));
         assert!(!out.contains("Deserialize"));
+        assert!(out.contains("Encode"));
+        assert!(!out.contains("Decode"));
     }
 
     #[test]

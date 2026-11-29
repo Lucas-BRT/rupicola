@@ -258,7 +258,7 @@ pub async fn replace(
             "INSERT INTO capture_parents (project_id, capture_id, parent_id, kind, position, origin)
              VALUES (?1, ?2, ?3, ?4, ?5, 'edit')",
         )
-        .bind(project.as_str())
+        .bind(project)
         .bind(capture)
         .bind(&parent.id)
         .bind(parent.kind.as_str())

@@ -31,7 +31,7 @@ pub async fn held(
         "SELECT b.sha256, b.bytes FROM project_blobs p JOIN blobs b ON b.sha256 = p.sha256
          WHERE p.project_id = ?1 AND p.sha256 IN (SELECT value FROM json_each(?2))",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(serde_json::to_string(hashes).map_err(anyhow::Error::from)?)
     .fetch_all(db)
     .await?
@@ -49,7 +49,7 @@ pub async fn live(
         "SELECT id FROM captures WHERE project_id = ?1 AND deleted_at IS NULL
            AND id IN (SELECT value FROM json_each(?2))",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(serde_json::to_string(ids).map_err(anyhow::Error::from)?)
     .fetch_all(db)
     .await?)
@@ -78,7 +78,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
     )
     .bind(&record.id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(&record.scenario.name)
     .bind(&record.revision)
     .bind(record.status.as_str())
@@ -144,7 +144,7 @@ pub async fn insert_parent(
         "INSERT INTO capture_parents (project_id, capture_id, parent_id, kind, position, origin)
          VALUES (?1, ?2, ?3, ?4, ?5, 'record')",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(capture)
     .bind(parent)
     .bind(kind)
@@ -164,7 +164,7 @@ pub async fn insert_facet(
     sqlx::query(
         "INSERT INTO capture_facets (project_id, key, value, capture_id) VALUES (?1, ?2, ?3, ?4)",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(key)
     .bind(value)
     .bind(capture)
@@ -181,12 +181,12 @@ pub async fn surface_id(
 ) -> sqlx::Result<String> {
     sqlx::query("INSERT OR IGNORE INTO surfaces (id, project_id, key) VALUES (?1, ?2, ?3)")
         .bind(uuid::Uuid::now_v7().to_string())
-        .bind(project.as_str())
+        .bind(project)
         .bind(key)
         .execute(&mut *db)
         .await?;
     sqlx::query_scalar("SELECT id FROM surfaces WHERE project_id = ?1 AND key = ?2")
-        .bind(project.as_str())
+        .bind(project)
         .bind(key)
         .fetch_one(&mut *db)
         .await

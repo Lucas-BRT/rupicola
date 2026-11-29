@@ -112,7 +112,7 @@ pub async fn insert(db: &SqlitePool, job: &NewRow<'_>) -> Result<(), ApiError> {
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
     )
     .bind(job.id)
-    .bind(job.project.as_str())
+    .bind(job.project)
     .bind(job.scenario)
     .bind(job.hash)
     .bind(job.fix)
@@ -187,7 +187,7 @@ pub async fn list(
         "WHERE project_id = ?1 AND (?2 = 0 OR status IN ('queued', 'running'))
          ORDER BY created_at DESC, id DESC LIMIT ?3"
     ))
-    .bind(project.as_str())
+    .bind(project)
     .bind(i64::from(open_only))
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
@@ -227,7 +227,7 @@ pub async fn claim(
            ORDER BY created_at, id LIMIT 1)
          RETURNING id",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(key)
     .bind(runner)
     .bind(now)

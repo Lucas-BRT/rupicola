@@ -21,7 +21,7 @@ pub async fn project(
     project: &ProjectId,
 ) -> sqlx::Result<Vec<SettingRow>> {
     sqlx::query_as("SELECT key, value FROM project_settings WHERE project_id = ?1")
-        .bind(project.as_str())
+        .bind(project)
         .fetch_all(db)
         .await
 }
@@ -71,7 +71,7 @@ pub async fn set_project(
            generation = generation + 1, updated_by = excluded.updated_by,
            updated_at = excluded.updated_at",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(key)
     .bind(value)
     .bind(actor)
@@ -87,7 +87,7 @@ pub async fn reset_project(
     key: &str,
 ) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM project_settings WHERE project_id = ?1 AND key = ?2")
-        .bind(project.as_str())
+        .bind(project)
         .bind(key)
         .execute(db)
         .await

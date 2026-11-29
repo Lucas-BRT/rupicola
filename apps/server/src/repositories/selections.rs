@@ -39,7 +39,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5)",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(label)
     .bind(author)
     .bind(created_at)
@@ -59,7 +59,7 @@ pub async fn resolve_item(
         "SELECT id FROM captures WHERE id = ?1 AND project_id = ?2 AND deleted_at IS NULL",
     )
     .bind(&item.capture)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(&mut *tx)
     .await?;
     if capture.is_none() {
@@ -118,7 +118,7 @@ pub async fn insert_item(
            artifact_id, mark, fragment)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )
-    .bind(item.project.as_str())
+    .bind(item.project)
     .bind(item.selection_id)
     .bind(item.position)
     .bind(item.capture_id)

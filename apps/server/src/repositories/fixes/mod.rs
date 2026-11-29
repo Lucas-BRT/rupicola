@@ -72,7 +72,7 @@ pub(super) async fn approved_ids(
 ) -> Result<BTreeSet<String>, ApiError> {
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM fixes WHERE project_id = ?1 AND status = ?2")
-            .bind(project.as_str())
+            .bind(project)
             .bind(FixStatus::Approved.as_str())
             .fetch_all(db)
             .await?;
@@ -138,7 +138,7 @@ pub async fn problem_belongs(
     let belongs: Option<i64> =
         sqlx::query_scalar("SELECT 1 FROM problems WHERE id = ?1 AND project_id = ?2")
             .bind(problem)
-            .bind(project.as_str())
+            .bind(project)
             .fetch_optional(db)
             .await?;
     Ok(belongs.is_some())
@@ -155,7 +155,7 @@ pub async fn capture_of_artifact(
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(&mut *tx)
     .await?;
     Ok(capture)
@@ -183,7 +183,7 @@ pub async fn artifact_plan_meta(
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(db)
     .await?)
 }
@@ -227,7 +227,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, 'pending-review', ?6, ?7, ?8, ?8)",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(form.title.trim())
     .bind(&form.summary)
     .bind(form.git_ref.as_deref().map(str::trim))
@@ -369,7 +369,7 @@ pub async fn cite(
          VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(fix_id, selection_id) DO UPDATE SET role = excluded.role",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(fix)
     .bind(selection)
     .bind(role.as_str())
@@ -410,7 +410,7 @@ pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<FixSummary
            (SELECT COUNT(*) FROM fix_problems p WHERE p.fix_id = f.id) AS problems, f.updated_at
          FROM fixes f WHERE f.project_id = ?1 ORDER BY f.updated_at DESC, f.id DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -558,7 +558,7 @@ pub async fn approved_with_refs(
            AND git_ref IS NOT NULL AND trim(git_ref) != ''
          ORDER BY created_at, id",
     )
-    .bind(project.as_str())
+    .bind(project)
     .fetch_all(db)
     .await?;
     Ok(rows)
@@ -576,7 +576,7 @@ pub async fn pending_with_refs(
            AND git_ref IS NOT NULL AND trim(git_ref) != ''
          ORDER BY created_at, id",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(exclude_fix)
     .fetch_all(db)
     .await?;
@@ -652,7 +652,7 @@ pub async fn replace_auto_selections(
          )",
     )
     .bind(fix_id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(before_label)
     .bind(after_label)
     .execute(&mut *tx)

@@ -42,7 +42,7 @@ impl MemberRow {
 
 pub async fn exists(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<bool> {
     let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM projects WHERE id = ?1")
-        .bind(id.as_str())
+        .bind(id)
         .fetch_optional(db)
         .await?;
     Ok(found.is_some())
@@ -50,7 +50,7 @@ pub async fn exists(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result
 
 pub async fn head(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<ProjectHead> {
     sqlx::query_as("SELECT label, created_at FROM projects WHERE id = ?1")
-        .bind(id.as_str())
+        .bind(id)
         .fetch_one(db)
         .await
 }
@@ -105,7 +105,7 @@ pub async fn insert(
         "INSERT INTO projects (id, label, created_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(id) DO NOTHING",
     )
-    .bind(id.as_str())
+    .bind(id)
     .bind(label)
     .bind(created_at)
     .execute(db)
@@ -117,7 +117,7 @@ pub async fn insert(
 pub async fn rename(db: impl SqliteExecutor<'_>, id: &ProjectId, label: &str) -> sqlx::Result<()> {
     sqlx::query("UPDATE projects SET label = ?1 WHERE id = ?2")
         .bind(label)
-        .bind(id.as_str())
+        .bind(id)
         .execute(db)
         .await
         .map(drop)
@@ -125,7 +125,7 @@ pub async fn rename(db: impl SqliteExecutor<'_>, id: &ProjectId, label: &str) ->
 
 pub async fn delete(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM projects WHERE id = ?1")
-        .bind(id.as_str())
+        .bind(id)
         .execute(db)
         .await
         .map(drop)
@@ -138,7 +138,7 @@ pub async fn role(
     handle: Option<&str>,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("SELECT role FROM members WHERE project_id = ?1 AND handle = ?2")
-        .bind(project.as_str())
+        .bind(project)
         .bind(handle)
         .fetch_optional(db)
         .await
@@ -150,7 +150,7 @@ pub async fn members(
 ) -> Result<Vec<Member>, ApiError> {
     let rows: Vec<MemberRow> =
         sqlx::query_as("SELECT handle, role FROM members WHERE project_id = ?1 ORDER BY handle")
-            .bind(project.as_str())
+            .bind(project)
             .fetch_all(db)
             .await?;
     rows.into_iter().map(MemberRow::into_member).collect()
@@ -166,7 +166,7 @@ pub async fn put_member(
         "INSERT INTO members (project_id, handle, role) VALUES (?1, ?2, ?3)
          ON CONFLICT(project_id, handle) DO UPDATE SET role = excluded.role",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(handle)
     .bind(role.as_str())
     .execute(db)
@@ -181,7 +181,7 @@ pub async fn delete_member(
     handle: &str,
 ) -> sqlx::Result<bool> {
     let removed = sqlx::query("DELETE FROM members WHERE project_id = ?1 AND handle = ?2")
-        .bind(project.as_str())
+        .bind(project)
         .bind(handle)
         .execute(db)
         .await?
@@ -198,7 +198,7 @@ pub async fn other_owners(
     sqlx::query_scalar(
         "SELECT count(*) FROM members WHERE project_id = ?1 AND role = 'owner' AND handle <> ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(handle)
     .fetch_one(db)
     .await

@@ -18,7 +18,7 @@ pub async fn project_policy(
 ) -> Result<DeletionPolicy, ApiError> {
     let stored: Option<String> =
         sqlx::query_scalar("SELECT value FROM project_settings WHERE project_id = ?1 AND key = ?2")
-            .bind(project.as_str())
+            .bind(project)
             .bind(POLICY_KEY)
             .fetch_optional(db)
             .await?;
@@ -46,7 +46,7 @@ pub async fn set_project_policy(
            generation = generation + 1, updated_by = excluded.updated_by,
            updated_at = excluded.updated_at",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(POLICY_KEY)
     .bind(serde_json::to_string(policy.as_str()).map_err(anyhow::Error::from)?)
     .bind(actor)

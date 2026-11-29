@@ -78,7 +78,7 @@ pub async fn of_project(
     let rows: Vec<TopicRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM topics t WHERE t.project_id = ?1"
     )))
-    .bind(project.as_str())
+    .bind(project)
     .fetch_all(db)
     .await?;
     Ok(rows
@@ -122,7 +122,7 @@ pub async fn child(
         "SELECT id FROM topics WHERE project_id = ?1 AND parent_id IS ?2
            AND lower(name) = lower(?3)",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(parent)
     .bind(name)
     .fetch_optional(db)
@@ -143,7 +143,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5)",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(parent)
     .bind(name)
     .bind(now)
@@ -249,7 +249,7 @@ pub async fn file(
         "INSERT OR IGNORE INTO capture_topics (project_id, topic_id, capture_id, added_by, added_at)
          VALUES (?1, ?2, ?3, ?4, ?5)",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(topic)
     .bind(capture)
     .bind(by)

@@ -73,7 +73,7 @@ pub async fn latest(
         "SELECT id, actor, event, occurred_at, detail FROM audit_events
          WHERE project_id = ?1 ORDER BY occurred_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(limit)
     .fetch_all(db)
     .await?;

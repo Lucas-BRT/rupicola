@@ -109,7 +109,7 @@ pub async fn devices(
          FROM tokens WHERE kind = ?1 AND project_id = ?2 ORDER BY created_at DESC",
     )
     .bind(TokenKind::Device.as_str())
-    .bind(project.as_str())
+    .bind(project)
     .fetch_all(db)
     .await?;
     rows.into_iter()
@@ -142,7 +142,7 @@ pub async fn delete_device(
     )
     .bind(digest)
     .bind(TokenKind::Device.as_str())
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(db)
     .await
 }
@@ -157,7 +157,7 @@ pub async fn insert_invite(
          VALUES (?1, ?2, ?3, ?4, ?5)",
     )
     .bind(&invite.id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(invite.role.as_str())
     .bind(&invite.created_by)
     .bind(invite.expires_at)
@@ -176,7 +176,7 @@ pub async fn invites(
         "SELECT digest, role, created_by, expires_at FROM invites
          WHERE project_id = ?1 AND expires_at > ?2 ORDER BY expires_at",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(now)
     .fetch_all(db)
     .await?;
@@ -191,7 +191,7 @@ pub async fn delete_invite(
 ) -> sqlx::Result<bool> {
     let removed = sqlx::query("DELETE FROM invites WHERE digest = ?1 AND project_id = ?2")
         .bind(digest)
-        .bind(project.as_str())
+        .bind(project)
         .execute(db)
         .await?
         .rows_affected();

@@ -32,7 +32,7 @@ pub async fn put(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT (project_id, name, hash) DO NOTHING",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(&scenario.name)
     .bind(hash)
     .bind(definition)
@@ -47,7 +47,7 @@ pub async fn put(
             "UPDATE scenario_versions SET created_at = ?4
              WHERE project_id = ?1 AND name = ?2 AND hash = ?3",
         )
-        .bind(project.as_str())
+        .bind(project)
         .bind(&scenario.name)
         .bind(hash)
         .bind(now)
@@ -67,7 +67,7 @@ pub async fn latest(
         "SELECT hash, definition, author, created_at FROM scenario_versions
          WHERE project_id = ?1 AND name = ?2 ORDER BY created_at DESC, hash LIMIT 1",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(name)
     .fetch_optional(db)
     .await?;
@@ -85,7 +85,7 @@ pub async fn version(
         "SELECT hash, definition, author, created_at FROM scenario_versions
          WHERE project_id = ?1 AND name = ?2 AND hash = ?3",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(name)
     .bind(hash)
     .fetch_optional(db)
@@ -102,7 +102,7 @@ pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<ScenarioSu
                              WHERE project_id = v.project_id AND name = v.name)
          ORDER BY name, hash LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;

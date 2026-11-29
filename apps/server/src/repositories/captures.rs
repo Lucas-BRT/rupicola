@@ -93,7 +93,7 @@ pub async fn of_project(
          FROM captures c WHERE c.project_id = ?1 AND c.deleted_at IS NULL
          ORDER BY c.created_at DESC, c.id DESC LIMIT ?2"
     )))
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -141,7 +141,7 @@ pub async fn artifact_in_project(
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(db)
     .await?;
     Ok(belongs.is_some())
@@ -193,7 +193,7 @@ pub async fn insert_diff_artifact(
          VALUES (?1, ?2, 'derived', ?3, 'complete', 'reviewed', '{}', ?4)",
     )
     .bind(&capture_id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(scenario)
     .bind(now)
     .execute(&mut *tx)
@@ -208,7 +208,7 @@ pub async fn insert_diff_artifact(
     .bind(&capture_id)
     .bind(owner)
     .bind(&path)
-    .bind(sha256.as_str())
+    .bind(sha256)
     .bind(i64::try_from(bytes).map_err(anyhow::Error::from)?)
     .execute(&mut *tx)
     .await?;

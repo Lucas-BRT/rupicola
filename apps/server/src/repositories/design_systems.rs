@@ -41,7 +41,7 @@ pub async fn adopted(
 ) -> Result<Option<String>, ApiError> {
     let version =
         sqlx::query_scalar("SELECT version_id FROM design_adoption WHERE project_id = ?1")
-            .bind(project.as_str())
+            .bind(project)
             .fetch_optional(db)
             .await?;
     Ok(version)
@@ -56,7 +56,7 @@ pub async fn list(
         "SELECT id, name, phase FROM design_versions WHERE project_id = ?1
          ORDER BY created_at DESC, rowid DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(LIST_LIMIT)
     .fetch_all(db)
     .await?;
@@ -82,7 +82,7 @@ pub async fn read(
          FROM design_versions WHERE id = ?1 AND project_id = ?2",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
@@ -115,7 +115,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, NULL, NULL, ?9)",
     )
     .bind(&version.id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(&version.parent)
     .bind(&version.author)
     .bind(version.phase.as_str())
@@ -148,7 +148,7 @@ pub async fn save(
                 .map_err(corrupt)?,
         )
         .bind(&version.id)
-        .bind(project.as_str())
+        .bind(project)
         .bind(version.generation)
         .execute(db)
         .await?
@@ -171,7 +171,7 @@ pub async fn adopt(
         "INSERT INTO design_adoption (project_id, version_id) VALUES (?1, ?2)
          ON CONFLICT(project_id) DO UPDATE SET version_id = excluded.version_id",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(&version.id)
     .execute(tx)
     .await?;

@@ -47,7 +47,7 @@ pub async fn list(
     let rows: Vec<Row> = sqlx::query_as(select_design!(
         "WHERE project_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2"
     ))
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -71,7 +71,7 @@ pub async fn belongs(
     let known: Option<String> =
         sqlx::query_scalar("SELECT id FROM design_entries WHERE id = ?1 AND project_id = ?2")
             .bind(id)
-            .bind(project.as_str())
+            .bind(project)
             .fetch_optional(db)
             .await?;
     Ok(known.is_some())
@@ -91,7 +91,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(form.kind.as_str())
     .bind(form.status.as_str())
     .bind(form.title.trim())

@@ -114,7 +114,7 @@ pub async fn resolve_evidence_capture(
          WHERE a.id = ?1 AND c.project_id = ?2 AND c.deleted_at IS NULL",
     )
     .bind(artifact)
-    .bind(project.as_str())
+    .bind(project)
     .fetch_optional(db)
     .await?;
     Ok(capture)
@@ -136,7 +136,7 @@ pub async fn insert_with_status(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)",
     )
     .bind(id)
-    .bind(project.as_str())
+    .bind(project)
     .bind(form.title.trim())
     .bind(status.as_str())
     .bind(form.severity.as_str())
@@ -171,7 +171,7 @@ pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<ProblemSum
         "SELECT id, title, status, severity, origin, route, updated_at
          FROM problems WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -206,7 +206,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Pr
            proposed_solution, author, created_at, updated_at
          FROM problems WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -356,7 +356,7 @@ pub async fn cite(
         "INSERT OR IGNORE INTO problem_selections (project_id, problem_id, selection_id, position)
          VALUES (?1, ?2, ?3, ?4)",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(problem)
     .bind(selection)
     .bind(i64::try_from(position).map_err(anyhow::Error::from)?)

@@ -166,11 +166,37 @@ fn construction(input: &DeriveInput, validate: Option<&Path>) -> TokenStream2 {
     }
 }
 
+/// Lets the wrapper be bound in a query. There is deliberately no `Decode`: a column is
+/// read as the inner type and converted, so no row can skip validation.
+fn sql(input: &DeriveInput, inner: &Type) -> TokenStream2 {
+    let name = &input.ident;
+    quote! {
+        #[cfg(feature = "sqlx")]
+        impl ::sqlx::Type<::sqlx::Sqlite> for #name {
+            fn type_info() -> ::sqlx::sqlite::SqliteTypeInfo {
+                <#inner as ::sqlx::Type<::sqlx::Sqlite>>::type_info()
+            }
+        }
+
+        #[cfg(feature = "sqlx")]
+        impl<'q> ::sqlx::Encode<'q, ::sqlx::Sqlite> for #name {
+            fn encode_by_ref(
+                &self,
+                buf: &mut <::sqlx::Sqlite as ::sqlx::Database>::ArgumentBuffer,
+            ) -> ::std::result::Result<::sqlx::encode::IsNull, ::sqlx::error::BoxDynError> {
+                <#inner as ::sqlx::Encode<'q, ::sqlx::Sqlite>>::encode_by_ref(&self.0, buf)
+            }
+        }
+    }
+}
+
 pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream2> {
     let opts = parse_opts(input)?;
     let inner = inner_type(input)?;
+    let sql = sql(input, inner);
     if opts.numeric {
-        return Ok(numeric(input, inner));
+        let numeric = numeric(input, inner);
+        return Ok(quote!(#numeric #sql));
     }
     let name = &input.ident;
     let construction = construction(input, opts.validate.as_ref());
@@ -232,5 +258,6 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream2> {
 
         #formatting
         #construction
+        #sql
     })
 }

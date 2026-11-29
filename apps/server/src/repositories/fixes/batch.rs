@@ -141,7 +141,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fi
         "SELECT id, project_id, title, summary, git_ref, status, mismatch_override_reason, author, created_at, updated_at
          FROM fixes WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project.as_str())
+    .bind(project)
     .bind(MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
