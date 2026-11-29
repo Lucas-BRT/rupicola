@@ -57,7 +57,7 @@ syn = { version = "=2.0.119", features = ["full", "visit"] }
 tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 tokio = "=1.54.1"
-toml = "=0.9.12"
+toml = "=1.2.1"
 topcoat = { version = "=0.12.1", default-features = false }
 tower = "=0.5.3"
 tower-http = { version = "=0.6.11", features = ["fs"] }
