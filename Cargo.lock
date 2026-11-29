@@ -2419,7 +2419,7 @@ version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "mockall",
  "reqwest",
  "rupicola-api",
@@ -2516,7 +2516,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "governor",
  "http-body-util",
