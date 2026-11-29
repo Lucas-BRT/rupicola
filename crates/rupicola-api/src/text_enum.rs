@@ -56,5 +56,11 @@ macro_rules! text_enum {
                 }
             }
         }
+
+        impl $crate::schema::JsonSchema for $name {
+            fn json_schema() -> ::serde_json::Value {
+                ::serde_json::json!({"enum": Self::NAMES})
+            }
+        }
     };
 }

@@ -14,6 +14,7 @@ capture = ["dep:rupicola-capture", "dep:rupicola-protocol"]
 [dependencies]
 async-trait.workspace = true
 rupicola-capture = { workspace = true, optional = true }
+rupicola-macros.workspace = true
 rupicola-protocol = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

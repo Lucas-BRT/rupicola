@@ -2378,6 +2378,7 @@ version = "0.1.1"
 dependencies = [
  "async-trait",
  "rupicola-capture",
+ "rupicola-macros",
  "rupicola-protocol",
  "serde",
  "serde_json",
@@ -2430,6 +2431,15 @@ dependencies = [
  "syn 2.0.119",
  "tempfile",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "rupicola-macros"
+version = "0.1.1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2502,6 +2512,7 @@ dependencies = [
  "rupicola-api",
  "rupicola-capture",
  "rupicola-core",
+ "rupicola-macros",
  "rupicola-protocol",
  "serde",
  "serde_json",
