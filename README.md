@@ -208,9 +208,9 @@ cargo run -p eval-runner -- analyze evals/results/run --base c0 --cand c1 --csv
 
 ## CI and releases
 
-Pushes and pull requests to `main` run formatting, Clippy, skill validation and Rust tests on Linux, Windows and macOS. A separate Linux test entry checks Rust 1.85.0. Dependency and GitHub Actions update PRs are checked by the same workflow.
+Pushes and pull requests to `main` and `develop` run formatting, Clippy, skill validation and Rust tests on Linux, Windows and macOS. Dependency and GitHub Actions update PRs are checked by the same workflow.
 
-Pushing a version tag such as `v0.1.0` also runs all checks, verifies the tag matches the package version, builds four target archives, validates each bundled skill, and uploads them with checksums to a GitHub release. Release jobs run only after checks pass. Only the publishing job receives repository write permission; actions are pinned to commit SHAs. No crates.io publishing is configured.
+Pushing a version tag such as `v0.1.0` also runs all checks, verifies the tag matches the package version, builds four target archives, validates each bundled skill, and uploads them with checksums to a GitHub release. The same tag builds and pushes the panel, backend and site Docker images and, when the Dokploy secrets are set, **deploys production**; running the workflow manually does that too. Release jobs run only after checks pass. Only the publishing job receives repository write permission; actions are pinned to commit SHAs. No crates.io publishing is configured.
 
 To release, update `Cargo.toml` and `Cargo.lock` together, merge the version change, then tag that commit and push the tag. Do not move a released tag to different code. The release workflow supports retrying asset uploads for the same tag.
 
