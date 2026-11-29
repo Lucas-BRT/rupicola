@@ -89,9 +89,13 @@ pub async fn request_bytes(port: u16, head: String, body: Vec<u8>) -> String {
 }
 
 /// Uploads `data` to `project` through the streamed route; returns its digest.
-pub async fn stream_blob(port: u16, token: &str, project: &str, data: &[u8]) -> String {
-    use sha2::Digest as _;
-    let sha = format!("{:x}", sha2::Sha256::digest(data));
+pub async fn stream_blob(
+    port: u16,
+    token: &str,
+    project: &str,
+    data: &[u8],
+) -> rupicola_api::Sha256Hex {
+    let sha = rupicola_api::Sha256Hex::of(data);
     let response = request_bytes(
         port,
         format!(

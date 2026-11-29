@@ -5,6 +5,7 @@ use crate::{
     Account, PageResult, Panel, Run, StatusCode, auth, auth::Role, backend, media, runs, safe_name,
 };
 use rupicola_api::Checkpoint;
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use topcoat::context::Cx;
@@ -91,7 +92,7 @@ pub async fn visible_runs(cx: &Cx) -> PageResult<Vec<Run>> {
 pub async fn project_catalog(cx: &Cx) -> PageResult<BTreeMap<String, String>> {
     let mut projects = BTreeMap::new();
     for project in backend::projects(cx).await.as_ref().map_err(|e| *e)? {
-        projects.insert(project.id.clone(), project.label.clone());
+        projects.insert(project.id.as_str().to_owned(), project.label.clone());
     }
     Ok(projects)
 }
@@ -152,7 +153,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
 
 /// Lightweight project metadata without loading its captures.
 pub struct ProjectMeta {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
     pub base: String,
     pub role: Role,
@@ -165,10 +166,8 @@ impl ProjectMeta {
     ///
     /// 404 when the id is malformed or the account cannot see the project.
     pub async fn load(cx: &Cx, id: &str) -> PageResult<Self> {
-        if !safe_name(id) {
-            return Err(StatusCode::NOT_FOUND);
-        }
-        let role = auth::role_of(cx, id).await?;
+        let id = ProjectId::parse(id).map_err(|_| StatusCode::NOT_FOUND)?;
+        let role = auth::role_of(cx, &id).await?;
         let project = backend::projects(cx)
             .await
             .as_ref()
@@ -187,7 +186,7 @@ impl ProjectMeta {
 
 /// A project as its pages see it.
 pub struct Context {
-    pub id: String,
+    pub id: ProjectId,
     /// The project's own URL; its tabs hang below it.
     pub base: String,
     pub role: Role,
@@ -202,10 +201,8 @@ impl Context {
     ///
     /// 404 when the id is malformed or the account cannot see the project.
     pub async fn load(cx: &Cx, id: &str) -> PageResult<Self> {
-        if !safe_name(id) {
-            return Err(StatusCode::NOT_FOUND);
-        }
-        let role = auth::role_of(cx, id).await?;
+        let id = ProjectId::parse(id).map_err(|_| StatusCode::NOT_FOUND)?;
+        let role = auth::role_of(cx, &id).await?;
         let project = backend::projects(cx)
             .await
             .as_ref()
@@ -229,7 +226,7 @@ impl Context {
 
     /// The captured files this project's records can cite.
     pub fn assets(&self) -> Vec<AssetOption> {
-        assets(&self.related(), &self.id)
+        assets(&self.related(), self.id.as_str())
     }
 }
 
@@ -281,7 +278,7 @@ pub struct AccessItem {
 pub async fn access_lists(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
 ) -> PageResult<(Vec<AccessItem>, Vec<AccessItem>)> {
     let members = panel
         .api

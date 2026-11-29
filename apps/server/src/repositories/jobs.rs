@@ -1,6 +1,7 @@
 //! `capture_jobs` and `capture_job_captures`: requests to run a scenario, and what they made.
 
 use crate::domain::ApiError;
+use rupicola_api::ProjectId;
 use rupicola_api::{Job, JobCapture, JobStatus, TreeSpec};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
@@ -86,7 +87,7 @@ impl JobRow {
 /// What a new job holds.
 pub struct NewRow<'a> {
     pub id: &'a str,
-    pub project: &'a str,
+    pub project: &'a ProjectId,
     pub scenario: &'a str,
     pub hash: &'a str,
     pub fix: Option<&'a str>,
@@ -111,7 +112,7 @@ pub async fn insert(db: &SqlitePool, job: &NewRow<'_>) -> Result<(), ApiError> {
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
     )
     .bind(job.id)
-    .bind(job.project)
+    .bind(job.project.as_str())
     .bind(job.scenario)
     .bind(job.hash)
     .bind(job.fix)
@@ -166,23 +167,27 @@ pub async fn get(db: &SqlitePool, id: &str) -> Result<Option<Job>, ApiError> {
 }
 
 /// The project a job belongs to.
-pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<String>, ApiError> {
-    Ok(
+pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
         sqlx::query_scalar("SELECT project_id FROM capture_jobs WHERE id = ?1")
             .bind(id)
             .fetch_optional(db)
-            .await?,
-    )
+            .await?;
+    super::stored(project)
 }
 
 /// The project's jobs, newest first, optionally only the ones a runner still has to do or is
 /// doing.
-pub async fn list(db: &SqlitePool, project: &str, open_only: bool) -> Result<Vec<Job>, ApiError> {
+pub async fn list(
+    db: &SqlitePool,
+    project: &ProjectId,
+    open_only: bool,
+) -> Result<Vec<Job>, ApiError> {
     let rows: Vec<JobRow> = sqlx::query_as(select_jobs!(
         "WHERE project_id = ?1 AND (?2 = 0 OR status IN ('queued', 'running'))
          ORDER BY created_at DESC, id DESC LIMIT ?3"
     ))
-    .bind(project)
+    .bind(project.as_str())
     .bind(i64::from(open_only))
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
@@ -205,7 +210,7 @@ pub async fn list(db: &SqlitePool, project: &str, open_only: bool) -> Result<Vec
 /// has run out. A job taken over starts again from no captures. Returns its id.
 pub async fn claim(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     key: &str,
     runner: &str,
     now: i64,
@@ -222,7 +227,7 @@ pub async fn claim(
            ORDER BY created_at, id LIMIT 1)
          RETURNING id",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(key)
     .bind(runner)
     .bind(now)
@@ -374,7 +379,7 @@ mod tests {
             db,
             &NewRow {
                 id,
-                project: PROJECT,
+                project: &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
                 scenario: "home",
                 hash: "h",
                 fix: None,
@@ -406,18 +411,39 @@ mod tests {
         queued(&db, "old", START_MS).await;
         queued(&db, "new", START_MS + 1).await;
 
-        let first = claim(&db, PROJECT, "a", "ana", START_MS, LEASE_MS)
-            .await
-            .unwrap();
+        let first = claim(
+            &db,
+            &PROJECT.parse().unwrap(),
+            "a",
+            "ana",
+            START_MS,
+            LEASE_MS,
+        )
+        .await
+        .unwrap();
         assert_eq!(first.as_deref(), Some("old"), "the oldest job goes first");
-        let second = claim(&db, PROJECT, "b", "bia", START_MS, LEASE_MS)
-            .await
-            .unwrap();
+        let second = claim(
+            &db,
+            &PROJECT.parse().unwrap(),
+            "b",
+            "bia",
+            START_MS,
+            LEASE_MS,
+        )
+        .await
+        .unwrap();
         assert_eq!(second.as_deref(), Some("new"));
         assert_eq!(
-            claim(&db, PROJECT, "c", "cid", START_MS, LEASE_MS)
-                .await
-                .unwrap(),
+            claim(
+                &db,
+                &PROJECT.parse().unwrap(),
+                "c",
+                "cid",
+                START_MS,
+                LEASE_MS
+            )
+            .await
+            .unwrap(),
             None
         );
 
@@ -439,7 +465,7 @@ mod tests {
                 .await
                 .unwrap()
         );
-        let taken = claim(&db, PROJECT, "c", "cid", later, LEASE_MS)
+        let taken = claim(&db, &PROJECT.parse().unwrap(), "c", "cid", later, LEASE_MS)
             .await
             .unwrap();
         assert_eq!(taken.as_deref(), Some("new"));
@@ -452,9 +478,16 @@ mod tests {
     async fn a_finished_job_cannot_be_reported_on_or_cancelled() {
         let db = project_db().await;
         queued(&db, "job", START_MS).await;
-        claim(&db, PROJECT, "a", "ana", START_MS, LEASE_MS)
-            .await
-            .unwrap();
+        claim(
+            &db,
+            &PROJECT.parse().unwrap(),
+            "a",
+            "ana",
+            START_MS,
+            LEASE_MS,
+        )
+        .await
+        .unwrap();
         assert!(fail(&db, "job", "a", "no browser", START_MS).await.unwrap());
         assert!(
             !progress(&db, "job", "a", 1, START_MS, LEASE_MS)

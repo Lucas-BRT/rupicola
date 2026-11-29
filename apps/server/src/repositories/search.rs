@@ -1,19 +1,20 @@
 //! SQLite search query for captures.
 
 use crate::domain::{ApiError, search::Search};
+use rupicola_api::ProjectId;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
 /// The ids and instants of the captures matching `search`, one more than a page so the
 /// caller knows whether another page follows.
 pub async fn capture_ids(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     search: &Search,
 ) -> Result<Vec<(String, i64)>, ApiError> {
     let mut sql = QueryBuilder::<Sqlite>::new(
         "SELECT c.id, c.created_at FROM captures c WHERE c.deleted_at IS NULL AND c.project_id = ",
     );
-    sql.push_bind(project);
+    sql.push_bind(project.as_str());
     if let Some((at, id)) = &search.cursor {
         sql.push(" AND (c.created_at, c.id) < (")
             .push_bind(*at)

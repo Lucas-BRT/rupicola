@@ -4,7 +4,8 @@ use super::{ArtifactBytes, OpsBase};
 use crate::{
     AuditEvent, Capture, Credential, Credentials, IssuedCredential, IssuedInvite, LimitSettings,
     LimitValue, Member, Missing, MissingQuery, NewCredential, NewInvite, PasswordChange,
-    PolicyView, Project, Redeem, Register, SessionToken, Setup, record::CaptureRecord,
+    PolicyView, Project, ProjectId, Redeem, Register, SessionToken, Setup, Sha256Hex,
+    record::CaptureRecord,
 };
 use async_trait::async_trait;
 
@@ -13,20 +14,20 @@ use async_trait::async_trait;
 pub trait BlobTransferOps: OpsBase {
     async fn missing_blobs(
         &self,
-        project: &str,
+        project: &ProjectId,
         query: &MissingQuery,
     ) -> Result<Missing, Self::Error>;
 
     async fn upload_project_blob(
         &self,
-        project: &str,
-        sha256: &str,
+        project: &ProjectId,
+        sha256: &Sha256Hex,
         data: Vec<u8>,
     ) -> Result<(), Self::Error>;
 
     async fn publish_record(
         &self,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         record: &CaptureRecord,
     ) -> Result<Capture, Self::Error>;
@@ -62,37 +63,38 @@ pub trait TokenOps: OpsBase {
 /// Project membership, devices, invitations, limits, deletion policy, and audit trail administration.
 #[async_trait]
 pub trait ProjectAdminOps: OpsBase {
-    async fn member_list(&self, project: &str) -> Result<Vec<Member>, Self::Error>;
-    async fn member_remove(&self, project: &str, handle: &str) -> Result<(), Self::Error>;
+    async fn member_list(&self, project: &ProjectId) -> Result<Vec<Member>, Self::Error>;
+    async fn member_remove(&self, project: &ProjectId, handle: &str) -> Result<(), Self::Error>;
     async fn invite_create(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewInvite,
     ) -> Result<IssuedInvite, Self::Error>;
-    async fn audit_log(&self, project: &str) -> Result<Vec<AuditEvent>, Self::Error>;
-    async fn device_list(&self, project: &str) -> Result<Vec<Credential>, Self::Error>;
+    async fn audit_log(&self, project: &ProjectId) -> Result<Vec<AuditEvent>, Self::Error>;
+    async fn device_list(&self, project: &ProjectId) -> Result<Vec<Credential>, Self::Error>;
     async fn device_create(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewCredential,
     ) -> Result<IssuedCredential, Self::Error>;
-    async fn device_delete(&self, project: &str, device: &str) -> Result<(), Self::Error>;
-    async fn deletion_policy_get(&self, project: &str) -> Result<PolicyView, Self::Error>;
+    async fn device_delete(&self, project: &ProjectId, device: &str) -> Result<(), Self::Error>;
+    async fn deletion_policy_get(&self, project: &ProjectId) -> Result<PolicyView, Self::Error>;
     async fn deletion_policy_set(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &PolicyView,
     ) -> Result<PolicyView, Self::Error>;
-    async fn project_settings_get(&self, project: &str) -> Result<LimitSettings, Self::Error>;
+    async fn project_settings_get(&self, project: &ProjectId)
+    -> Result<LimitSettings, Self::Error>;
     async fn project_settings_set(
         &self,
-        project: &str,
+        project: &ProjectId,
         key: &str,
         value: &LimitValue,
     ) -> Result<LimitSettings, Self::Error>;
     async fn project_settings_reset(
         &self,
-        project: &str,
+        project: &ProjectId,
         key: &str,
     ) -> Result<LimitSettings, Self::Error>;
 }

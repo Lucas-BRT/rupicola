@@ -2,6 +2,7 @@ use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
 use base64::Engine as _;
+use rupicola_api::ProjectId;
 use rupicola_api::{
     ArtifactChunk, ArtifactReadOps, Capture, CaptureCapabilities, CaptureCatalogOps, CaptureDiff,
     CaptureLifecycleOps, CaptureLineageOps, CapturePage, CapturePublishOps, CaptureRemoval,
@@ -31,36 +32,38 @@ impl<A: Api> ProjectCrudOps for WorkspaceClient<A> {
         self.api.projects(&self.token).await
     }
 
-    async fn project_get(&self, id: &str) -> Result<Project> {
-        self.api.project(&self.token, id).await
+    async fn project_get(&self, id: &ProjectId) -> Result<Project> {
+        self.api.project(&self.token, id.as_str()).await
     }
 
     async fn project_create(&self, form: &NewProject) -> Result<Project> {
         self.api.create_project(&self.token, form).await
     }
 
-    async fn project_update(&self, id: &str, form: &ProjectUpdate) -> Result<Project> {
-        self.api.update_project(&self.token, id, form).await
+    async fn project_update(&self, id: &ProjectId, form: &ProjectUpdate) -> Result<Project> {
+        self.api
+            .update_project(&self.token, id.as_str(), form)
+            .await
     }
 
-    async fn project_delete(&self, id: &str) -> Result<()> {
-        self.api.delete_project(&self.token, id).await
+    async fn project_delete(&self, id: &ProjectId) -> Result<()> {
+        self.api.delete_project(&self.token, id.as_str()).await
     }
 }
 
 #[async_trait]
 impl<A: Api> ProjectPolicyOps for WorkspaceClient<A> {
-    async fn project_limits(&self, project: &str) -> Result<Limits> {
+    async fn project_limits(&self, project: &ProjectId) -> Result<Limits> {
         self.api.project_limits(&self.token, project).await
     }
 
-    async fn capture_settings_get(&self, project: &str) -> Result<RecaptureSettings> {
+    async fn capture_settings_get(&self, project: &ProjectId) -> Result<RecaptureSettings> {
         self.api.capture_settings(&self.token, project).await
     }
 
     async fn capture_settings_update(
         &self,
-        project: &str,
+        project: &ProjectId,
         patch: &RecaptureSettingsPatch,
     ) -> Result<RecaptureSettings> {
         self.api
@@ -71,11 +74,15 @@ impl<A: Api> ProjectPolicyOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> CaptureCatalogOps for WorkspaceClient<A> {
-    async fn capture_list(&self, project: &str) -> Result<Vec<CaptureSummary>> {
+    async fn capture_list(&self, project: &ProjectId) -> Result<Vec<CaptureSummary>> {
         self.api.captures(&self.token, project).await
     }
 
-    async fn capture_search(&self, project: &str, query: Option<&str>) -> Result<CapturePage> {
+    async fn capture_search(
+        &self,
+        project: &ProjectId,
+        query: Option<&str>,
+    ) -> Result<CapturePage> {
         self.api
             .search_captures(&self.token, project, query.map(str::to_owned))
             .await

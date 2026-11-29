@@ -2,6 +2,7 @@
 
 use crate::PageResult;
 use crate::backend;
+use rupicola_api::ProjectId;
 use rupicola_api::{SystemList, SystemVersion};
 use topcoat::context::Cx;
 
@@ -17,7 +18,7 @@ pub struct Studio {
 /// # Errors
 ///
 /// The status of a failed call to the backend.
-pub async fn load(cx: &Cx, project: &str, selected: Option<&str>) -> PageResult<Studio> {
+pub async fn load(cx: &Cx, project: &ProjectId, selected: Option<&str>) -> PageResult<Studio> {
     let list = backend::design_systems(cx, project)
         .await
         .as_ref()

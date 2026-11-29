@@ -1,6 +1,7 @@
 //! SQLite queries for `problems`, `problem_rules`, `problem_selections` and `problem_comments`.
 
 use crate::{domain::ApiError, repositories::selections};
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Comment, NewProblem, Problem, ProblemPatch, ProblemStatus, ProblemSummary, Rule, Selection,
     Severity,
@@ -71,7 +72,7 @@ impl ProblemRow {
     ) -> Result<Problem, ApiError> {
         Ok(Problem {
             id: self.id,
-            project_id: self.project_id,
+            project_id: self.project_id.try_into().map_err(super::corrupt)?,
             title: self.title,
             status: self.status.parse().map_err(anyhow::Error::from)?,
             severity: self.severity.parse().map_err(anyhow::Error::from)?,
@@ -93,18 +94,19 @@ impl ProblemRow {
 }
 
 /// The project that owns `problem`, if it exists.
-pub async fn project_of(db: &SqlitePool, problem: &str) -> Result<Option<String>, ApiError> {
-    let project = sqlx::query_scalar("SELECT project_id FROM problems WHERE id = ?1")
-        .bind(problem)
-        .fetch_optional(db)
-        .await?;
-    Ok(project)
+pub async fn project_of(db: &SqlitePool, problem: &str) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM problems WHERE id = ?1")
+            .bind(problem)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 /// The live capture that holds `artifact` in `project`, if any.
 pub async fn resolve_evidence_capture(
     db: impl sqlx::SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     artifact: &str,
 ) -> Result<Option<String>, ApiError> {
     let capture = sqlx::query_scalar(
@@ -112,7 +114,7 @@ pub async fn resolve_evidence_capture(
          WHERE a.id = ?1 AND c.project_id = ?2 AND c.deleted_at IS NULL",
     )
     .bind(artifact)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(db)
     .await?;
     Ok(capture)
@@ -122,7 +124,7 @@ pub async fn resolve_evidence_capture(
 pub async fn insert_with_status(
     tx: &mut SqliteConnection,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
     author: Option<&str>,
@@ -134,7 +136,7 @@ pub async fn insert_with_status(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)",
     )
     .bind(id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(form.title.trim())
     .bind(status.as_str())
     .bind(form.severity.as_str())
@@ -164,12 +166,12 @@ pub async fn insert_with_status(
 }
 
 /// Lists every problem summary of `project`, newest first.
-pub async fn list(db: &SqlitePool, project: &str) -> Result<Vec<ProblemSummary>, ApiError> {
+pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<ProblemSummary>, ApiError> {
     let rows: Vec<SummaryRow> = sqlx::query_as(
         "SELECT id, title, status, severity, origin, route, updated_at
          FROM problems WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -197,14 +199,14 @@ struct KeyedCommentRow {
 }
 
 /// Lists every problem of `project` in full, newest first, in bounded batch queries.
-pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Problem>, ApiError> {
+pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Problem>, ApiError> {
     use std::collections::{HashMap, HashSet};
     let rows: Vec<ProblemRow> = sqlx::query_as(
         "SELECT id, project_id, title, status, severity, origin, route, viewport, theme, diagnosis,
            proposed_solution, author, created_at, updated_at
          FROM problems WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -345,7 +347,7 @@ pub async fn touch(tx: &mut SqliteConnection, problem: &str, now: i64) -> Result
 /// Makes `problem` cite `selection`, at `position` among its selections.
 pub async fn cite(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     problem: &str,
     selection: &str,
     position: usize,
@@ -354,7 +356,7 @@ pub async fn cite(
         "INSERT OR IGNORE INTO problem_selections (project_id, problem_id, selection_id, position)
          VALUES (?1, ?2, ?3, ?4)",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(problem)
     .bind(selection)
     .bind(i64::try_from(position).map_err(anyhow::Error::from)?)

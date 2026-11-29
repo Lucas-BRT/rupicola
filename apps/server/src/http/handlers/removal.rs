@@ -1,6 +1,7 @@
 //! `/captures/{id}` removal, `/captures/{id}/citations` and `/projects/{id}/deletion-policy`.
 
 use crate::services::removal;
+use rupicola_api::ProjectId;
 use rupicola_api::{CaptureRemoval, Citations, PolicyView};
 
 handler!(
@@ -18,12 +19,12 @@ handler!(
 
 handler!(
     /// `GET /v1/projects/{id}/deletion-policy`
-    policy(project) -> PolicyView => removal::policy
+    policy(project: ProjectId) -> PolicyView => removal::policy
 );
 
 handler!(
     /// `PUT /v1/projects/{id}/deletion-policy`: owners choose whether a cited capture may go.
-    set_policy(project; form: PolicyView) -> PolicyView => removal::set_policy
+    set_policy(project: ProjectId; form: PolicyView) -> PolicyView => removal::set_policy
 );
 
 #[cfg(test)]
@@ -77,7 +78,7 @@ mod tests {
             kind: ParentKind::Previous,
         }];
         for (id, parents) in [(A, Vec::new()), (B, child_of_a), (C, Vec::new())] {
-            publish_record(port, &ana, &capture_record(id, &sha, 6, parents)).await;
+            publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, parents)).await;
         }
         let capture: Capture =
             json(&call(port, "GET", &format!("/v1/captures/{A}"), Some(&ana), None).await);

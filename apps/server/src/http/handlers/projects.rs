@@ -9,6 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{AuditEvent, Member, MemberRole, NewProject, Project, ProjectUpdate};
 
 handler!(
@@ -23,7 +24,7 @@ handler!(
 
 handler!(
     /// `GET /v1/projects/{id}`
-    get(id) -> Project => projects::get
+    get(id: ProjectId) -> Project => projects::get
 );
 
 /// `PATCH /v1/projects/{id}`
@@ -33,6 +34,7 @@ pub async fn update(
     Path(id): Path<String>,
     Json(form): Json<ProjectUpdate>,
 ) -> Result<Json<Project>, ApiError> {
+    let id = crate::http::extract::segment(&id)?;
     projects::rename(&state, &principal, &id, &form.label)
         .await
         .map(Json)
@@ -40,12 +42,12 @@ pub async fn update(
 
 handler!(
     /// `DELETE /v1/projects/{id}`
-    no_content delete(id) => projects::delete
+    no_content delete(id: ProjectId) => projects::delete
 );
 
 handler!(
     /// `GET /v1/projects/{id}/members`
-    members(id) -> Vec<Member> => projects::members
+    members(id: ProjectId) -> Vec<Member> => projects::members
 );
 
 /// `PUT /v1/projects/{id}/members/{handle}`
@@ -55,6 +57,7 @@ pub async fn put_member(
     Path((id, handle)): Path<(String, String)>,
     Json(form): Json<MemberRole>,
 ) -> Result<Json<Member>, ApiError> {
+    let id = crate::http::extract::segment(&id)?;
     projects::put_member(&state, &principal, &id, &handle, form.role)
         .await
         .map(Json)
@@ -62,12 +65,12 @@ pub async fn put_member(
 
 handler!(
     /// `DELETE /v1/projects/{id}/members/{handle}`
-    no_content delete_member(id, handle) => projects::delete_member
+    no_content delete_member(id: ProjectId, handle) => projects::delete_member
 );
 
 handler!(
     /// `GET /v1/projects/{id}/audit`
-    audit_log(id) -> Vec<AuditEvent> => projects::audit_log
+    audit_log(id: ProjectId) -> Vec<AuditEvent> => projects::audit_log
 );
 
 #[cfg(test)]

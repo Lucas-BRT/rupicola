@@ -2,6 +2,7 @@
 
 use crate::{EXIT_CLEAN, Result, block_on, mcp_bridge, publish::Bundle, session::Server};
 use anyhow::bail;
+use rupicola_api::ProjectId;
 use rupicola_client::Api;
 use std::path::PathBuf;
 
@@ -37,6 +38,7 @@ impl PublishArgs {
             if project.is_empty() {
                 bail!("the record names no project; pass --project");
             }
+            let project = &ProjectId::parse(project)?;
             let remote = self.server.connect()?;
             let record = bundle.upload_and_record(&remote, project).await?;
             let capture = remote

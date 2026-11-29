@@ -1,6 +1,7 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
+use rupicola_api::ProjectId;
 use rupicola_api::{
     AuditEvent, AuthSessionOps, Credential, Credentials, IssuedCredential, IssuedInvite,
     LimitSettings, LimitValue, Member, NewCredential, NewInvite, PasswordChange, PolicyView,
@@ -59,51 +60,59 @@ impl<A: Api> TokenOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> ProjectAdminOps for WorkspaceClient<A> {
-    async fn member_list(&self, project: &str) -> Result<Vec<Member>> {
+    async fn member_list(&self, project: &ProjectId) -> Result<Vec<Member>> {
         self.api.members(&self.token, project).await
     }
 
-    async fn member_remove(&self, project: &str, handle: &str) -> Result<()> {
+    async fn member_remove(&self, project: &ProjectId, handle: &str) -> Result<()> {
         self.api.remove_member(&self.token, project, handle).await
     }
 
-    async fn invite_create(&self, project: &str, form: &NewInvite) -> Result<IssuedInvite> {
+    async fn invite_create(&self, project: &ProjectId, form: &NewInvite) -> Result<IssuedInvite> {
         self.api.create_invite(&self.token, project, form).await
     }
 
-    async fn audit_log(&self, project: &str) -> Result<Vec<AuditEvent>> {
+    async fn audit_log(&self, project: &ProjectId) -> Result<Vec<AuditEvent>> {
         self.api.audit(&self.token, project).await
     }
 
-    async fn device_list(&self, project: &str) -> Result<Vec<Credential>> {
+    async fn device_list(&self, project: &ProjectId) -> Result<Vec<Credential>> {
         self.api.list_devices(&self.token, project).await
     }
 
-    async fn device_create(&self, project: &str, form: &NewCredential) -> Result<IssuedCredential> {
+    async fn device_create(
+        &self,
+        project: &ProjectId,
+        form: &NewCredential,
+    ) -> Result<IssuedCredential> {
         self.api.create_device(&self.token, project, form).await
     }
 
-    async fn device_delete(&self, project: &str, device: &str) -> Result<()> {
+    async fn device_delete(&self, project: &ProjectId, device: &str) -> Result<()> {
         self.api.delete_device(&self.token, project, device).await
     }
 
-    async fn deletion_policy_get(&self, project: &str) -> Result<PolicyView> {
+    async fn deletion_policy_get(&self, project: &ProjectId) -> Result<PolicyView> {
         self.api.deletion_policy(&self.token, project).await
     }
 
-    async fn deletion_policy_set(&self, project: &str, form: &PolicyView) -> Result<PolicyView> {
+    async fn deletion_policy_set(
+        &self,
+        project: &ProjectId,
+        form: &PolicyView,
+    ) -> Result<PolicyView> {
         self.api
             .set_deletion_policy(&self.token, project, form)
             .await
     }
 
-    async fn project_settings_get(&self, project: &str) -> Result<LimitSettings> {
+    async fn project_settings_get(&self, project: &ProjectId) -> Result<LimitSettings> {
         self.api.project_settings(&self.token, project).await
     }
 
     async fn project_settings_set(
         &self,
-        project: &str,
+        project: &ProjectId,
         key: &str,
         value: &LimitValue,
     ) -> Result<LimitSettings> {
@@ -112,7 +121,11 @@ impl<A: Api> ProjectAdminOps for WorkspaceClient<A> {
             .await
     }
 
-    async fn project_settings_reset(&self, project: &str, key: &str) -> Result<LimitSettings> {
+    async fn project_settings_reset(
+        &self,
+        project: &ProjectId,
+        key: &str,
+    ) -> Result<LimitSettings> {
         self.api
             .reset_project_setting(&self.token, project, key)
             .await

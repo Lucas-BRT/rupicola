@@ -109,7 +109,7 @@ fn sample_job() -> Job {
 fn sample_capture(id: &str) -> Capture {
     Capture {
         id: id.to_owned(),
-        project_id: "demo".to_owned(),
+        project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
         scenario: "home".to_owned(),
         revision: Some("abc".to_owned()),
         status: CaptureStatus::Complete,
@@ -124,7 +124,7 @@ fn sample_capture(id: &str) -> Capture {
                 path: "checkpoints/full-page.png".to_owned(),
                 mime: "image/png".to_owned(),
                 bytes: 8,
-                sha256: "b".repeat(64),
+                sha256: rupicola_api::Sha256Hex::parse("b".repeat(64)).unwrap(),
             },
         }],
         clips: Vec::new(),
@@ -226,7 +226,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
     run_loop(
         &mock,
         "tok",
-        "demo",
+        &rupicola_api::ProjectId::parse("demo").unwrap(),
         &repo,
         &preview,
         &capturer,
@@ -279,7 +279,7 @@ async fn runner_stops_cleanly_when_cancelled_and_fails_on_error() {
     run_loop(
         &mock,
         "tok",
-        "demo",
+        &rupicola_api::ProjectId::parse("demo").unwrap(),
         &repo,
         &preview,
         &capturer,

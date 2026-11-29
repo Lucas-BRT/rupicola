@@ -411,7 +411,7 @@ mod tests {
     fn sample_run() -> Run {
         let capture = ApiCapture {
             id: "cap-1".to_owned(),
-            project_id: "demo".to_owned(),
+            project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             scenario: "home".to_owned(),
             revision: None,
             status: CaptureStatus::Complete,
@@ -426,7 +426,7 @@ mod tests {
                     path: "checkpoints/hero.png".to_owned(),
                     mime: "image/png".to_owned(),
                     bytes: 100,
-                    sha256: "0".repeat(64),
+                    sha256: rupicola_api::Sha256Hex::parse("0".repeat(64)).unwrap(),
                 },
             }],
             clips: Vec::new(),
@@ -500,7 +500,7 @@ mod tests {
             .returning(|_, _, _| {
                 Ok(Problem {
                     id: "prob-5".to_owned(),
-                    project_id: "demo".to_owned(),
+                    project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
                     title: "T".to_owned(),
                     status: ProblemStatus::Open,
                     severity: Severity::Minor,

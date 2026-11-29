@@ -4,6 +4,8 @@
 use crate::checks::evaluate_checks;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     Capture, CapturePlanSpec, CaptureStatus, MissingQuery, NewFinding, Scenario, Viewport,
     plan::{plan_from_spec, scenario_cell_plan},
@@ -49,7 +51,7 @@ pub struct CellOutcome {
 
 /// Parameters describing one matrix cell to capture and publish.
 pub struct CellContext<'a> {
-    pub project: &'a str,
+    pub project: &'a ProjectId,
     pub scenario: &'a Scenario,
     pub scenario_hash: &'a str,
     pub base_url: &'a str,
@@ -212,15 +214,16 @@ async fn stage_files(
 async fn upload_missing_blobs<A: Api>(
     api: &A,
     token: &str,
-    project: &str,
+    project: &ProjectId,
     staged: &[(Member, Vec<u8>)],
 ) -> Result<()> {
-    let unique_hashes: Vec<String> = staged
+    let unique_hashes = staged
         .iter()
-        .map(|(m, _)| m.sha256.clone())
+        .map(|(m, _)| m.sha256.as_str())
         .collect::<BTreeSet<_>>()
         .into_iter()
-        .collect();
+        .map(Sha256Hex::parse)
+        .collect::<Result<Vec<_>, _>>()?;
     if unique_hashes.is_empty() {
         return Ok(());
     }
@@ -233,11 +236,13 @@ async fn upload_missing_blobs<A: Api>(
             },
         )
         .await?;
-    let missing_set: BTreeSet<String> = missing.missing.into_iter().collect();
+    let missing_set: BTreeSet<Sha256Hex> = missing.missing.into_iter().collect();
     let mut uploaded = BTreeSet::new();
     for (member, bytes) in staged {
-        if missing_set.contains(&member.sha256) && uploaded.insert(member.sha256.clone()) {
-            api.upload_project_blob(token, project, &member.sha256, bytes.clone())
+        if let Some(sha256) = missing_set.get(member.sha256.as_str())
+            && uploaded.insert(sha256)
+        {
+            api.upload_project_blob(token, project, sha256, bytes.clone())
                 .await?;
         }
     }
@@ -266,7 +271,7 @@ fn build_capture_record(
     CaptureRecord {
         format: RECORD_FORMAT,
         id: Uuid::now_v7().to_string(),
-        project: ctx.project.to_owned(),
+        project: ctx.project.as_str().to_owned(),
         kind: RecordKind::Scenario,
         scenario: ScenarioRef {
             name: ctx.scenario.name.clone(),

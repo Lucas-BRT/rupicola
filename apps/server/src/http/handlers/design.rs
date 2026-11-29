@@ -1,16 +1,17 @@
 //! `/projects/{id}/design`: a project's design records.
 
 use crate::services::design;
+use rupicola_api::ProjectId;
 use rupicola_api::{DesignEntry, NewDesignEntry};
 
 handler!(
     /// `GET /v1/projects/{id}/design`, newest first.
-    list(project) -> Vec<DesignEntry> => design::list
+    list(project: ProjectId) -> Vec<DesignEntry> => design::list
 );
 
 handler!(
     /// `POST /v1/projects/{id}/design`
-    created create(project; form: NewDesignEntry) -> DesignEntry => move design::create
+    created create(project: ProjectId; form: NewDesignEntry) -> DesignEntry => move design::create
 );
 
 #[cfg(test)]

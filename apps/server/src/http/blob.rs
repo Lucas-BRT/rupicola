@@ -7,6 +7,7 @@ use axum::{
     http::{HeaderValue, header},
     response::Response,
 };
+use rupicola_api::Sha256Hex;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
@@ -18,7 +19,7 @@ use tower_http::services::ServeFile;
 /// [`ApiError::NotFound`] when the blob is missing.
 pub async fn respond(
     state: &Shared,
-    sha256: String,
+    sha256: Sha256Hex,
     mime: &str,
     request: Request,
 ) -> Result<Response, ApiError> {

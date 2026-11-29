@@ -7,6 +7,7 @@ use crate::{
     worktree::{GitWorktreeCheckout, TreeCheckout},
 };
 use anyhow::{Context, Result, bail};
+use rupicola_api::ProjectId;
 use rupicola_api::{
     DEFAULT_VIEWPORT, Job, JobCapture, JobFailure, JobProgress, JobResult, JobStatus,
     PreviewConfig, Scenario, Viewport,
@@ -58,14 +59,14 @@ fn truncate_error(msg: &str) -> String {
 pub async fn run_loop<A: Api + 'static>(
     api: &A,
     token: &str,
-    project: &str,
+    project: &ProjectId,
     repo_root: &Path,
     preview: &PreviewConfig,
     capturer: &dyn CellCapturer,
     once: bool,
     poll_interval: Duration,
 ) -> Result<()> {
-    info!(project, "photographer listening for capture jobs");
+    info!(%project, "photographer listening for capture jobs");
     loop {
         if let Some(job) = api.claim_job(token, project).await? {
             info!(job_id = %job.id, scenario = %job.scenario, "claimed job");
@@ -106,7 +107,7 @@ pub async fn run_loop<A: Api + 'static>(
 async fn execute_job<A: Api>(
     api: &A,
     token: &str,
-    project: &str,
+    project: &ProjectId,
     repo_root: &Path,
     preview_cfg: &PreviewConfig,
     capturer: &dyn CellCapturer,
@@ -200,7 +201,7 @@ async fn execute_job<A: Api>(
 async fn run_job_trees<A: Api>(
     api: &A,
     token: &str,
-    project: &str,
+    project: &ProjectId,
     repo_root: &Path,
     preview_cfg: &PreviewConfig,
     capturer: &dyn CellCapturer,

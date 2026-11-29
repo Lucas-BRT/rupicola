@@ -4,6 +4,7 @@ use crate::{
     services::{design, design_systems, fixes, problems, selections, topics},
 };
 use async_trait::async_trait;
+use rupicola_api::ProjectId;
 use rupicola_api::{
     CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps, DesignSystemWriteOps,
     DocumentEdit, Fix, FixReadOps, FixSelectionLink, FixSelectionOps, FixSummary, FixWriteOps,
@@ -15,11 +16,11 @@ use rupicola_api::{
 
 #[async_trait]
 impl ProblemReadOps for ServerOps {
-    async fn problem_list(&self, project: &str) -> Result<Vec<ProblemSummary>, ApiError> {
+    async fn problem_list(&self, project: &ProjectId) -> Result<Vec<ProblemSummary>, ApiError> {
         problems::list(&self.state, &self.principal, project).await
     }
 
-    async fn problem_list_detailed(&self, project: &str) -> Result<Vec<Problem>, ApiError> {
+    async fn problem_list_detailed(&self, project: &ProjectId) -> Result<Vec<Problem>, ApiError> {
         problems::list_details(&self.state, &self.principal, project).await
     }
 
@@ -30,7 +31,11 @@ impl ProblemReadOps for ServerOps {
 
 #[async_trait]
 impl ProblemWriteOps for ServerOps {
-    async fn problem_create(&self, project: &str, form: &NewProblem) -> Result<Problem, ApiError> {
+    async fn problem_create(
+        &self,
+        project: &ProjectId,
+        form: &NewProblem,
+    ) -> Result<Problem, ApiError> {
         problems::create(&self.state, &self.principal, project, form).await
     }
 
@@ -48,7 +53,7 @@ impl ProblemWriteOps for ServerOps {
 
     async fn problem_analyze(
         &self,
-        project: &str,
+        project: &ProjectId,
         capture: &str,
     ) -> Result<Vec<Problem>, ApiError> {
         problems::analyze_capture(&self.state, &self.principal, project, capture).await
@@ -72,11 +77,11 @@ impl ProblemSelectionOps for ServerOps {
 
 #[async_trait]
 impl FixReadOps for ServerOps {
-    async fn fix_list(&self, project: &str) -> Result<Vec<FixSummary>, ApiError> {
+    async fn fix_list(&self, project: &ProjectId) -> Result<Vec<FixSummary>, ApiError> {
         fixes::list(&self.state, &self.principal, project).await
     }
 
-    async fn fix_list_detailed(&self, project: &str) -> Result<Vec<Fix>, ApiError> {
+    async fn fix_list_detailed(&self, project: &ProjectId) -> Result<Vec<Fix>, ApiError> {
         fixes::list_details(&self.state, &self.principal, project).await
     }
 
@@ -87,7 +92,7 @@ impl FixReadOps for ServerOps {
 
 #[async_trait]
 impl FixWriteOps for ServerOps {
-    async fn fix_create(&self, project: &str, form: &NewFix) -> Result<Fix, ApiError> {
+    async fn fix_create(&self, project: &ProjectId, form: &NewFix) -> Result<Fix, ApiError> {
         fixes::create(&self.state, &self.principal, project, form).await
     }
 
@@ -120,7 +125,7 @@ impl FixSelectionOps for ServerOps {
 impl SelectionOps for ServerOps {
     async fn selection_create(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewSelection,
     ) -> Result<Selection, ApiError> {
         selections::create(&self.state, &self.principal, project, form).await
@@ -133,13 +138,13 @@ impl SelectionOps for ServerOps {
 
 #[async_trait]
 impl DesignLogOps for ServerOps {
-    async fn design_list(&self, project: &str) -> Result<Vec<DesignEntry>, ApiError> {
+    async fn design_list(&self, project: &ProjectId) -> Result<Vec<DesignEntry>, ApiError> {
         design::list(&self.state, &self.principal, project).await
     }
 
     async fn design_record(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewDesignEntry,
     ) -> Result<DesignEntry, ApiError> {
         design::create(&self.state, &self.principal, project, form.clone()).await
@@ -148,13 +153,13 @@ impl DesignLogOps for ServerOps {
 
 #[async_trait]
 impl DesignSystemReadOps for ServerOps {
-    async fn design_system_list(&self, project: &str) -> Result<SystemList, ApiError> {
+    async fn design_system_list(&self, project: &ProjectId) -> Result<SystemList, ApiError> {
         design_systems::list(&self.state, &self.principal, project).await
     }
 
     async fn design_system_get(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
     ) -> Result<SystemVersion, ApiError> {
         design_systems::get(&self.state, &self.principal, project, version).await
@@ -163,13 +168,13 @@ impl DesignSystemReadOps for ServerOps {
 
 #[async_trait]
 impl DesignSystemWriteOps for ServerOps {
-    async fn design_system_create(&self, project: &str) -> Result<SystemVersion, ApiError> {
+    async fn design_system_create(&self, project: &ProjectId) -> Result<SystemVersion, ApiError> {
         design_systems::create(&self.state, &self.principal, project).await
     }
 
     async fn design_system_edit(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         edit: &DocumentEdit,
     ) -> Result<SystemVersion, ApiError> {
@@ -178,7 +183,7 @@ impl DesignSystemWriteOps for ServerOps {
 
     async fn design_system_act(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         form: &SystemActionForm,
     ) -> Result<SystemVersion, ApiError> {
@@ -188,7 +193,7 @@ impl DesignSystemWriteOps for ServerOps {
 
 #[async_trait]
 impl TopicReadOps for ServerOps {
-    async fn topic_tree(&self, project: &str) -> Result<TopicTree, ApiError> {
+    async fn topic_tree(&self, project: &ProjectId) -> Result<TopicTree, ApiError> {
         topics::tree(&self.state, &self.principal, project).await
     }
 
@@ -203,7 +208,7 @@ impl TopicReadOps for ServerOps {
 
 #[async_trait]
 impl TopicWriteOps for ServerOps {
-    async fn topic_create(&self, project: &str, form: &NewTopic) -> Result<Topic, ApiError> {
+    async fn topic_create(&self, project: &ProjectId, form: &NewTopic) -> Result<Topic, ApiError> {
         topics::create(&self.state, &self.principal, project, form)
             .await
             .map(|(topic, _)| topic)

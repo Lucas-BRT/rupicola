@@ -1,6 +1,7 @@
 //! Writing a capture record: the capture, its files, its parents, its screens and its facets.
 
 use crate::domain::ApiError;
+use rupicola_api::ProjectId;
 use rupicola_api::record::{CaptureRecord, Member};
 use sqlx::{SqliteConnection, SqliteExecutor};
 use std::collections::HashMap;
@@ -8,7 +9,8 @@ use std::collections::HashMap;
 /// The project and digest of the capture kept under `id`, if any.
 #[derive(sqlx::FromRow)]
 pub struct Kept {
-    pub project_id: String,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
     pub digest: Option<String>,
 }
 
@@ -22,14 +24,14 @@ pub async fn kept(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<Option<
 /// Of `hashes`, the files `project` holds, with their sizes.
 pub async fn held(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     hashes: &[&str],
 ) -> Result<HashMap<String, i64>, ApiError> {
     Ok(sqlx::query_as(
         "SELECT b.sha256, b.bytes FROM project_blobs p JOIN blobs b ON b.sha256 = p.sha256
          WHERE p.project_id = ?1 AND p.sha256 IN (SELECT value FROM json_each(?2))",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(serde_json::to_string(hashes).map_err(anyhow::Error::from)?)
     .fetch_all(db)
     .await?
@@ -40,14 +42,14 @@ pub async fn held(
 /// Of `ids`, the live captures of `project`.
 pub async fn live(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     ids: &[&str],
 ) -> Result<Vec<String>, ApiError> {
     Ok(sqlx::query_scalar(
         "SELECT id FROM captures WHERE project_id = ?1 AND deleted_at IS NULL
            AND id IN (SELECT value FROM json_each(?2))",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(serde_json::to_string(ids).map_err(anyhow::Error::from)?)
     .fetch_all(db)
     .await?)
@@ -55,7 +57,7 @@ pub async fn live(
 
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     record: &CaptureRecord,
     digest: &str,
     now: i64,
@@ -76,7 +78,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
     )
     .bind(&record.id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(&record.scenario.name)
     .bind(&record.revision)
     .bind(record.status.as_str())
@@ -132,7 +134,7 @@ pub async fn insert_member(
 /// Records a parent the record itself names.
 pub async fn insert_parent(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     capture: &str,
     parent: &str,
     kind: &str,
@@ -142,7 +144,7 @@ pub async fn insert_parent(
         "INSERT INTO capture_parents (project_id, capture_id, parent_id, kind, position, origin)
          VALUES (?1, ?2, ?3, ?4, ?5, 'record')",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(capture)
     .bind(parent)
     .bind(kind)
@@ -154,7 +156,7 @@ pub async fn insert_parent(
 
 pub async fn insert_facet(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     capture: &str,
     key: &str,
     value: &str,
@@ -162,7 +164,7 @@ pub async fn insert_facet(
     sqlx::query(
         "INSERT INTO capture_facets (project_id, key, value, capture_id) VALUES (?1, ?2, ?3, ?4)",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(key)
     .bind(value)
     .bind(capture)
@@ -174,17 +176,17 @@ pub async fn insert_facet(
 /// The id of the project's screen called `key`, made the first time it is named.
 pub async fn surface_id(
     db: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     key: &str,
 ) -> sqlx::Result<String> {
     sqlx::query("INSERT OR IGNORE INTO surfaces (id, project_id, key) VALUES (?1, ?2, ?3)")
         .bind(uuid::Uuid::now_v7().to_string())
-        .bind(project)
+        .bind(project.as_str())
         .bind(key)
         .execute(&mut *db)
         .await?;
     sqlx::query_scalar("SELECT id FROM surfaces WHERE project_id = ?1 AND key = ?2")
-        .bind(project)
+        .bind(project.as_str())
         .bind(key)
         .fetch_one(&mut *db)
         .await

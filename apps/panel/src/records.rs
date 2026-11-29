@@ -2,6 +2,7 @@
 //! reads them through the [`Api`] and shapes each into the view model the screens render.
 
 use super::{PageResult, backend, media, project::AssetOption};
+use rupicola_api::ProjectId;
 use rupicola_api::{
     ComparisonView, DesignEntry, Fix, FixStatus, Problem as ApiProblem, ProblemOrigin,
     ProblemStatus, Severity,
@@ -257,7 +258,7 @@ fn fix_of(fix: Fix) -> FixRecord {
 /// # Errors
 ///
 /// The status of a failed call to the backend.
-pub async fn fixes(cx: &Cx, project: &str) -> PageResult<Vec<FixRecord>> {
+pub async fn fixes(cx: &Cx, project: &ProjectId) -> PageResult<Vec<FixRecord>> {
     let detailed = backend::fixes_detailed(cx, project)
         .await
         .as_ref()
@@ -275,7 +276,7 @@ pub async fn fixes(cx: &Cx, project: &str) -> PageResult<Vec<FixRecord>> {
 /// The status of a failed call to the backend.
 pub async fn problems(
     cx: &Cx,
-    project: &str,
+    project: &ProjectId,
     assets: &[AssetOption],
     fixes: &[FixRecord],
 ) -> PageResult<Vec<Problem>> {
@@ -306,7 +307,7 @@ pub async fn problems(
 /// # Errors
 ///
 /// The status of a failed call to the backend.
-pub async fn design(cx: &Cx, project: &str) -> PageResult<Vec<DesignEntry>> {
+pub async fn design(cx: &Cx, project: &ProjectId) -> PageResult<Vec<DesignEntry>> {
     let mut entries = backend::design(cx, project).await.clone()?;
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
     Ok(entries)
@@ -327,7 +328,7 @@ mod tests {
     fn problem() -> ApiProblem {
         ApiProblem {
             id: PROBLEM.to_owned(),
-            project_id: "demo".to_owned(),
+            project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Gap".to_owned(),
             status: ProblemStatus::NeedsReprocess,
             severity: Severity::Minor,
@@ -379,7 +380,7 @@ mod tests {
     fn a_fix_links_its_files_by_media_url_and_numbers_its_steps() {
         let fix = Fix {
             id: FIX.to_owned(),
-            project_id: "demo".to_owned(),
+            project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Close the gap".to_owned(),
             summary: String::new(),
             git_ref: None,

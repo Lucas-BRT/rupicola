@@ -10,12 +10,13 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{CaptureSummary, NewTopic, Topic, TopicMove, TopicRename, TopicTree};
 use serde::Deserialize;
 
 handler!(
     /// `GET /v1/projects/{id}/topics`
-    tree(project) -> TopicTree => topics::tree
+    tree(project: ProjectId) -> TopicTree => topics::tree
 );
 
 /// `POST /v1/projects/{id}/topics`: 201 when something was made, 200 when it all existed.
@@ -25,6 +26,7 @@ pub async fn create(
     Path(project): Path<String>,
     Json(form): Json<NewTopic>,
 ) -> Result<(StatusCode, Json<Topic>), ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     let (topic, made) = topics::create(&state, &principal, &project, &form).await?;
     let status = if made {
         StatusCode::CREATED
@@ -136,7 +138,7 @@ mod tests {
         .await;
         let sha = stream_blob(port, &ana, "demo", b"pixels").await;
         for id in [A, B] {
-            publish_record(port, &ana, &capture_record(id, &sha, 6, Vec::new())).await;
+            publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, Vec::new())).await;
         }
         (port, [ana, bruno, carla])
     }

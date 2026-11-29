@@ -1,26 +1,27 @@
 //! `/projects/{id}/problems` and `/problems/{id}` handlers.
 
 use crate::services::problems;
+use rupicola_api::ProjectId;
 use rupicola_api::{Comment, NewComment, NewProblem, Problem, ProblemPatch, ProblemSummary};
 
 handler!(
     /// `POST /v1/projects/{id}/problems`
-    created create(project; form: NewProblem) -> Problem => problems::create
+    created create(project: ProjectId; form: NewProblem) -> Problem => problems::create
 );
 
 handler!(
     /// `GET /v1/projects/{id}/problems`
-    list(project) -> Vec<ProblemSummary> => problems::list
+    list(project: ProjectId) -> Vec<ProblemSummary> => problems::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/problems/details`
-    list_details(project) -> Vec<Problem> => problems::list_details
+    list_details(project: ProjectId) -> Vec<Problem> => problems::list_details
 );
 
 handler!(
     /// `POST /v1/projects/{id}/captures/{capture}/analyze`
-    analyze_capture(project, capture) -> Vec<Problem> => problems::analyze_capture
+    analyze_capture(project: ProjectId, capture) -> Vec<Problem> => problems::analyze_capture
 );
 
 handler!(

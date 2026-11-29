@@ -4,6 +4,7 @@ use crate::{
     services::{jobs, scenarios},
 };
 use async_trait::async_trait;
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Job, JobFailure, JobProgress, JobQueueOps, JobResult, JobWorkerOps, NewJob, OfflineCatalogOps,
     OfflineScanOps, Scenario, ScenarioOps, ScenarioSummary, ScenarioVersion,
@@ -13,7 +14,7 @@ use std::path::Path;
 
 #[async_trait]
 impl JobQueueOps for ServerOps {
-    async fn job_list(&self, project: &str, open: bool) -> Result<Vec<Job>, ApiError> {
+    async fn job_list(&self, project: &ProjectId, open: bool) -> Result<Vec<Job>, ApiError> {
         jobs::list(&self.state, &self.principal, project, open).await
     }
 
@@ -21,7 +22,7 @@ impl JobQueueOps for ServerOps {
         jobs::get(&self.state, &self.principal, id).await
     }
 
-    async fn job_create(&self, project: &str, form: &NewJob) -> Result<Job, ApiError> {
+    async fn job_create(&self, project: &ProjectId, form: &NewJob) -> Result<Job, ApiError> {
         jobs::create(&self.state, &self.principal, project, form).await
     }
 
@@ -32,7 +33,7 @@ impl JobQueueOps for ServerOps {
 
 #[async_trait]
 impl JobWorkerOps for ServerOps {
-    async fn job_claim(&self, project: &str) -> Result<Option<Job>, ApiError> {
+    async fn job_claim(&self, project: &ProjectId) -> Result<Option<Job>, ApiError> {
         jobs::claim(&self.state, &self.principal, project).await
     }
 
@@ -51,13 +52,13 @@ impl JobWorkerOps for ServerOps {
 
 #[async_trait]
 impl ScenarioOps for ServerOps {
-    async fn scenario_list(&self, project: &str) -> Result<Vec<ScenarioSummary>, ApiError> {
+    async fn scenario_list(&self, project: &ProjectId) -> Result<Vec<ScenarioSummary>, ApiError> {
         scenarios::list(&self.state, &self.principal, project).await
     }
 
     async fn scenario_get(
         &self,
-        project: &str,
+        project: &ProjectId,
         name: &str,
         hash: Option<&str>,
     ) -> Result<ScenarioVersion, ApiError> {
@@ -71,7 +72,7 @@ impl ScenarioOps for ServerOps {
 
     async fn scenario_put(
         &self,
-        project: &str,
+        project: &ProjectId,
         scenario: &Scenario,
     ) -> Result<ScenarioVersion, ApiError> {
         scenarios::put(&self.state, &self.principal, project, scenario)

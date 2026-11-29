@@ -6,12 +6,13 @@ use rupicola_api::{
     JobWorkerOps, Missing, MissingQuery, NewJob, OfflineCatalogOps, OfflineScanOps, Scenario,
     ScenarioOps, ScenarioSummary, ScenarioVersion, record::CaptureRecord,
 };
+use rupicola_api::{ProjectId, Sha256Hex};
 use serde_json::Value;
 use std::path::Path;
 
 #[async_trait]
 impl<A: Api> JobQueueOps for WorkspaceClient<A> {
-    async fn job_list(&self, project: &str, open: bool) -> Result<Vec<Job>> {
+    async fn job_list(&self, project: &ProjectId, open: bool) -> Result<Vec<Job>> {
         self.api.jobs(&self.token, project, open).await
     }
 
@@ -19,7 +20,7 @@ impl<A: Api> JobQueueOps for WorkspaceClient<A> {
         self.api.job(&self.token, id).await
     }
 
-    async fn job_create(&self, project: &str, form: &NewJob) -> Result<Job> {
+    async fn job_create(&self, project: &ProjectId, form: &NewJob) -> Result<Job> {
         self.api.create_job(&self.token, project, form).await
     }
 
@@ -30,7 +31,7 @@ impl<A: Api> JobQueueOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> JobWorkerOps for WorkspaceClient<A> {
-    async fn job_claim(&self, project: &str) -> Result<Option<Job>> {
+    async fn job_claim(&self, project: &ProjectId) -> Result<Option<Job>> {
         self.api.claim_job(&self.token, project).await
     }
 
@@ -49,13 +50,13 @@ impl<A: Api> JobWorkerOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> ScenarioOps for WorkspaceClient<A> {
-    async fn scenario_list(&self, project: &str) -> Result<Vec<ScenarioSummary>> {
+    async fn scenario_list(&self, project: &ProjectId) -> Result<Vec<ScenarioSummary>> {
         self.api.scenarios(&self.token, project).await
     }
 
     async fn scenario_get(
         &self,
-        project: &str,
+        project: &ProjectId,
         name: &str,
         hash: Option<&str>,
     ) -> Result<ScenarioVersion> {
@@ -69,7 +70,11 @@ impl<A: Api> ScenarioOps for WorkspaceClient<A> {
         }
     }
 
-    async fn scenario_put(&self, project: &str, scenario: &Scenario) -> Result<ScenarioVersion> {
+    async fn scenario_put(
+        &self,
+        project: &ProjectId,
+        scenario: &Scenario,
+    ) -> Result<ScenarioVersion> {
         self.api.push_scenario(&self.token, project, scenario).await
     }
 }
@@ -123,11 +128,16 @@ impl<A: Api> OfflineCatalogOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> BlobTransferOps for WorkspaceClient<A> {
-    async fn missing_blobs(&self, project: &str, query: &MissingQuery) -> Result<Missing> {
+    async fn missing_blobs(&self, project: &ProjectId, query: &MissingQuery) -> Result<Missing> {
         self.api.missing_blobs(&self.token, project, query).await
     }
 
-    async fn upload_project_blob(&self, project: &str, sha256: &str, data: Vec<u8>) -> Result<()> {
+    async fn upload_project_blob(
+        &self,
+        project: &ProjectId,
+        sha256: &Sha256Hex,
+        data: Vec<u8>,
+    ) -> Result<()> {
         self.api
             .upload_project_blob(&self.token, project, sha256, data)
             .await
@@ -135,7 +145,7 @@ impl<A: Api> BlobTransferOps for WorkspaceClient<A> {
 
     async fn publish_record(
         &self,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         record: &CaptureRecord,
     ) -> Result<Capture> {

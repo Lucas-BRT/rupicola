@@ -16,6 +16,7 @@ use crate::{
     },
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
     FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemStatus, Role, SelectionItem,
@@ -30,7 +31,7 @@ async fn fix_access(
     principal: &Principal,
     fix: &str,
     role: Role,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = fixes::project_of(&state.db, fix)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -46,7 +47,7 @@ async fn fix_access(
 /// distinct problem ids.
 async fn check_references<'a>(
     state: &AppState,
-    project: &str,
+    project: &ProjectId,
     form: &'a NewFix,
 ) -> Result<BTreeSet<&'a str>, ApiError> {
     let problems: BTreeSet<&str> = form.problems.iter().map(String::as_str).collect();
@@ -78,7 +79,7 @@ async fn check_references<'a>(
 /// An anchor of proof at an artifact the caller already checked belongs to the project.
 async fn anchor(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     artifact: &str,
 ) -> Result<SelectionItem, ApiError> {
     let capture = fixes::capture_of_artifact(tx, project, artifact)
@@ -99,7 +100,7 @@ async fn anchor(
 /// after and diff files as proof, then any selections it brings.
 async fn proofs(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
 ) -> Result<Vec<(FixSelectionRole, NewSelection)>, ApiError> {
     let mut before = Vec::new();
@@ -152,7 +153,7 @@ async fn proofs(
 async fn verify_comparison_parity(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
     problems: &BTreeSet<&str>,
 ) -> Result<(), ApiError> {
@@ -244,7 +245,7 @@ async fn verify_comparison_parity(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
 ) -> Result<Fix, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -279,7 +280,7 @@ pub async fn create(
     }
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Filed fix {}", form.title.trim()),
     )
@@ -292,7 +293,7 @@ pub async fn create(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<FixSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     fixes::list(&state.db, project).await
@@ -302,7 +303,7 @@ pub async fn list(
 pub async fn list_details(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Fix>, ApiError> {
     require_reader(state, principal, project).await?;
     fixes::list_details(&state.db, project).await
@@ -367,7 +368,7 @@ pub async fn review(
     }
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Reviewed fix {id}: {}", form.outcome),
     )
@@ -384,7 +385,7 @@ pub async fn review(
 async fn enqueue_integrated_recaptures(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     approved_fix_id: &str,
     now: i64,
 ) -> Result<(), ApiError> {
@@ -445,11 +446,7 @@ pub async fn cite_selection(
     link: &FixSelectionLink,
 ) -> Result<Fix, ApiError> {
     let project = fix_access(state, principal, id, Role::Reviewer).await?;
-    if selections::project_of(&state.db, selection)
-        .await?
-        .as_deref()
-        != Some(project.as_str())
-    {
+    if selections::project_of(&state.db, selection).await?.as_ref() != Some(&project) {
         return Err(ApiError::NotFound);
     }
     let mut tx = state.db.begin().await?;

@@ -11,13 +11,14 @@ use crate::{
     services::access::{require, require_publisher},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{CaptureSummary, NewTopic, Role, Topic, TopicMove, TopicTree};
 
 /// Who may do what: people by role; a capture device may read and file its captures.
 async fn allow(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     role: Role,
     device: bool,
 ) -> Result<(), ApiError> {
@@ -35,7 +36,7 @@ async fn topic_project(
     topic: &str,
     role: Role,
     device: bool,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = topics::project_of(&state.db, topic)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -53,7 +54,7 @@ async fn one(state: &AppState, topic: &str) -> Result<Topic, ApiError> {
 pub async fn tree(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<TopicTree, ApiError> {
     allow(state, principal, project, Role::Reader, true).await?;
     Ok(TopicTree {
@@ -66,7 +67,7 @@ pub async fn tree(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewTopic,
 ) -> Result<(Topic, bool), ApiError> {
     allow(state, principal, project, Role::Reviewer, true).await?;
@@ -96,7 +97,7 @@ pub async fn create(
     if made {
         audit::record(
             &mut *tx,
-            Some(project),
+            Some(project.as_str()),
             principal.actor(),
             &format!("Created topic {}", form.path.trim()),
         )
@@ -123,7 +124,7 @@ pub async fn rename(
         .done()?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         actor,
         &format!("Renamed a topic to {name}"),
     )
@@ -144,7 +145,7 @@ pub async fn move_to(
     let actor = principal.person()?;
     let mut tx = state.db.begin().await?;
     if let Some(parent) = &form.parent_id
-        && topics::project_of(&mut *tx, parent).await?.as_deref() != Some(project.as_str())
+        && topics::project_of(&mut *tx, parent).await?.as_ref() != Some(&project)
     {
         return Err(ApiError::invalid(
             "the new parent is not a topic of this project",
@@ -153,7 +154,7 @@ pub async fn move_to(
     topics::move_to(&mut *tx, topic, form.parent_id.as_deref(), form.generation)
         .await?
         .done()?;
-    audit::record(&mut *tx, Some(&project), actor, "Moved a topic").await?;
+    audit::record(&mut *tx, Some(project.as_str()), actor, "Moved a topic").await?;
     tx.commit().await?;
     one(state, topic).await
 }
@@ -175,7 +176,7 @@ pub async fn remove(
         ));
     }
     topics::delete_tree(&mut *tx, topic).await?;
-    audit::record(&mut *tx, Some(&project), actor, "Removed a topic").await?;
+    audit::record(&mut *tx, Some(project.as_str()), actor, "Removed a topic").await?;
     tx.commit().await?;
     Ok(())
 }
@@ -205,7 +206,7 @@ pub async fn file(
     capture: &str,
 ) -> Result<(), ApiError> {
     let project = topic_project(state, principal, topic, Role::Reviewer, true).await?;
-    if lineage::live_project(&state.db, capture).await?.as_deref() != Some(project.as_str()) {
+    if lineage::live_project(&state.db, capture).await?.as_ref() != Some(&project) {
         return Err(ApiError::NotFound);
     }
     topics::file(

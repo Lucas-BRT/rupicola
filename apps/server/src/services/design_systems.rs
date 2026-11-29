@@ -9,6 +9,7 @@ use crate::{
     services::access::{require, require_reader},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Document, DocumentEdit, Role, SystemAction, SystemActionForm, SystemList, SystemPhase,
     SystemVersion,
@@ -18,7 +19,7 @@ use rupicola_api::{
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<SystemList, ApiError> {
     require_reader(state, principal, project).await?;
     Ok(SystemList {
@@ -31,7 +32,7 @@ pub async fn list(
 pub async fn get(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
 ) -> Result<SystemVersion, ApiError> {
     require_reader(state, principal, project).await?;
@@ -45,7 +46,7 @@ pub async fn get(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<SystemVersion, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.actor();
@@ -59,7 +60,7 @@ pub async fn create(
     design_systems::insert(&mut *tx, project, &draft).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         actor,
         &format!("Created design system draft {}", draft.id),
     )
@@ -72,7 +73,7 @@ pub async fn create(
 pub async fn edit(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
     form: DocumentEdit,
 ) -> Result<SystemVersion, ApiError> {
@@ -92,7 +93,7 @@ pub async fn edit(
     design_systems::save(&mut *tx, project, &version).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Edited design system draft {id}"),
     )
@@ -109,7 +110,7 @@ pub async fn edit(
 pub async fn act(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
     form: &SystemActionForm,
 ) -> Result<SystemVersion, ApiError> {
@@ -164,7 +165,7 @@ pub async fn act(
             (version.id, format!("Reviewed design system {id}"))
         }
     };
-    audit::record(&mut *tx, Some(project), actor, &event).await?;
+    audit::record(&mut *tx, Some(project.as_str()), actor, &event).await?;
     let active = design_systems::adopted(&mut *tx, project).await?;
     let updated = design_systems::read(&mut *tx, project, &result_id)
         .await?

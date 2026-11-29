@@ -4,6 +4,7 @@ use crate::{
     domain::{ApiError, design_system::Stored, secret::now_ms},
     repositories::corrupt,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::SystemItem;
 use sqlx::{SqliteConnection, SqliteExecutor};
 
@@ -36,23 +37,26 @@ struct ReadRow {
 /// The version of `project` that is adopted.
 pub async fn adopted(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Option<String>, ApiError> {
     let version =
         sqlx::query_scalar("SELECT version_id FROM design_adoption WHERE project_id = ?1")
-            .bind(project)
+            .bind(project.as_str())
             .fetch_optional(db)
             .await?;
     Ok(version)
 }
 
 /// Lists the newest versions of `project`.
-pub async fn list(db: impl SqliteExecutor<'_>, project: &str) -> Result<Vec<SystemItem>, ApiError> {
+pub async fn list(
+    db: impl SqliteExecutor<'_>,
+    project: &ProjectId,
+) -> Result<Vec<SystemItem>, ApiError> {
     let rows: Vec<ListRow> = sqlx::query_as(
         "SELECT id, name, phase FROM design_versions WHERE project_id = ?1
          ORDER BY created_at DESC, rowid DESC LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(LIST_LIMIT)
     .fetch_all(db)
     .await?;
@@ -70,7 +74,7 @@ pub async fn list(db: impl SqliteExecutor<'_>, project: &str) -> Result<Vec<Syst
 /// Reads one design system version of `project`.
 pub async fn read(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     id: &str,
 ) -> Result<Stored, ApiError> {
     let row: ReadRow = sqlx::query_as(
@@ -78,7 +82,7 @@ pub async fn read(
          FROM design_versions WHERE id = ?1 AND project_id = ?2",
     )
     .bind(id)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
@@ -101,7 +105,7 @@ pub async fn read(
 /// Inserts a new draft version.
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     version: &Stored,
 ) -> Result<(), ApiError> {
     sqlx::query(
@@ -111,7 +115,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, NULL, NULL, ?9)",
     )
     .bind(&version.id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(&version.parent)
     .bind(&version.author)
     .bind(version.phase.as_str())
@@ -127,7 +131,7 @@ pub async fn insert(
 /// Writes `version` if nobody changed it since it was read.
 pub async fn save(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     version: &Stored,
 ) -> Result<(), ApiError> {
     let written = sqlx::query(SAVE)
@@ -144,7 +148,7 @@ pub async fn save(
                 .map_err(corrupt)?,
         )
         .bind(&version.id)
-        .bind(project)
+        .bind(project.as_str())
         .bind(version.generation)
         .execute(db)
         .await?
@@ -159,7 +163,7 @@ pub async fn save(
 /// Saves `version` and records it as the project's adopted version inside `tx`.
 pub async fn adopt(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     version: &Stored,
 ) -> Result<(), ApiError> {
     save(&mut *tx, project, version).await?;
@@ -167,7 +171,7 @@ pub async fn adopt(
         "INSERT INTO design_adoption (project_id, version_id) VALUES (?1, ?2)
          ON CONFLICT(project_id) DO UPDATE SET version_id = excluded.version_id",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(&version.id)
     .execute(tx)
     .await?;

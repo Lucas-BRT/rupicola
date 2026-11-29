@@ -1,6 +1,7 @@
 //! Who is calling, and what that lets them do in a project.
 
 use super::ApiError;
+use rupicola_api::ProjectId;
 use rupicola_api::{Role, TokenKind};
 
 /// The verified owner of the bearer token on a request.
@@ -8,7 +9,7 @@ pub struct Principal {
     pub kind: TokenKind,
     pub handle: Option<String>,
     pub admin: bool,
-    pub project: Option<String>,
+    pub project: Option<ProjectId>,
     pub(crate) digest: String,
 }
 

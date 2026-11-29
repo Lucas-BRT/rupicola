@@ -7,17 +7,18 @@ use crate::{
     },
     repositories::corrupt,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{Citation, CitationKind, DeletionPolicy};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 /// The project's policy as it stands, before the server's ceiling.
 pub async fn project_policy(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<DeletionPolicy, ApiError> {
     let stored: Option<String> =
         sqlx::query_scalar("SELECT value FROM project_settings WHERE project_id = ?1 AND key = ?2")
-            .bind(project)
+            .bind(project.as_str())
             .bind(POLICY_KEY)
             .fetch_optional(db)
             .await?;
@@ -33,7 +34,7 @@ pub async fn project_policy(
 /// Persists the project's cited-deletion policy inside `tx`.
 pub async fn set_project_policy(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     policy: DeletionPolicy,
     actor: &str,
     now: i64,
@@ -45,7 +46,7 @@ pub async fn set_project_policy(
            generation = generation + 1, updated_by = excluded.updated_by,
            updated_at = excluded.updated_at",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(POLICY_KEY)
     .bind(serde_json::to_string(policy.as_str()).map_err(anyhow::Error::from)?)
     .bind(actor)
@@ -59,13 +60,13 @@ pub async fn set_project_policy(
 pub async fn live_capture_project(
     db: impl SqliteExecutor<'_>,
     capture: &str,
-) -> Result<Option<String>, ApiError> {
+) -> Result<Option<ProjectId>, ApiError> {
     let project =
         sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
             .bind(capture)
             .fetch_optional(db)
             .await?;
-    Ok(project)
+    super::stored(project)
 }
 
 /// Everything that cites `capture`, each once, in a stable order.

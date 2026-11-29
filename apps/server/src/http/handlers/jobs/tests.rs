@@ -270,7 +270,7 @@ async fn upload_png_capture(port: u16, token: &str, revision: &str, rgba: [u8; 4
     let bytes = make_solid_png(rgba);
     let sha = stream_blob(port, token, "demo", &bytes).await;
     let id = uuid::Uuid::now_v7().to_string();
-    let mut record = capture_record(&id, &sha, bytes.len() as u64, vec![]);
+    let mut record = capture_record(&id, sha.as_str(), bytes.len() as u64, vec![]);
     record.scenario.name = "home".to_owned();
     record.revision = Some(revision.to_owned());
     record.members[0].path = "checkpoints/full.png".to_owned();

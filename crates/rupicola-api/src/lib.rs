@@ -124,7 +124,7 @@ pub struct Me {
     pub handle: Option<String>,
     /// Administers the whole server.
     pub admin: bool,
-    pub project: Option<String>,
+    pub project: Option<ProjectId>,
 }
 
 text_enum! {
@@ -142,7 +142,7 @@ text_enum! {
 /// A project as seen by the caller.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Project {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
     pub created_at: i64,
     /// The caller's role; `None` for a capture device, which may only publish.
@@ -153,7 +153,7 @@ pub struct Project {
 /// derived from the repository.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct NewProject {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
 }
 
@@ -188,7 +188,7 @@ pub struct AuditEvent {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct BlobRef {
     pub path: String,
-    pub sha256: String,
+    pub sha256: Sha256Hex,
 }
 
 /// Where and how a capture was taken. Every field is optional because backends
@@ -372,7 +372,7 @@ pub struct Artifact {
     pub path: String,
     pub mime: String,
     pub bytes: u64,
-    pub sha256: String,
+    pub sha256: Sha256Hex,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -418,7 +418,7 @@ pub struct NewFinding {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Capture {
     pub id: String,
-    pub project_id: String,
+    pub project_id: ProjectId,
     pub scenario: String,
     pub revision: Option<String>,
     pub status: CaptureStatus,
@@ -437,7 +437,7 @@ pub struct Capture {
     pub plan_spec: Option<CapturePlanSpec>,
     /// Deterministic SHA-256 digest of `plan_spec`, used to verify before/after proof parity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub plan_digest: Option<String>,
+    pub plan_digest: Option<Sha256Hex>,
 }
 
 /// `GET /v1/projects/{id}/captures/search`: one page of captures, newest first.
@@ -524,7 +524,7 @@ pub struct Credential {
     pub id: String,
     pub kind: TokenKind,
     pub label: String,
-    pub project_id: Option<String>,
+    pub project_id: Option<ProjectId>,
     pub created_at: i64,
     pub expires_at: Option<i64>,
     pub last_used_at: Option<i64>,

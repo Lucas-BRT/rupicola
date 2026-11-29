@@ -1,5 +1,6 @@
 //! Problems: defects found in a project's interface.
 
+use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -134,7 +135,7 @@ pub struct Comment {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Problem {
     pub id: String,
-    pub project_id: String,
+    pub project_id: ProjectId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,

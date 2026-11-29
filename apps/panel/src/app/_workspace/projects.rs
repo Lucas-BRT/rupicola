@@ -7,10 +7,11 @@ use crate::{
     Account, Arc, Deserialize, PageResult, Panel, StatusCode, auth,
     components::skeleton::projects_skeleton,
     project::Filter,
-    records, redirect, safe_name,
+    records, redirect,
     views::projects::{ProjectName, Projects, projects_page},
 };
 use rupicola_api::NewProject;
+use rupicola_api::ProjectId;
 use std::collections::BTreeMap;
 use topcoat::{
     Result,
@@ -61,7 +62,7 @@ async fn load(cx: &Cx, filter: &Filter) -> PageResult<Projects> {
         .iter()
         .filter(|project| {
             search.is_empty()
-                || project.id.contains(&search)
+                || project.id.as_str().contains(&search)
                 || project.label.to_lowercase().contains(&search)
         })
         .collect();
@@ -73,13 +74,17 @@ async fn load(cx: &Cx, filter: &Filter) -> PageResult<Projects> {
     let visible: Vec<ProjectName> = matching
         .into_iter()
         .map(|project| ProjectName {
-            id: project.id.clone(),
+            id: project.id.as_str().to_owned(),
             label: project.label.clone(),
         })
         .collect();
     let mut summaries = BTreeMap::new();
     for ProjectName { id, .. } in &visible {
-        if let Some(entry) = records::design(cx, id).await?.into_iter().next() {
+        if let Some(entry) = records::design(cx, &id.parse().map_err(|_| StatusCode::NOT_FOUND)?)
+            .await?
+            .into_iter()
+            .next()
+        {
             summaries.insert(
                 id.clone(),
                 format!("{} · {}", entry.entry.title, entry.entry.status.label()),
@@ -124,7 +129,8 @@ async fn register_project(
     label: &str,
 ) -> PageResult<()> {
     let label = label.trim();
-    if !safe_name(id) || id.len() > 48 || label.is_empty() || label.len() > 400 {
+    let id = ProjectId::parse(id).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    if id.as_str().len() > 48 || label.is_empty() || label.len() > 400 {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     panel
@@ -132,7 +138,7 @@ async fn register_project(
         .create_project(
             &account.session,
             &NewProject {
-                id: id.to_owned(),
+                id,
                 label: label.to_owned(),
             },
         )

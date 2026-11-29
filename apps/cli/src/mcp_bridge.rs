@@ -1,10 +1,11 @@
 use crate::publish::Bundle;
 use crate::session::Remote;
 use anyhow::{Context, Result, bail};
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_client::{McpReply, McpTransport, WorkspaceClient, upload_missing_blobs};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::{fmt::Write as _, path::Path};
+use std::path::Path;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 /// Server-defined JSON-RPC error codes the bridge uses for transport and HTTP failures.
@@ -15,15 +16,6 @@ const JSONRPC_HTTP_ERROR: i64 = -32001;
 const HTTP_OK: u16 = 200;
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut s, b| {
-            let _ = write!(s, "{b:02x}");
-            s
-        })
-}
 
 /// Pre-uploads local `file_path` members or a local `bundle_dir` for `capture_publish`
 /// calls over binary HTTP so agents never need to shell out to `rupicola publish` or inline
@@ -57,7 +49,8 @@ async fn prepare_request(remote: &Remote, trimmed: &str) -> Result<String> {
         .get("project")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+        .map(ProjectId::parse)
+        .transpose()?
     else {
         return Ok(trimmed.to_owned());
     };
@@ -80,8 +73,9 @@ async fn prepare_bundle_dir(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| bundle.project())
         .to_owned();
+    let project = ProjectId::parse(project)?;
     let record = bundle.upload_and_record(remote, &project).await?;
-    args.insert("project".to_owned(), Value::String(project));
+    args.insert("project".to_owned(), Value::String(project.into_inner()));
     args.entry("scenario".to_owned())
         .or_insert_with(|| Value::String(record.scenario.name.clone()));
     if let Some(rev) = record.revision {
@@ -106,8 +100,12 @@ async fn prepare_bundle_dir(
     Ok(())
 }
 
-async fn prepare_member_files(remote: &Remote, project: &str, members: &mut [Value]) -> Result<()> {
-    let mut staged: Vec<(String, Vec<u8>)> = Vec::new();
+async fn prepare_member_files(
+    remote: &Remote,
+    project: &ProjectId,
+    members: &mut [Value],
+) -> Result<()> {
+    let mut staged: Vec<(Sha256Hex, Vec<u8>)> = Vec::new();
     for member in members.iter_mut() {
         let Some(obj) = member.as_object_mut() else {
             continue;
@@ -125,7 +123,7 @@ async fn prepare_member_files(remote: &Remote, project: &str, members: &mut [Val
         if data.is_empty() {
             bail!("capture_publish file_path `{file_path}` is empty");
         }
-        let sha = sha256_hex(&data);
+        let sha = Sha256Hex::of(&data);
         if !obj.contains_key("id")
             && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
         {
@@ -145,7 +143,7 @@ async fn prepare_member_files(remote: &Remote, project: &str, members: &mut [Val
             };
             obj.insert("path".to_owned(), Value::String(format!("{dir}/{name}")));
         }
-        obj.insert("sha256".to_owned(), Value::String(sha.clone()));
+        obj.insert("sha256".to_owned(), Value::String(sha.as_str().to_owned()));
         obj.insert("bytes".to_owned(), json!(data.len()));
         staged.push((sha, data));
     }
@@ -297,16 +295,8 @@ pub async fn serve(remote: Remote) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{sha256_hex, try_local_offline_tool};
+    use super::try_local_offline_tool;
     use serde_json::{Value, json};
-
-    #[test]
-    fn sha256_hex_matches_known_digest() {
-        assert_eq!(
-            sha256_hex(b"hello"),
-            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
-        );
-    }
 
     #[test]
     fn local_offline_tools_execute_and_remote_tools_pass_through() {
@@ -358,7 +348,7 @@ mod tests {
         let shot_path = dir.path().join("shot.png");
         let payload_bytes = b"\x89PNG\r\n\x1a\nbridge-integration-bytes";
         std::fs::write(&shot_path, payload_bytes).unwrap();
-        let expected_sha = sha256_hex(payload_bytes);
+        let expected_sha = rupicola_api::Sha256Hex::of(payload_bytes).into_inner();
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();

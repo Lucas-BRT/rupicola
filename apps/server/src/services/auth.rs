@@ -46,7 +46,7 @@ pub async fn principal(state: &AppState, secret: &str) -> Result<Principal, ApiE
         kind,
         handle: bearer.handle,
         admin: bearer.admin,
-        project: bearer.project_id,
+        project: crate::repositories::stored(bearer.project_id)?,
         digest,
     })
 }

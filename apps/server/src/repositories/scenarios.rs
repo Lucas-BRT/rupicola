@@ -1,6 +1,7 @@
 //! `scenario_versions`: capture definitions kept by the hash of the parsed definition.
 
 use crate::domain::ApiError;
+use rupicola_api::ProjectId;
 use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
 use sqlx::SqlitePool;
 
@@ -19,7 +20,7 @@ struct VersionRow {
 /// was new to the project's scenario.
 pub async fn put(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     scenario: &Scenario,
     hash: &str,
     author: Option<&str>,
@@ -31,7 +32,7 @@ pub async fn put(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT (project_id, name, hash) DO NOTHING",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(&scenario.name)
     .bind(hash)
     .bind(definition)
@@ -46,7 +47,7 @@ pub async fn put(
             "UPDATE scenario_versions SET created_at = ?4
              WHERE project_id = ?1 AND name = ?2 AND hash = ?3",
         )
-        .bind(project)
+        .bind(project.as_str())
         .bind(&scenario.name)
         .bind(hash)
         .bind(now)
@@ -59,14 +60,14 @@ pub async fn put(
 /// The most recently pushed version of `name`.
 pub async fn latest(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     name: &str,
 ) -> Result<Option<ScenarioVersion>, ApiError> {
     let row: Option<VersionRow> = sqlx::query_as(
         "SELECT hash, definition, author, created_at FROM scenario_versions
          WHERE project_id = ?1 AND name = ?2 ORDER BY created_at DESC, hash LIMIT 1",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(name)
     .fetch_optional(db)
     .await?;
@@ -76,7 +77,7 @@ pub async fn latest(
 /// One exact version of `name`.
 pub async fn version(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     name: &str,
     hash: &str,
 ) -> Result<Option<ScenarioVersion>, ApiError> {
@@ -84,7 +85,7 @@ pub async fn version(
         "SELECT hash, definition, author, created_at FROM scenario_versions
          WHERE project_id = ?1 AND name = ?2 AND hash = ?3",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(name)
     .bind(hash)
     .fetch_optional(db)
@@ -93,7 +94,7 @@ pub async fn version(
 }
 
 /// The latest version of each of the project's scenarios, by name.
-pub async fn list(db: &SqlitePool, project: &str) -> Result<Vec<ScenarioSummary>, ApiError> {
+pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<ScenarioSummary>, ApiError> {
     let rows: Vec<VersionRow> = sqlx::query_as(
         "SELECT hash, definition, author, created_at FROM scenario_versions v
          WHERE project_id = ?1
@@ -101,7 +102,7 @@ pub async fn list(db: &SqlitePool, project: &str) -> Result<Vec<ScenarioSummary>
                              WHERE project_id = v.project_id AND name = v.name)
          ORDER BY name, hash LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;

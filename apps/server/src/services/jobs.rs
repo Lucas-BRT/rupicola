@@ -18,11 +18,12 @@ use crate::{
     },
     state::{AppState, Shared},
 };
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     Capture, Comparison, ComparisonView, FixSelectionRole, Job, JobFailure, JobProgress, JobResult,
     JobStatus, NewJob, NewSelection, Role, SelectionItem, SelectionMark,
 };
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 
 /// Who is calling, for holding a job: the credential, since two devices share a label.
@@ -36,7 +37,7 @@ async fn project_of(
     principal: &Principal,
     job: &str,
     reader: bool,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = jobs::project_of(&state.db, job)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -56,7 +57,7 @@ async fn one(state: &AppState, job: &str) -> Result<Job, ApiError> {
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewJob,
 ) -> Result<Job, ApiError> {
     require(state, principal, project, Role::Reviewer).await?;
@@ -141,7 +142,7 @@ pub async fn recapture_from_capture(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     open_only: bool,
 ) -> Result<Vec<Job>, ApiError> {
     require_reader(state, principal, project).await?;
@@ -158,7 +159,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Jo
 pub async fn claim(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Option<Job>, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     let id = jobs::claim(
@@ -228,8 +229,8 @@ pub async fn complete(
     for capture in &result.captures {
         if captures::project_of(&state.db, &capture.capture)
             .await?
-            .as_deref()
-            != Some(project.as_str())
+            .as_ref()
+            != Some(&project)
         {
             return Err(ApiError::invalid(
                 "the captures must belong to this project",
@@ -249,7 +250,7 @@ pub async fn complete(
     Ok(job)
 }
 
-async fn read_blob(state: &Shared, sha256: String) -> Result<Option<Vec<u8>>, ApiError> {
+async fn read_blob(state: &Shared, sha256: Sha256Hex) -> Result<Option<Vec<u8>>, ApiError> {
     let shared = state.clone();
     tokio::task::spawn_blocking(move || {
         let Some(size) = shared.blobs.size(&sha256).map_err(anyhow::Error::from)? else {
@@ -264,16 +265,16 @@ async fn read_blob(state: &Shared, sha256: String) -> Result<Option<Vec<u8>>, Ap
 
 async fn compute_diff(
     state: &Shared,
-    project: &str,
+    project: &ProjectId,
     scenario: &str,
     checkpoint_id: &str,
-    before_sha: &str,
-    after_sha: &str,
+    before_sha: &Sha256Hex,
+    after_sha: &Sha256Hex,
 ) -> Result<(Option<String>, Option<f64>), ApiError> {
-    let Some(before_bytes) = read_blob(state, before_sha.to_owned()).await? else {
+    let Some(before_bytes) = read_blob(state, before_sha.clone()).await? else {
         return Ok((None, None));
     };
-    let Some(after_bytes) = read_blob(state, after_sha.to_owned()).await? else {
+    let Some(after_bytes) = read_blob(state, after_sha.clone()).await? else {
         return Ok((None, None));
     };
     let diff = tokio::task::spawn_blocking(move || {
@@ -284,7 +285,7 @@ async fn compute_diff(
     let Ok(diff) = diff else {
         return Ok((None, None));
     };
-    let diff_sha = format!("{:x}", Sha256::digest(&diff.diff_png));
+    let diff_sha = Sha256Hex::of(&diff.diff_png);
     let diff_bytes = u64::try_from(diff.diff_png.len()).map_err(anyhow::Error::from)?;
     put_project_blob(state, project, diff_sha.clone(), diff.diff_png).await?;
     let mut tx = state.db.begin().await?;
@@ -305,11 +306,11 @@ async fn compute_diff(
 async fn pair_fix_comparisons(
     state: &Shared,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     job: &Job,
     fix_id: &str,
 ) -> Result<(), ApiError> {
-    if fixes::project_of(&state.db, fix_id).await?.as_deref() != Some(project) {
+    if fixes::project_of(&state.db, fix_id).await?.as_ref() != Some(project) {
         return Ok(());
     }
     let route = scenarios::version(&state.db, project, &job.scenario, &job.hash)
@@ -415,7 +416,7 @@ async fn pair_fix_comparisons(
 
 async fn replace_isolated_selections(
     tx: &mut sqlx::SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     principal: &Principal,
     fix_id: &str,
     comparisons: &[Comparison],

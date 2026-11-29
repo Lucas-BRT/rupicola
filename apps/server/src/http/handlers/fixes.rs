@@ -1,21 +1,22 @@
 //! `/projects/{id}/fixes` and `/fixes/{id}` handlers.
 
 use crate::services::fixes;
+use rupicola_api::ProjectId;
 use rupicola_api::{Fix, FixSelectionLink, FixSummary, NewFix, NewReview, NewStep, Step};
 
 handler!(
     /// `POST /v1/projects/{id}/fixes`
-    created create(project; form: NewFix) -> Fix => fixes::create
+    created create(project: ProjectId; form: NewFix) -> Fix => fixes::create
 );
 
 handler!(
     /// `GET /v1/projects/{id}/fixes`
-    list(project) -> Vec<FixSummary> => fixes::list
+    list(project: ProjectId) -> Vec<FixSummary> => fixes::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/fixes/details`
-    list_details(project) -> Vec<Fix> => fixes::list_details
+    list_details(project: ProjectId) -> Vec<Fix> => fixes::list_details
 );
 
 handler!(
@@ -473,7 +474,7 @@ mod tests {
     ) -> rupicola_api::Capture {
         let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
         let sha = stream_blob(port, token, "demo", png).await;
-        let mut rec = capture_record(id, &sha, png.len() as u64, vec![]);
+        let mut rec = capture_record(id, sha.as_str(), png.len() as u64, vec![]);
         rec.plan_spec = spec;
         let resp = publish_record(port, token, &rec).await;
         assert_eq!(status(&resp), StatusCode::CREATED, "{resp}");

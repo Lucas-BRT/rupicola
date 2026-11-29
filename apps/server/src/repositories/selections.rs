@@ -1,6 +1,7 @@
 //! SQLite queries for `selections` and `selection_items`.
 
 use crate::domain::ApiError;
+use rupicola_api::ProjectId;
 use rupicola_api::{Fragment, Selection, SelectionItem};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
@@ -28,7 +29,7 @@ struct ItemRow {
 pub async fn insert(
     tx: &mut SqliteConnection,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     label: &str,
     author: Option<&str>,
     created_at: i64,
@@ -38,7 +39,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5)",
     )
     .bind(id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(label)
     .bind(author)
     .bind(created_at)
@@ -51,14 +52,14 @@ pub async fn insert(
 /// capture and the capture to the project; `None` for a whole capture.
 pub async fn resolve_item(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     item: &SelectionItem,
 ) -> Result<Option<String>, ApiError> {
     let capture: Option<String> = sqlx::query_scalar(
         "SELECT id FROM captures WHERE id = ?1 AND project_id = ?2 AND deleted_at IS NULL",
     )
     .bind(&item.capture)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(&mut *tx)
     .await?;
     if capture.is_none() {
@@ -98,7 +99,7 @@ pub async fn resolve_item(
 
 /// Anchor item row to insert under a selection.
 pub struct NewSelectionItem<'a> {
-    pub project: &'a str,
+    pub project: &'a ProjectId,
     pub selection_id: &'a str,
     pub position: i64,
     pub capture_id: &'a str,
@@ -117,7 +118,7 @@ pub async fn insert_item(
            artifact_id, mark, fragment)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )
-    .bind(item.project)
+    .bind(item.project.as_str())
     .bind(item.selection_id)
     .bind(item.position)
     .bind(item.capture_id)
@@ -130,12 +131,13 @@ pub async fn insert_item(
 }
 
 /// The project that owns `id`, if the selection exists.
-pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<String>, ApiError> {
-    let project = sqlx::query_scalar("SELECT project_id FROM selections WHERE id = ?1")
-        .bind(id)
-        .fetch_optional(db)
-        .await?;
-    Ok(project)
+pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM selections WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 /// The selections named in `ids`, in that order.

@@ -11,6 +11,7 @@ use crate::{
     services::access::{access, require_reader},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{CaptureRemoval, Citations, PolicyView, Role};
 use std::sync::atomic::Ordering;
 
@@ -19,7 +20,7 @@ async fn live_capture(
     state: &AppState,
     principal: &Principal,
     capture: &str,
-) -> Result<(String, Access), ApiError> {
+) -> Result<(ProjectId, Access), ApiError> {
     let project = removal::live_capture_project(&state.db, capture)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -81,7 +82,7 @@ pub async fn remove(
         serde_json::json!({ "capture": capture, "reason": reason, "citations": citations });
     audit::record_with_detail(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         &actor,
         &format!("Removed capture {capture}"),
         Some(&detail.to_string()),
@@ -95,7 +96,7 @@ pub async fn remove(
 pub async fn policy(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<PolicyView, ApiError> {
     require_reader(state, principal, project).await?;
     Ok(PolicyView {
@@ -108,7 +109,7 @@ pub async fn policy(
 pub async fn set_policy(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &PolicyView,
 ) -> Result<PolicyView, ApiError> {
     access(state, principal, project)
@@ -119,7 +120,7 @@ pub async fn set_policy(
     removal::set_project_policy(&mut tx, project, form.policy, &actor, now_ms()).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         &actor,
         &format!("Set the removal of cited captures to {}", form.policy),
     )

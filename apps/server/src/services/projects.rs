@@ -1,16 +1,12 @@
 //! Projects, their members and their audit trail.
 
 use crate::{
-    domain::{
-        ApiError, Principal,
-        account::normal_handle,
-        project::{check_id, clean_label},
-        secret::now_ms,
-    },
+    domain::{ApiError, Principal, account::normal_handle, project::clean_label, secret::now_ms},
     repositories::{accounts, audit, projects},
     services::access::{access, require},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{AuditEvent, Member, NewProject, Project, Role, TokenKind};
 use sqlx::SqliteConnection;
 
@@ -20,7 +16,7 @@ const AUDIT_PAGE: i64 = 200;
 /// The projects the caller can see.
 pub async fn list(state: &AppState, principal: &Principal) -> Result<Vec<Project>, ApiError> {
     Ok(match principal.kind {
-        TokenKind::Device => projects::of_device(&state.db, principal.project.as_deref()).await?,
+        TokenKind::Device => projects::of_device(&state.db, principal.project.as_ref()).await?,
         _ if principal.admin => projects::all_owned(&state.db).await?,
         _ => projects::of_member(&state.db, principal.handle.as_deref()).await?,
     })
@@ -33,7 +29,6 @@ pub async fn create(
     form: NewProject,
 ) -> Result<Project, ApiError> {
     let handle = principal.person()?;
-    check_id(&form.id)?;
     let label = clean_label(&form.label)?;
     let created_at = now_ms();
     let mut tx = state.db.begin().await?;
@@ -41,7 +36,13 @@ pub async fn create(
         return Err(ApiError::Conflict("a project with this id already exists"));
     }
     projects::put_member(&mut *tx, &form.id, handle, Role::Owner).await?;
-    audit::record(&mut *tx, Some(&form.id), handle, "Created the project").await?;
+    audit::record(
+        &mut *tx,
+        Some(form.id.as_str()),
+        handle,
+        "Created the project",
+    )
+    .await?;
     tx.commit().await?;
     Ok(Project {
         id: form.id,
@@ -51,11 +52,15 @@ pub async fn create(
     })
 }
 
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Project, ApiError> {
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProjectId,
+) -> Result<Project, ApiError> {
     let access = access(state, principal, id).await?;
     let head = projects::head(&state.db, id).await?;
     Ok(Project {
-        id: id.to_owned(),
+        id: id.clone(),
         label: head.label,
         created_at: head.created_at,
         role: access.role(),
@@ -66,7 +71,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Pr
 pub async fn rename(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProjectId,
     label: &str,
 ) -> Result<Project, ApiError> {
     require(state, principal, id, Role::Owner).await?;
@@ -76,7 +81,7 @@ pub async fn rename(
     projects::rename(&mut *tx, id, &label).await?;
     audit::record(
         &mut *tx,
-        Some(id),
+        Some(id.as_str()),
         actor,
         &format!("Renamed the project to {label}"),
     )
@@ -86,7 +91,11 @@ pub async fn rename(
 }
 
 /// Owners delete the project and everything in it.
-pub async fn delete(state: &AppState, principal: &Principal, id: &str) -> Result<(), ApiError> {
+pub async fn delete(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProjectId,
+) -> Result<(), ApiError> {
     require(state, principal, id, Role::Owner).await?;
     let actor = principal.person()?;
     let mut tx = state.db.begin().await?;
@@ -99,7 +108,7 @@ pub async fn delete(state: &AppState, principal: &Principal, id: &str) -> Result
 pub async fn members(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProjectId,
 ) -> Result<Vec<Member>, ApiError> {
     require(state, principal, id, Role::Reader).await?;
     projects::members(&state.db, id).await
@@ -109,7 +118,7 @@ pub async fn members(
 pub async fn put_member(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProjectId,
     handle: &str,
     role: Role,
 ) -> Result<Member, ApiError> {
@@ -126,7 +135,7 @@ pub async fn put_member(
     projects::put_member(&mut *tx, id, &handle, role).await?;
     audit::record(
         &mut *tx,
-        Some(id),
+        Some(id.as_str()),
         actor,
         &format!("Set {handle} as {}", role.as_str()),
     )
@@ -138,7 +147,7 @@ pub async fn put_member(
 pub async fn delete_member(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProjectId,
     handle: &str,
 ) -> Result<(), ApiError> {
     require(state, principal, id, Role::Owner).await?;
@@ -149,7 +158,13 @@ pub async fn delete_member(
     if !projects::delete_member(&mut *tx, id, &handle).await? {
         return Err(ApiError::NotFound);
     }
-    audit::record(&mut *tx, Some(id), actor, &format!("Removed {handle}")).await?;
+    audit::record(
+        &mut *tx,
+        Some(id.as_str()),
+        actor,
+        &format!("Removed {handle}"),
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -157,7 +172,7 @@ pub async fn delete_member(
 /// Refuses a change that would leave the project without an owner.
 async fn ensure_another_owner(
     db: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     leaving: &str,
 ) -> Result<(), ApiError> {
     if projects::other_owners(&mut *db, project, leaving).await? == 0
@@ -175,7 +190,7 @@ async fn ensure_another_owner(
 pub async fn audit_log(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProjectId,
 ) -> Result<Vec<AuditEvent>, ApiError> {
     require(state, principal, id, Role::Owner).await?;
     Ok(audit::latest(&state.db, id, AUDIT_PAGE).await?)

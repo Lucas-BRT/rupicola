@@ -13,12 +13,13 @@ use crate::{
     storage::blobs::Upload,
 };
 use rupicola_api::{Limits, Role};
+use rupicola_api::{ProjectId, Sha256Hex};
 use std::time::Duration;
 
 /// A file being received into a project.
 pub struct Receiving {
-    project: String,
-    sha256: String,
+    project: ProjectId,
+    sha256: Sha256Hex,
     limits: Limits,
     upload: Upload,
     head: Vec<u8>,
@@ -30,14 +31,14 @@ impl Receiving {
     pub async fn begin(
         state: &AppState,
         principal: &Principal,
-        project: &str,
-        sha256: &str,
+        project: &ProjectId,
+        sha256: &Sha256Hex,
     ) -> Result<Self, ApiError> {
         require_publisher(state, principal, project, Role::Reviewer).await?;
         let limits = limits::effective(state, project).await?;
         Ok(Self {
-            project: project.to_owned(),
-            sha256: sha256.to_owned(),
+            project: project.clone(),
+            sha256: sha256.clone(),
             upload: state.blobs.begin(sha256)?,
             limits,
             head: Vec::with_capacity(MAGIC_LEN),

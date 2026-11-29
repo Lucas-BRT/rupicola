@@ -1,3 +1,4 @@
+use rupicola_api::{ProjectId, Sha256Hex};
 mod transport;
 
 pub use transport::HttpApi;
@@ -90,20 +91,20 @@ impl Api for HttpApi {
         self.post_json(token, "/projects", form).await
     }
 
-    async fn members(&self, token: &str, project: &str) -> Result<Vec<Member>> {
+    async fn members(&self, token: &str, project: &ProjectId) -> Result<Vec<Member>> {
         self.get_json(
             token,
-            &format!("/projects/{}/members", encode_segment(project)),
+            &format!("/projects/{}/members", encode_segment(project.as_str())),
         )
         .await
     }
 
-    async fn remove_member(&self, token: &str, project: &str, handle: &str) -> Result<()> {
+    async fn remove_member(&self, token: &str, project: &ProjectId, handle: &str) -> Result<()> {
         Self::send(self.request(
             Method::DELETE,
             &format!(
                 "/projects/{}/members/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(handle)
             ),
             Some(token),
@@ -112,10 +113,10 @@ impl Api for HttpApi {
         .map(|_| ())
     }
 
-    async fn audit(&self, token: &str, project: &str) -> Result<Vec<AuditEvent>> {
+    async fn audit(&self, token: &str, project: &ProjectId) -> Result<Vec<AuditEvent>> {
         self.get_json(
             token,
-            &format!("/projects/{}/audit", encode_segment(project)),
+            &format!("/projects/{}/audit", encode_segment(project.as_str())),
         )
         .await
     }
@@ -123,12 +124,12 @@ impl Api for HttpApi {
     async fn create_invite(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewInvite,
     ) -> Result<IssuedInvite> {
         self.post_json(
             token,
-            &format!("/projects/{}/invites", encode_segment(project)),
+            &format!("/projects/{}/invites", encode_segment(project.as_str())),
             form,
         )
         .await
@@ -138,10 +139,10 @@ impl Api for HttpApi {
         self.post_json(token, "/invites/redeem", form).await
     }
 
-    async fn captures(&self, token: &str, project: &str) -> Result<Vec<CaptureSummary>> {
+    async fn captures(&self, token: &str, project: &ProjectId) -> Result<Vec<CaptureSummary>> {
         self.get_json(
             token,
-            &format!("/projects/{}/captures", encode_segment(project)),
+            &format!("/projects/{}/captures", encode_segment(project.as_str())),
         )
         .await
     }
@@ -149,10 +150,10 @@ impl Api for HttpApi {
     async fn search_captures(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         query: Option<String>,
     ) -> Result<CapturePage> {
-        let project = encode_segment(project);
+        let project = encode_segment(project.as_str());
         let path = match query.as_deref().filter(|q| !q.is_empty()) {
             Some(q) => format!("/projects/{project}/captures/search?{q}"),
             None => format!("/projects/{project}/captures/search"),
@@ -177,14 +178,14 @@ impl Api for HttpApi {
     async fn analyze_capture(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         capture: &str,
     ) -> Result<Vec<Problem>> {
         Self::read(self.request(
             Method::POST,
             &format!(
                 "/projects/{}/captures/{}/analyze",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(capture)
             ),
             Some(token),
@@ -192,18 +193,21 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn problems(&self, token: &str, project: &str) -> Result<Vec<ProblemSummary>> {
+    async fn problems(&self, token: &str, project: &ProjectId) -> Result<Vec<ProblemSummary>> {
         self.get_json(
             token,
-            &format!("/projects/{}/problems", encode_segment(project)),
+            &format!("/projects/{}/problems", encode_segment(project.as_str())),
         )
         .await
     }
 
-    async fn problems_detailed(&self, token: &str, project: &str) -> Result<Vec<Problem>> {
+    async fn problems_detailed(&self, token: &str, project: &ProjectId) -> Result<Vec<Problem>> {
         self.get_json(
             token,
-            &format!("/projects/{}/problems/details", encode_segment(project)),
+            &format!(
+                "/projects/{}/problems/details",
+                encode_segment(project.as_str())
+            ),
         )
         .await
     }
@@ -216,12 +220,12 @@ impl Api for HttpApi {
     async fn create_problem(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewProblem,
     ) -> Result<Problem> {
         self.post_json(
             token,
-            &format!("/projects/{}/problems", encode_segment(project)),
+            &format!("/projects/{}/problems", encode_segment(project.as_str())),
             form,
         )
         .await
@@ -241,10 +245,10 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn design(&self, token: &str, project: &str) -> Result<Vec<DesignEntry>> {
+    async fn design(&self, token: &str, project: &ProjectId) -> Result<Vec<DesignEntry>> {
         self.get_json(
             token,
-            &format!("/projects/{}/design", encode_segment(project)),
+            &format!("/projects/{}/design", encode_segment(project.as_str())),
         )
         .await
     }
@@ -252,41 +256,56 @@ impl Api for HttpApi {
     async fn add_design(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewDesignEntry,
     ) -> Result<DesignEntry> {
         self.post_json(
             token,
-            &format!("/projects/{}/design", encode_segment(project)),
+            &format!("/projects/{}/design", encode_segment(project.as_str())),
             form,
         )
         .await
     }
 
-    async fn design_systems(&self, token: &str, project: &str) -> Result<SystemList> {
+    async fn design_systems(&self, token: &str, project: &ProjectId) -> Result<SystemList> {
         self.get_json(
             token,
-            &format!("/projects/{}/design-systems", encode_segment(project)),
+            &format!(
+                "/projects/{}/design-systems",
+                encode_segment(project.as_str())
+            ),
         )
         .await
     }
 
-    async fn design_system(&self, token: &str, project: &str, id: &str) -> Result<SystemVersion> {
+    async fn design_system(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        id: &str,
+    ) -> Result<SystemVersion> {
         self.get_json(
             token,
             &format!(
                 "/projects/{}/design-systems/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(id)
             ),
         )
         .await
     }
 
-    async fn create_design_system(&self, token: &str, project: &str) -> Result<SystemVersion> {
+    async fn create_design_system(
+        &self,
+        token: &str,
+        project: &ProjectId,
+    ) -> Result<SystemVersion> {
         Self::read(self.request(
             Method::POST,
-            &format!("/projects/{}/design-systems", encode_segment(project)),
+            &format!(
+                "/projects/{}/design-systems",
+                encode_segment(project.as_str())
+            ),
             Some(token),
         ))
         .await
@@ -295,7 +314,7 @@ impl Api for HttpApi {
     async fn edit_design_system(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         edit: &DocumentEdit,
     ) -> Result<SystemVersion> {
@@ -303,7 +322,7 @@ impl Api for HttpApi {
             token,
             &format!(
                 "/projects/{}/design-systems/{}/document",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(id)
             ),
             edit,
@@ -314,7 +333,7 @@ impl Api for HttpApi {
     async fn act_on_design_system(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         form: &SystemActionForm,
     ) -> Result<SystemVersion> {
@@ -322,7 +341,7 @@ impl Api for HttpApi {
             token,
             &format!(
                 "/projects/{}/design-systems/{}/actions",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(id)
             ),
             form,
@@ -330,18 +349,21 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn fixes(&self, token: &str, project: &str) -> Result<Vec<FixSummary>> {
+    async fn fixes(&self, token: &str, project: &ProjectId) -> Result<Vec<FixSummary>> {
         self.get_json(
             token,
-            &format!("/projects/{}/fixes", encode_segment(project)),
+            &format!("/projects/{}/fixes", encode_segment(project.as_str())),
         )
         .await
     }
 
-    async fn fixes_detailed(&self, token: &str, project: &str) -> Result<Vec<Fix>> {
+    async fn fixes_detailed(&self, token: &str, project: &ProjectId) -> Result<Vec<Fix>> {
         self.get_json(
             token,
-            &format!("/projects/{}/fixes/details", encode_segment(project)),
+            &format!(
+                "/projects/{}/fixes/details",
+                encode_segment(project.as_str())
+            ),
         )
         .await
     }
@@ -351,21 +373,21 @@ impl Api for HttpApi {
             .await
     }
 
-    async fn create_fix(&self, token: &str, project: &str, form: &NewFix) -> Result<Fix> {
+    async fn create_fix(&self, token: &str, project: &ProjectId, form: &NewFix) -> Result<Fix> {
         self.post_json(
             token,
-            &format!("/projects/{}/fixes", encode_segment(project)),
+            &format!("/projects/{}/fixes", encode_segment(project.as_str())),
             form,
         )
         .await
     }
 
-    async fn jobs(&self, token: &str, project: &str, open_only: bool) -> Result<Vec<Job>> {
+    async fn jobs(&self, token: &str, project: &ProjectId, open_only: bool) -> Result<Vec<Job>> {
         self.get_json(
             token,
             &format!(
                 "/projects/{}/jobs?open={open_only}",
-                encode_segment(project)
+                encode_segment(project.as_str())
             ),
         )
         .await
@@ -376,19 +398,19 @@ impl Api for HttpApi {
             .await
     }
 
-    async fn create_job(&self, token: &str, project: &str, form: &NewJob) -> Result<Job> {
+    async fn create_job(&self, token: &str, project: &ProjectId, form: &NewJob) -> Result<Job> {
         self.post_json(
             token,
-            &format!("/projects/{}/jobs", encode_segment(project)),
+            &format!("/projects/{}/jobs", encode_segment(project.as_str())),
             form,
         )
         .await
     }
 
-    async fn claim_job(&self, token: &str, project: &str) -> Result<Option<Job>> {
+    async fn claim_job(&self, token: &str, project: &ProjectId) -> Result<Option<Job>> {
         let response = Self::send(self.request(
             Method::POST,
-            &format!("/projects/{}/jobs/claim", encode_segment(project)),
+            &format!("/projects/{}/jobs/claim", encode_segment(project.as_str())),
             Some(token),
         ))
         .await?;
@@ -438,10 +460,17 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn capture_settings(&self, token: &str, project: &str) -> Result<RecaptureSettings> {
+    async fn capture_settings(
+        &self,
+        token: &str,
+        project: &ProjectId,
+    ) -> Result<RecaptureSettings> {
         self.get_json(
             token,
-            &format!("/projects/{}/capture-settings", encode_segment(project)),
+            &format!(
+                "/projects/{}/capture-settings",
+                encode_segment(project.as_str())
+            ),
         )
         .await
     }
@@ -449,31 +478,39 @@ impl Api for HttpApi {
     async fn update_capture_settings(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         patch: &RecaptureSettingsPatch,
     ) -> Result<RecaptureSettings> {
         self.patch_json(
             token,
-            &format!("/projects/{}/capture-settings", encode_segment(project)),
+            &format!(
+                "/projects/{}/capture-settings",
+                encode_segment(project.as_str())
+            ),
             patch,
         )
         .await
     }
 
-    async fn scenarios(&self, token: &str, project: &str) -> Result<Vec<ScenarioSummary>> {
+    async fn scenarios(&self, token: &str, project: &ProjectId) -> Result<Vec<ScenarioSummary>> {
         self.get_json(
             token,
-            &format!("/projects/{}/scenarios", encode_segment(project)),
+            &format!("/projects/{}/scenarios", encode_segment(project.as_str())),
         )
         .await
     }
 
-    async fn scenario(&self, token: &str, project: &str, name: &str) -> Result<ScenarioVersion> {
+    async fn scenario(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        name: &str,
+    ) -> Result<ScenarioVersion> {
         self.get_json(
             token,
             &format!(
                 "/projects/{}/scenarios/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(name)
             ),
         )
@@ -483,7 +520,7 @@ impl Api for HttpApi {
     async fn scenario_version(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         name: &str,
         hash: &str,
     ) -> Result<ScenarioVersion> {
@@ -491,7 +528,7 @@ impl Api for HttpApi {
             token,
             &format!(
                 "/projects/{}/scenarios/{}/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(name),
                 encode_segment(hash)
             ),
@@ -502,12 +539,12 @@ impl Api for HttpApi {
     async fn push_scenario(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         scenario: &Scenario,
     ) -> Result<ScenarioVersion> {
         self.post_json(
             token,
-            &format!("/projects/{}/scenarios", encode_segment(project)),
+            &format!("/projects/{}/scenarios", encode_segment(project.as_str())),
             scenario,
         )
         .await
@@ -516,7 +553,7 @@ impl Api for HttpApi {
     async fn publish_record(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         record: &rupicola_api::record::CaptureRecord,
     ) -> Result<Capture> {
@@ -524,7 +561,7 @@ impl Api for HttpApi {
             token,
             &format!(
                 "/projects/{}/captures/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(id)
             ),
             record,
@@ -584,12 +621,15 @@ impl Api for HttpApi {
     async fn missing_blobs(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         query: &MissingQuery,
     ) -> Result<Missing> {
         self.post_json(
             token,
-            &format!("/projects/{}/blobs/missing", encode_segment(project)),
+            &format!(
+                "/projects/{}/blobs/missing",
+                encode_segment(project.as_str())
+            ),
             query,
         )
         .await
@@ -598,14 +638,14 @@ impl Api for HttpApi {
     async fn upload_project_blob(
         &self,
         token: &str,
-        project: &str,
-        sha256: &str,
+        project: &ProjectId,
+        sha256: &Sha256Hex,
         data: Vec<u8>,
     ) -> Result<()> {
         let path = format!(
             "/projects/{}/blobs/{}",
-            encode_segment(project),
-            encode_segment(sha256)
+            encode_segment(project.as_str()),
+            encode_segment(sha256.as_str())
         );
         Self::send(
             self.request(Method::PUT, &path, Some(token))
@@ -637,10 +677,10 @@ impl Api for HttpApi {
             .await
     }
 
-    async fn project_limits(&self, token: &str, project: &str) -> Result<Limits> {
+    async fn project_limits(&self, token: &str, project: &ProjectId) -> Result<Limits> {
         self.get_json(
             token,
-            &format!("/projects/{}/limits", encode_segment(project)),
+            &format!("/projects/{}/limits", encode_segment(project.as_str())),
         )
         .await
     }
@@ -803,12 +843,12 @@ impl Api for HttpApi {
     async fn create_selection(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewSelection,
     ) -> Result<Selection> {
         self.post_json(
             token,
-            &format!("/projects/{}/selections", encode_segment(project)),
+            &format!("/projects/{}/selections", encode_segment(project.as_str())),
             form,
         )
         .await
@@ -819,18 +859,23 @@ impl Api for HttpApi {
             .await
     }
 
-    async fn topic_tree(&self, token: &str, project: &str) -> Result<TopicTree> {
+    async fn topic_tree(&self, token: &str, project: &ProjectId) -> Result<TopicTree> {
         self.get_json(
             token,
-            &format!("/projects/{}/topics", encode_segment(project)),
+            &format!("/projects/{}/topics", encode_segment(project.as_str())),
         )
         .await
     }
 
-    async fn create_topic(&self, token: &str, project: &str, form: &NewTopic) -> Result<Topic> {
+    async fn create_topic(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        form: &NewTopic,
+    ) -> Result<Topic> {
         self.post_json(
             token,
-            &format!("/projects/{}/topics", encode_segment(project)),
+            &format!("/projects/{}/topics", encode_segment(project.as_str())),
             form,
         )
         .await
@@ -895,10 +940,10 @@ impl Api for HttpApi {
         .await
     }
 
-    async fn list_devices(&self, token: &str, project: &str) -> Result<Vec<Credential>> {
+    async fn list_devices(&self, token: &str, project: &ProjectId) -> Result<Vec<Credential>> {
         self.get_json(
             token,
-            &format!("/projects/{}/devices", encode_segment(project)),
+            &format!("/projects/{}/devices", encode_segment(project.as_str())),
         )
         .await
     }
@@ -906,33 +951,36 @@ impl Api for HttpApi {
     async fn create_device(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewCredential,
     ) -> Result<IssuedCredential> {
         self.post_json(
             token,
-            &format!("/projects/{}/devices", encode_segment(project)),
+            &format!("/projects/{}/devices", encode_segment(project.as_str())),
             form,
         )
         .await
     }
 
-    async fn delete_device(&self, token: &str, project: &str, device: &str) -> Result<()> {
+    async fn delete_device(&self, token: &str, project: &ProjectId, device: &str) -> Result<()> {
         self.delete_empty(
             token,
             &format!(
                 "/projects/{}/devices/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(device)
             ),
         )
         .await
     }
 
-    async fn deletion_policy(&self, token: &str, project: &str) -> Result<PolicyView> {
+    async fn deletion_policy(&self, token: &str, project: &ProjectId) -> Result<PolicyView> {
         self.get_json(
             token,
-            &format!("/projects/{}/deletion-policy", encode_segment(project)),
+            &format!(
+                "/projects/{}/deletion-policy",
+                encode_segment(project.as_str())
+            ),
         )
         .await
     }
@@ -940,21 +988,24 @@ impl Api for HttpApi {
     async fn set_deletion_policy(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &PolicyView,
     ) -> Result<PolicyView> {
         self.put_json(
             token,
-            &format!("/projects/{}/deletion-policy", encode_segment(project)),
+            &format!(
+                "/projects/{}/deletion-policy",
+                encode_segment(project.as_str())
+            ),
             form,
         )
         .await
     }
 
-    async fn project_settings(&self, token: &str, project: &str) -> Result<LimitSettings> {
+    async fn project_settings(&self, token: &str, project: &ProjectId) -> Result<LimitSettings> {
         self.get_json(
             token,
-            &format!("/projects/{}/settings", encode_segment(project)),
+            &format!("/projects/{}/settings", encode_segment(project.as_str())),
         )
         .await
     }
@@ -962,7 +1013,7 @@ impl Api for HttpApi {
     async fn set_project_setting(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         key: &str,
         value: &LimitValue,
     ) -> Result<LimitSettings> {
@@ -970,7 +1021,7 @@ impl Api for HttpApi {
             token,
             &format!(
                 "/projects/{}/settings/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(key)
             ),
             value,
@@ -981,14 +1032,14 @@ impl Api for HttpApi {
     async fn reset_project_setting(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         key: &str,
     ) -> Result<LimitSettings> {
         self.delete_json(
             token,
             &format!(
                 "/projects/{}/settings/{}",
-                encode_segment(project),
+                encode_segment(project.as_str()),
                 encode_segment(key)
             ),
         )

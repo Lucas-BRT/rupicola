@@ -2,6 +2,8 @@
 
 use crate::session::Remote;
 use anyhow::{Context, Result, bail};
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{MissingQuery, record::CaptureRecord};
 use rupicola_client::Api;
 use std::{
@@ -50,7 +52,11 @@ impl Bundle {
     }
 
     /// Uploads every missing member blob to `project` and returns the canonical [`CaptureRecord`].
-    pub async fn upload_and_record(&self, remote: &Remote, project: &str) -> Result<CaptureRecord> {
+    pub async fn upload_and_record(
+        &self,
+        remote: &Remote,
+        project: &ProjectId,
+    ) -> Result<CaptureRecord> {
         let mut by_sha: BTreeMap<String, PathBuf> = BTreeMap::new();
         for member in &self.record.members {
             let rel = safe_relative(&member.path)?;
@@ -60,16 +66,19 @@ impl Bundle {
         }
 
         if !by_sha.is_empty() {
-            let hashes: Vec<String> = by_sha.keys().cloned().collect();
+            let hashes = by_sha
+                .keys()
+                .map(Sha256Hex::parse)
+                .collect::<Result<Vec<_>, _>>()?;
             let missing = remote
                 .api
                 .missing_blobs(&remote.token, project, &MissingQuery { sha256: hashes })
                 .await?;
-            let needed: BTreeSet<String> = missing.missing.into_iter().collect();
+            let needed: BTreeSet<Sha256Hex> = missing.missing.into_iter().collect();
             for (sha256, path) in &by_sha {
-                if !needed.contains(sha256) {
+                let Some(sha256) = needed.get(sha256.as_str()) else {
                     continue;
-                }
+                };
                 let data = tokio::fs::read(path)
                     .await
                     .with_context(|| format!("read member {}", path.display()))?;
@@ -82,7 +91,7 @@ impl Bundle {
         }
 
         let mut record = self.record.clone();
-        project.clone_into(&mut record.project);
+        project.as_str().clone_into(&mut record.project);
         Ok(record)
     }
 }

@@ -98,7 +98,8 @@ mod tests {
             (B, vec![parent(A, ParentKind::Previous)]),
             (C, Vec::new()),
         ] {
-            let published = publish_record(port, &ana, &capture_record(id, &sha, 6, parents)).await;
+            let published =
+                publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, parents)).await;
             assert_eq!(status(&published), StatusCode::CREATED, "{published}");
         }
         (port, [ana, bruno, carla])
@@ -271,7 +272,7 @@ mod tests {
         assert!(same.changed.is_empty() && same.added.is_empty() && same.removed.is_empty());
         assert_eq!(same.facets, Vec::new());
         let menu = stream_blob(port, &ana, "demo", b"other pixels").await;
-        let mut other = capture_record(D, &menu, 12, Vec::new());
+        let mut other = capture_record(D, menu.as_str(), 12, Vec::new());
         other.members[0].path = "checkpoints/menu.png".to_owned();
         other.environment.appearance = Some(rupicola_api::record::Appearance {
             color_scheme: Some("light".to_owned()),

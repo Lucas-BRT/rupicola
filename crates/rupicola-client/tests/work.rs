@@ -116,7 +116,13 @@ async fn serve() -> (HttpApi, Seen) {
 )]
 async fn work_calls_reach_their_routes() {
     let (api, seen) = serve().await;
-    assert_eq!(api.problems(TOKEN, PROJECT).await.unwrap()[0].id, PROBLEM);
+    assert_eq!(
+        api.problems(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()[0]
+            .id,
+        PROBLEM
+    );
     assert_eq!(api.problem(TOKEN, PROBLEM).await.unwrap().title, TITLE);
     let form = NewProblem {
         title: TITLE.to_owned(),
@@ -131,7 +137,13 @@ async fn work_calls_reach_their_routes() {
         evidence: vec![],
         selections: Vec::new(),
     };
-    api.create_problem(TOKEN, PROJECT, &form).await.unwrap();
+    api.create_problem(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        &form,
+    )
+    .await
+    .unwrap();
     let patch = ProblemPatch {
         status: Some(ProblemStatus::Resolved),
         ..ProblemPatch::default()
@@ -147,7 +159,13 @@ async fn work_calls_reach_their_routes() {
             .text,
         COMMENT
     );
-    assert_eq!(api.fixes(TOKEN, PROJECT).await.unwrap()[0].id, FIX);
+    assert_eq!(
+        api.fixes(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()[0]
+            .id,
+        FIX
+    );
     assert_eq!(api.fix(TOKEN, FIX).await.unwrap().id, FIX);
     let new_fix = NewFix {
         title: TITLE.to_owned(),
@@ -162,7 +180,13 @@ async fn work_calls_reach_their_routes() {
         proof: vec![],
         mismatch_override_reason: None,
     };
-    api.create_fix(TOKEN, PROJECT, &new_fix).await.unwrap();
+    api.create_fix(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        &new_fix,
+    )
+    .await
+    .unwrap();
     let step = NewStep {
         title: TITLE.to_owned(),
         detail: String::new(),
@@ -175,7 +199,13 @@ async fn work_calls_reach_their_routes() {
         comment: String::new(),
     };
     api.review_fix(TOKEN, FIX, &review).await.unwrap();
-    assert_eq!(api.design(TOKEN, PROJECT).await.unwrap()[0].id, "design-1");
+    assert_eq!(
+        api.design(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()[0]
+            .id,
+        "design-1"
+    );
     let entry = NewDesignEntry {
         kind: DesignKind::Tactic,
         status: DesignStatus::Adopted,
@@ -186,29 +216,57 @@ async fn work_calls_reach_their_routes() {
         reference: None,
         evidence: None,
     };
-    api.add_design(TOKEN, PROJECT, &entry).await.unwrap();
+    api.add_design(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        &entry,
+    )
+    .await
+    .unwrap();
     assert_eq!(
-        api.design_systems(TOKEN, PROJECT).await.unwrap().items[0].id,
+        api.design_systems(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()
+            .items[0]
+            .id,
         "v1"
     );
-    api.design_system(TOKEN, PROJECT, "v1").await.unwrap();
-    api.create_design_system(TOKEN, PROJECT).await.unwrap();
+    api.design_system(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        "v1",
+    )
+    .await
+    .unwrap();
+    api.create_design_system(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+        .await
+        .unwrap();
     let edit = DocumentEdit {
         generation: 0,
         document: Document::default(),
     };
-    api.edit_design_system(TOKEN, PROJECT, "v1", &edit)
-        .await
-        .unwrap();
+    api.edit_design_system(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        "v1",
+        &edit,
+    )
+    .await
+    .unwrap();
     let form = SystemActionForm {
         action: SystemAction::Validate,
         generation: 0,
         target: String::new(),
         note: String::new(),
     };
-    api.act_on_design_system(TOKEN, PROJECT, "v1", &form)
-        .await
-        .unwrap();
+    api.act_on_design_system(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        "v1",
+        &form,
+    )
+    .await
+    .unwrap();
     let bearer = format!("Bearer {TOKEN}");
     let expected = [
         format!("GET /v1/projects/{PROJECT}/problems {bearer}"),

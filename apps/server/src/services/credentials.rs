@@ -17,6 +17,7 @@ use crate::{
     services::{access::require, auth::issue_session},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Credential, Invite, IssuedCredential, IssuedInvite, NewInvite, Project, Register, Role,
     SessionToken, TokenKind,
@@ -31,7 +32,7 @@ async fn issue(
     state: &AppState,
     kind: TokenKind,
     handle: Option<&str>,
-    project: Option<&str>,
+    project: Option<&ProjectId>,
     label: String,
     actor: Option<&str>,
 ) -> Result<IssuedCredential, ApiError> {
@@ -40,7 +41,7 @@ async fn issue(
         id: secret::digest(&token),
         kind,
         label,
-        project_id: project.map(str::to_owned),
+        project_id: project.cloned(),
         created_at: now_ms(),
         expires_at: None,
         last_used_at: None,
@@ -53,7 +54,7 @@ async fn issue(
     };
     audit::record(
         &mut *tx,
-        project,
+        project.map(ProjectId::as_str),
         actor.or(handle).unwrap_or("system"),
         &event,
     )
@@ -116,7 +117,7 @@ pub async fn delete_token(
 pub async fn create_device(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     label: &str,
 ) -> Result<IssuedCredential, ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -136,7 +137,7 @@ pub async fn create_device(
 pub async fn list_devices(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Credential>, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     credentials::devices(&state.db, project).await
@@ -145,7 +146,7 @@ pub async fn list_devices(
 pub async fn delete_device(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     device: &str,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -156,7 +157,7 @@ pub async fn delete_device(
         .ok_or(ApiError::NotFound)?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         actor,
         &format!("Revoked device {label}"),
     )
@@ -169,7 +170,7 @@ pub async fn delete_device(
 pub async fn create_invite(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: NewInvite,
 ) -> Result<IssuedInvite, ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -187,7 +188,7 @@ pub async fn create_invite(
     credentials::insert_invite(&mut *tx, &invite, project).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         actor,
         &format!("Invited a {}", invite.role.as_str()),
     )
@@ -200,7 +201,7 @@ pub async fn create_invite(
 pub async fn list_invites(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Invite>, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     credentials::invites(&state.db, project, now_ms()).await
@@ -209,7 +210,7 @@ pub async fn list_invites(
 pub async fn delete_invite(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     invite: &str,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -218,7 +219,13 @@ pub async fn delete_invite(
     if !credentials::delete_invite(&mut *tx, invite, project).await? {
         return Err(ApiError::NotFound);
     }
-    audit::record(&mut *tx, Some(project), actor, "Withdrew an invitation").await?;
+    audit::record(
+        &mut *tx,
+        Some(project.as_str()),
+        actor,
+        "Withdrew an invitation",
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -259,7 +266,7 @@ pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, 
     projects::put_member(&mut *tx, &grant.project_id, &handle, role).await?;
     audit::record(
         &mut *tx,
-        Some(&grant.project_id),
+        Some(grant.project_id.as_str()),
         &handle,
         &format!("Joined as {}", grant.role),
     )
@@ -291,7 +298,7 @@ pub async fn redeem(
     projects::put_member(&mut *tx, &grant.project_id, handle, kept).await?;
     audit::record(
         &mut *tx,
-        Some(&grant.project_id),
+        Some(grant.project_id.as_str()),
         handle,
         &format!("Joined as {}", kept.as_str()),
     )

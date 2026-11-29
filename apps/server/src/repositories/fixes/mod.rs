@@ -1,6 +1,7 @@
 //! SQLite queries for `fixes`, `fix_problems`, `fix_tactics`, `fix_files`,
 //! `fix_comparisons`, `fix_selections`, `fix_steps` and `fix_reviews`.
 
+use rupicola_api::ProjectId;
 mod batch;
 
 pub use batch::list_details;
@@ -67,11 +68,11 @@ pub(super) struct ComparisonRow {
 /// Ids of the project's approved fixes, which an integrated comparison is taken against.
 pub(super) async fn approved_ids(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<BTreeSet<String>, ApiError> {
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM fixes WHERE project_id = ?1 AND status = ?2")
-            .bind(project)
+            .bind(project.as_str())
             .bind(FixStatus::Approved.as_str())
             .fetch_all(db)
             .await?;
@@ -120,24 +121,24 @@ pub(super) struct ReviewRow {
 }
 
 /// The project that owns `fix`, if it exists.
-pub async fn project_of(db: &SqlitePool, fix: &str) -> Result<Option<String>, ApiError> {
-    let project = sqlx::query_scalar("SELECT project_id FROM fixes WHERE id = ?1")
+pub async fn project_of(db: &SqlitePool, fix: &str) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> = sqlx::query_scalar("SELECT project_id FROM fixes WHERE id = ?1")
         .bind(fix)
         .fetch_optional(db)
         .await?;
-    Ok(project)
+    super::stored(project)
 }
 
 /// Whether `problem` belongs to `project`.
 pub async fn problem_belongs(
     db: &SqlitePool,
     problem: &str,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<bool, ApiError> {
     let belongs: Option<i64> =
         sqlx::query_scalar("SELECT 1 FROM problems WHERE id = ?1 AND project_id = ?2")
             .bind(problem)
-            .bind(project)
+            .bind(project.as_str())
             .fetch_optional(db)
             .await?;
     Ok(belongs.is_some())
@@ -146,7 +147,7 @@ pub async fn problem_belongs(
 /// The capture holding `artifact` in `project`, if any.
 pub async fn capture_of_artifact(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     artifact: &str,
 ) -> Result<Option<String>, ApiError> {
     let capture = sqlx::query_scalar(
@@ -154,7 +155,7 @@ pub async fn capture_of_artifact(
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(&mut *tx)
     .await?;
     Ok(capture)
@@ -172,7 +173,7 @@ pub struct ArtifactPlanMeta {
 /// Loads the owning capture, checkpoint/clip `owner_id`, and frozen plan metadata for `artifact`.
 pub async fn artifact_plan_meta(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     artifact: &str,
 ) -> Result<Option<ArtifactPlanMeta>, ApiError> {
     Ok(sqlx::query_as(
@@ -182,7 +183,7 @@ pub async fn artifact_plan_meta(
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(db)
     .await?)
 }
@@ -211,7 +212,7 @@ pub async fn problem_evidence_plans(
 pub async fn insert(
     tx: &mut SqliteConnection,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
     author: Option<&str>,
     now: i64,
@@ -226,7 +227,7 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, 'pending-review', ?6, ?7, ?8, ?8)",
     )
     .bind(id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(form.title.trim())
     .bind(&form.summary)
     .bind(form.git_ref.as_deref().map(str::trim))
@@ -357,7 +358,7 @@ pub async fn touch(tx: &mut SqliteConnection, fix: &str, now: i64) -> Result<(),
 /// Makes `fix` cite `selection` as `role`, at `position`.
 pub async fn cite(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     fix: &str,
     selection: &str,
     role: FixSelectionRole,
@@ -368,7 +369,7 @@ pub async fn cite(
          VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(fix_id, selection_id) DO UPDATE SET role = excluded.role",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(fix)
     .bind(selection)
     .bind(role.as_str())
@@ -403,13 +404,13 @@ pub async fn uncite(db: &SqlitePool, fix: &str, selection: &str) -> Result<(), A
 }
 
 /// Lists every fix summary of `project`, newest first.
-pub async fn list(db: &SqlitePool, project: &str) -> Result<Vec<FixSummary>, ApiError> {
+pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<FixSummary>, ApiError> {
     let rows: Vec<SummaryRow> = sqlx::query_as(
         "SELECT f.id, f.title, f.status,
            (SELECT COUNT(*) FROM fix_problems p WHERE p.fix_id = f.id) AS problems, f.updated_at
          FROM fixes f WHERE f.project_id = ?1 ORDER BY f.updated_at DESC, f.id DESC LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -484,7 +485,8 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
     .bind(id)
     .fetch_all(db)
     .await?;
-    let approved = approved_ids(db, &row.project_id).await?;
+    let project = ProjectId::try_from(row.project_id).map_err(crate::repositories::corrupt)?;
+    let approved = approved_ids(db, &project).await?;
     let steps: Vec<StepRow> = sqlx::query_as(
         "SELECT title, detail, verification, evidence_artifact_id, created_at
          FROM fix_steps WHERE fix_id = ?1 ORDER BY position",
@@ -523,7 +525,7 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
         .collect::<Result<Vec<_>, ApiError>>()?;
     Ok(Fix {
         id: id.to_owned(),
-        project_id: row.project_id,
+        project_id: project,
         title: row.title,
         summary: row.summary,
         git_ref: row.git_ref,
@@ -548,7 +550,7 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
 /// Approved fixes of `project` that carry a `git_ref`, ordered deterministically for merging.
 pub async fn approved_with_refs(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<(String, String)>, ApiError> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT id, git_ref FROM fixes
@@ -556,7 +558,7 @@ pub async fn approved_with_refs(
            AND git_ref IS NOT NULL AND trim(git_ref) != ''
          ORDER BY created_at, id",
     )
-    .bind(project)
+    .bind(project.as_str())
     .fetch_all(db)
     .await?;
     Ok(rows)
@@ -565,7 +567,7 @@ pub async fn approved_with_refs(
 /// Pending fixes of `project` with a `git_ref`, excluding `exclude_fix`.
 pub async fn pending_with_refs(
     db: &SqlitePool,
-    project: &str,
+    project: &ProjectId,
     exclude_fix: &str,
 ) -> Result<Vec<(String, String)>, ApiError> {
     let rows: Vec<(String, String)> = sqlx::query_as(
@@ -574,7 +576,7 @@ pub async fn pending_with_refs(
            AND git_ref IS NOT NULL AND trim(git_ref) != ''
          ORDER BY created_at, id",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(exclude_fix)
     .fetch_all(db)
     .await?;
@@ -637,7 +639,7 @@ pub async fn replace_comparisons_for_views(
 /// Removes previous auto-generated `Before`/`After` citations on `fix_id` and cites `new_links`.
 pub async fn replace_auto_selections(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     fix_id: &str,
     before_label: &str,
     after_label: &str,
@@ -650,7 +652,7 @@ pub async fn replace_auto_selections(
          )",
     )
     .bind(fix_id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(before_label)
     .bind(after_label)
     .execute(&mut *tx)

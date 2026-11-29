@@ -11,6 +11,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{Job, JobFailure, JobProgress, JobResult, NewJob};
 use serde::Deserialize;
 
@@ -24,7 +25,7 @@ pub struct ListQuery {
 
 handler!(
     /// `POST /v1/projects/{id}/jobs`
-    created create(project; form: NewJob) -> Job => jobs::create
+    created create(project: ProjectId; form: NewJob) -> Job => jobs::create
 );
 
 /// `GET /v1/projects/{id}/jobs`
@@ -34,6 +35,7 @@ pub async fn list(
     Path(project): Path<String>,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<Job>>, ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     jobs::list(&state, &principal, &project, query.open)
         .await
         .map(Json)
@@ -46,6 +48,7 @@ pub async fn claim(
     principal: Principal,
     Path(project): Path<String>,
 ) -> Result<Response, ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     Ok(match jobs::claim(&state, &principal, &project).await? {
         Some(job) => Json(job).into_response(),
         None => StatusCode::NO_CONTENT.into_response(),

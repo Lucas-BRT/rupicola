@@ -9,6 +9,7 @@ use crate::{
     state::Shared,
 };
 use base64::Engine as _;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     ArtifactChunk, CaptureStatus, ContactSheetRequest, FrameSampleStrategy, MediaProbe,
     MotionDiffReport, MotionSpike, SampledFrame, SampledFrames,
@@ -18,10 +19,8 @@ use rupicola_api::{
     },
 };
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
     io::{Cursor, Write},
     path::Path,
     process::Command,
@@ -31,15 +30,6 @@ use uuid::Uuid;
 const MAX_MEDIA_BYTES: usize = 128 * 1024 * 1024;
 const MOTION_WIDTH: usize = 160;
 const MOTION_PIXEL_DELTA: u8 = 12;
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        })
-}
 
 fn write_temp_media(bytes: &[u8], mime: &str) -> Result<tempfile::NamedTempFile, ApiError> {
     let ext = match mime {
@@ -524,7 +514,7 @@ pub async fn sample_frames(
     let mut members = Vec::with_capacity(extracted.len());
     let mut meta = Vec::with_capacity(extracted.len());
     for (frame_idx, png) in extracted {
-        let sha = sha256_hex(&png);
+        let sha = Sha256Hex::of(&png);
         let len = u64::try_from(png.len()).map_err(anyhow::Error::from)?;
         let ts_ms = (((frame_idx as f64) / fps) * 1000.0).round() as u64;
         captures::put_project_blob(state, &project, sha.clone(), png).await?;
@@ -533,7 +523,7 @@ pub async fn sample_frames(
             path: path.clone(),
             role: MemberRole::ClipFrame,
             mime: "image/png".to_owned(),
-            sha256: sha,
+            sha256: sha.into_inner(),
             bytes: len,
             owner: format!("frame-{frame_idx:05}"),
             target_ms: Some(ts_ms),
@@ -545,7 +535,12 @@ pub async fn sample_frames(
     }
 
     let cap_id = Uuid::now_v7().to_string();
-    let record = build_sampled_record(cap_id.clone(), project.clone(), blob.capture_id, members);
+    let record = build_sampled_record(
+        cap_id.clone(),
+        project.as_str().to_owned(),
+        blob.capture_id,
+        members,
+    );
     let published = publish::publish(state, principal, &project, &cap_id, &record).await?;
     let cap = match published {
         publish::Published::New(c) | publish::Published::Same(c) => c,

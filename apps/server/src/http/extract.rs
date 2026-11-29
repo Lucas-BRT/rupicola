@@ -26,3 +26,8 @@ impl FromRequestParts<Shared> for Principal {
         services::auth::principal(state, secret).await
     }
 }
+
+/// Parses one path segment; a value no resource can have is simply not found.
+pub fn segment<T: std::str::FromStr>(raw: &str) -> Result<T, crate::domain::ApiError> {
+    raw.parse().map_err(|_| crate::domain::ApiError::NotFound)
+}

@@ -2,6 +2,7 @@
 //! captures through the [`Api`] and wraps each with its project label.
 
 use super::{Account, PageResult, Panel, Run, StatusCode, auth, backend};
+use rupicola_api::ProjectId;
 use rupicola_api::{Capture, Project};
 use std::sync::Arc;
 use topcoat::context::{Cx, context};
@@ -12,7 +13,7 @@ const RECENT_PER_PROJECT: usize = 50;
 fn run_of(project: &Project, capture: &Capture) -> Run {
     Run {
         key: capture.id.clone(),
-        project_id: project.id.clone(),
+        project_id: project.id.as_str().to_owned(),
         project: project.label.clone(),
         scenario: capture.scenario.clone(),
         status: capture.status.to_string(),
@@ -81,7 +82,7 @@ pub async fn find(cx: &Cx, id: &str) -> PageResult<Run> {
 /// The status of a failed call to the backend.
 pub async fn summaries<'a>(
     cx: &'a Cx,
-    project: &str,
+    project: &ProjectId,
 ) -> PageResult<&'a [rupicola_api::CaptureSummary]> {
     backend::captures(cx, project)
         .await
@@ -109,14 +110,14 @@ mod tests {
             path: "checkpoints/before.png".to_owned(),
             mime: "image/png".to_owned(),
             bytes: 1,
-            sha256: String::new(),
+            sha256: rupicola_api::Sha256Hex::of(b""),
         }
     }
 
     fn capture() -> Capture {
         Capture {
             id: CAPTURE.to_owned(),
-            project_id: PROJECT.to_owned(),
+            project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             scenario: "Settings".to_owned(),
             revision: None,
             status: CaptureStatus::Blocked,
@@ -148,7 +149,7 @@ mod tests {
 
     fn project() -> Project {
         Project {
-            id: PROJECT.to_owned(),
+            id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             label: "Demo".to_owned(),
             created_at: 0,
             role: None,

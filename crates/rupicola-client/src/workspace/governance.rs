@@ -1,6 +1,7 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
+use rupicola_api::ProjectId;
 use rupicola_api::{
     CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps, DesignSystemWriteOps,
     DocumentEdit, Fix, FixReadOps, FixSelectionLink, FixSelectionOps, FixSummary, FixWriteOps,
@@ -12,11 +13,11 @@ use rupicola_api::{
 
 #[async_trait]
 impl<A: Api> ProblemReadOps for WorkspaceClient<A> {
-    async fn problem_list(&self, project: &str) -> Result<Vec<ProblemSummary>> {
+    async fn problem_list(&self, project: &ProjectId) -> Result<Vec<ProblemSummary>> {
         self.api.problems(&self.token, project).await
     }
 
-    async fn problem_list_detailed(&self, project: &str) -> Result<Vec<Problem>> {
+    async fn problem_list_detailed(&self, project: &ProjectId) -> Result<Vec<Problem>> {
         self.api.problems_detailed(&self.token, project).await
     }
 
@@ -27,7 +28,7 @@ impl<A: Api> ProblemReadOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> ProblemWriteOps for WorkspaceClient<A> {
-    async fn problem_create(&self, project: &str, form: &NewProblem) -> Result<Problem> {
+    async fn problem_create(&self, project: &ProjectId, form: &NewProblem) -> Result<Problem> {
         self.api.create_problem(&self.token, project, form).await
     }
 
@@ -43,7 +44,7 @@ impl<A: Api> ProblemWriteOps for WorkspaceClient<A> {
         self.api.comment_problem(&self.token, id, form).await
     }
 
-    async fn problem_analyze(&self, project: &str, capture: &str) -> Result<Vec<Problem>> {
+    async fn problem_analyze(&self, project: &ProjectId, capture: &str) -> Result<Vec<Problem>> {
         self.api
             .analyze_capture(&self.token, project, capture)
             .await
@@ -67,11 +68,11 @@ impl<A: Api> ProblemSelectionOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> FixReadOps for WorkspaceClient<A> {
-    async fn fix_list(&self, project: &str) -> Result<Vec<FixSummary>> {
+    async fn fix_list(&self, project: &ProjectId) -> Result<Vec<FixSummary>> {
         self.api.fixes(&self.token, project).await
     }
 
-    async fn fix_list_detailed(&self, project: &str) -> Result<Vec<Fix>> {
+    async fn fix_list_detailed(&self, project: &ProjectId) -> Result<Vec<Fix>> {
         self.api.fixes_detailed(&self.token, project).await
     }
 
@@ -82,7 +83,7 @@ impl<A: Api> FixReadOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> FixWriteOps for WorkspaceClient<A> {
-    async fn fix_create(&self, project: &str, form: &NewFix) -> Result<Fix> {
+    async fn fix_create(&self, project: &ProjectId, form: &NewFix) -> Result<Fix> {
         self.api.create_fix(&self.token, project, form).await
     }
 
@@ -117,7 +118,11 @@ impl<A: Api> FixSelectionOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> SelectionOps for WorkspaceClient<A> {
-    async fn selection_create(&self, project: &str, form: &NewSelection) -> Result<Selection> {
+    async fn selection_create(
+        &self,
+        project: &ProjectId,
+        form: &NewSelection,
+    ) -> Result<Selection> {
         self.api.create_selection(&self.token, project, form).await
     }
 
@@ -128,35 +133,39 @@ impl<A: Api> SelectionOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> DesignLogOps for WorkspaceClient<A> {
-    async fn design_list(&self, project: &str) -> Result<Vec<DesignEntry>> {
+    async fn design_list(&self, project: &ProjectId) -> Result<Vec<DesignEntry>> {
         self.api.design(&self.token, project).await
     }
 
-    async fn design_record(&self, project: &str, form: &NewDesignEntry) -> Result<DesignEntry> {
+    async fn design_record(
+        &self,
+        project: &ProjectId,
+        form: &NewDesignEntry,
+    ) -> Result<DesignEntry> {
         self.api.add_design(&self.token, project, form).await
     }
 }
 
 #[async_trait]
 impl<A: Api> DesignSystemReadOps for WorkspaceClient<A> {
-    async fn design_system_list(&self, project: &str) -> Result<SystemList> {
+    async fn design_system_list(&self, project: &ProjectId) -> Result<SystemList> {
         self.api.design_systems(&self.token, project).await
     }
 
-    async fn design_system_get(&self, project: &str, version: &str) -> Result<SystemVersion> {
+    async fn design_system_get(&self, project: &ProjectId, version: &str) -> Result<SystemVersion> {
         self.api.design_system(&self.token, project, version).await
     }
 }
 
 #[async_trait]
 impl<A: Api> DesignSystemWriteOps for WorkspaceClient<A> {
-    async fn design_system_create(&self, project: &str) -> Result<SystemVersion> {
+    async fn design_system_create(&self, project: &ProjectId) -> Result<SystemVersion> {
         self.api.create_design_system(&self.token, project).await
     }
 
     async fn design_system_edit(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         edit: &DocumentEdit,
     ) -> Result<SystemVersion> {
@@ -167,7 +176,7 @@ impl<A: Api> DesignSystemWriteOps for WorkspaceClient<A> {
 
     async fn design_system_act(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         form: &SystemActionForm,
     ) -> Result<SystemVersion> {
@@ -179,7 +188,7 @@ impl<A: Api> DesignSystemWriteOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> TopicReadOps for WorkspaceClient<A> {
-    async fn topic_tree(&self, project: &str) -> Result<TopicTree> {
+    async fn topic_tree(&self, project: &ProjectId) -> Result<TopicTree> {
         self.api.topic_tree(&self.token, project).await
     }
 
@@ -190,7 +199,7 @@ impl<A: Api> TopicReadOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> TopicWriteOps for WorkspaceClient<A> {
-    async fn topic_create(&self, project: &str, form: &NewTopic) -> Result<Topic> {
+    async fn topic_create(&self, project: &ProjectId, form: &NewTopic) -> Result<Topic> {
         self.api.create_topic(&self.token, project, form).await
     }
 

@@ -1,6 +1,7 @@
 //! The `capture_parents` and `capture_parent_events` tables, and the graph they make.
 
 use crate::domain::{ApiError, lineage::Contents};
+use rupicola_api::ProjectId;
 use rupicola_api::{LineageEvent, LineageLink, LineageNode, ParentEdge, record::ParentRef};
 use sqlx::{SqliteConnection, SqliteExecutor};
 
@@ -48,7 +49,8 @@ struct Pair {
 #[derive(sqlx::FromRow)]
 pub struct Owner {
     pub id: String,
-    pub project_id: String,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
 }
 
 /// The captures within `depth` steps of `capture`, up and down.
@@ -157,11 +159,13 @@ pub async fn owners(db: impl SqliteExecutor<'_>, a: &str, b: &str) -> sqlx::Resu
 pub async fn live_project(
     db: impl SqliteExecutor<'_>,
     capture: &str,
-) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
-        .bind(capture)
-        .fetch_optional(db)
-        .await
+) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
+            .bind(capture)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 pub async fn parents(
@@ -241,7 +245,7 @@ pub async fn advance(
 /// loop, after which nothing more is written and the caller must roll back.
 pub async fn replace(
     db: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     capture: &str,
     parents: &[ParentRef],
 ) -> Result<Option<String>, ApiError> {
@@ -254,7 +258,7 @@ pub async fn replace(
             "INSERT INTO capture_parents (project_id, capture_id, parent_id, kind, position, origin)
              VALUES (?1, ?2, ?3, ?4, ?5, 'edit')",
         )
-        .bind(project)
+        .bind(project.as_str())
         .bind(capture)
         .bind(&parent.id)
         .bind(parent.kind.as_str())

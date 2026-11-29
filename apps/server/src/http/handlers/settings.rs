@@ -2,6 +2,7 @@
 //! the server and an owner tightens for a project.
 
 use crate::services::settings;
+use rupicola_api::ProjectId;
 use rupicola_api::{LimitSettings, LimitValue, RecaptureSettings, RecaptureSettingsPatch};
 
 handler!(
@@ -21,17 +22,17 @@ handler!(
 
 handler!(
     /// `GET /v1/projects/{id}/settings`
-    project(project) -> LimitSettings => settings::project
+    project(project: ProjectId) -> LimitSettings => settings::project
 );
 
 handler!(
     /// `PUT /v1/projects/{id}/settings/{key}`
-    set_project(project, raw; value: LimitValue) -> LimitSettings => move settings::set_project
+    set_project(project: ProjectId, raw; value: LimitValue) -> LimitSettings => move settings::set_project
 );
 
 handler!(
     /// `DELETE /v1/projects/{id}/settings/{key}`
-    reset_project(project, raw) -> LimitSettings => settings::reset_project
+    reset_project(project: ProjectId, raw) -> LimitSettings => settings::reset_project
 );
 
 handler!(
@@ -46,12 +47,12 @@ handler!(
 
 handler!(
     /// `GET /v1/projects/{id}/capture-settings`
-    capture_project(project) -> RecaptureSettings => settings::capture_project
+    capture_project(project: ProjectId) -> RecaptureSettings => settings::capture_project
 );
 
 handler!(
     /// `PATCH /v1/projects/{id}/capture-settings`
-    update_capture_project(project; patch: RecaptureSettingsPatch) -> RecaptureSettings => settings::update_capture_project
+    update_capture_project(project: ProjectId; patch: RecaptureSettingsPatch) -> RecaptureSettings => settings::update_capture_project
 );
 
 #[cfg(test)]

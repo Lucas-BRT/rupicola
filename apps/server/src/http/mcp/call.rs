@@ -7,7 +7,7 @@ use rupicola_api::{
     CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect, DocumentEdit,
     FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult, NewComment,
     NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview, NewSelection,
-    NewStep, NewTopic, ParentsEdit, ProblemPatch, ProjectUpdate, PublishCaptureRequest,
+    NewStep, NewTopic, ParentsEdit, ProblemPatch, ProjectId, ProjectUpdate, PublishCaptureRequest,
     RecaptureSettingsPatch, RecordClipRequest, Scenario, SnapshotCheckpointRequest,
     SystemActionForm, TopicMove, TopicRename, VisualDiffMode, WorkspaceOps,
 };
@@ -33,33 +33,33 @@ pub(super) enum Call {
     Me {},
     ProjectList {},
     ProjectGet {
-        id: String,
+        id: ProjectId,
     },
     ProjectCreate(NewProject),
     ProjectUpdate {
-        id: String,
+        id: ProjectId,
         #[serde(flatten)]
         form: ProjectUpdate,
     },
     ProjectDelete {
-        id: String,
+        id: ProjectId,
     },
     ProjectLimits {
-        project: String,
+        project: ProjectId,
     },
     CaptureSettingsGet {
-        project: String,
+        project: ProjectId,
     },
     CaptureSettingsUpdate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         patch: RecaptureSettingsPatch,
     },
     CaptureList {
-        project: String,
+        project: ProjectId,
     },
     CaptureSearch {
-        project: String,
+        project: ProjectId,
         #[serde(default)]
         query: Option<String>,
     },
@@ -111,16 +111,16 @@ pub(super) enum Call {
         length: usize,
     },
     ProblemList {
-        project: String,
+        project: ProjectId,
     },
     ProblemListDetailed {
-        project: String,
+        project: ProjectId,
     },
     ProblemGet {
         id: String,
     },
     ProblemCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         problem: NewProblem,
     },
@@ -138,7 +138,7 @@ pub(super) enum Call {
         comment: NewComment,
     },
     ProblemAnalyze {
-        project: String,
+        project: ProjectId,
         capture: String,
     },
     ProblemCiteSelection {
@@ -150,16 +150,16 @@ pub(super) enum Call {
         selection: String,
     },
     FixList {
-        project: String,
+        project: ProjectId,
     },
     FixListDetailed {
-        project: String,
+        project: ProjectId,
     },
     FixGet {
         id: String,
     },
     FixCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         fix: NewFix,
     },
@@ -184,37 +184,37 @@ pub(super) enum Call {
         selection: String,
     },
     DesignList {
-        project: String,
+        project: ProjectId,
     },
     DesignRecord {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         entry: NewDesignEntry,
     },
     DesignSystemList {
-        project: String,
+        project: ProjectId,
     },
     DesignSystemGet {
-        project: String,
+        project: ProjectId,
         version: String,
     },
     DesignSystemCreate {
-        project: String,
+        project: ProjectId,
     },
     DesignSystemEdit {
-        project: String,
+        project: ProjectId,
         version: String,
         #[serde(flatten)]
         edit: Box<DocumentEdit>,
     },
     DesignSystemAct {
-        project: String,
+        project: ProjectId,
         version: String,
         #[serde(flatten)]
         form: SystemActionForm,
     },
     JobList {
-        project: String,
+        project: ProjectId,
         #[serde(default)]
         open: bool,
     },
@@ -222,12 +222,12 @@ pub(super) enum Call {
         id: String,
     },
     JobCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         job: NewJob,
     },
     JobClaim {
-        project: String,
+        project: ProjectId,
     },
     JobProgress {
         id: String,
@@ -248,20 +248,20 @@ pub(super) enum Call {
         id: String,
     },
     ScenarioList {
-        project: String,
+        project: ProjectId,
     },
     ScenarioGet {
-        project: String,
+        project: ProjectId,
         name: String,
         #[serde(default)]
         hash: Option<String>,
     },
     ScenarioPut {
-        project: String,
+        project: ProjectId,
         scenario: Scenario,
     },
     SelectionCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         form: NewSelection,
     },
@@ -269,10 +269,10 @@ pub(super) enum Call {
         id: String,
     },
     TopicTree {
-        project: String,
+        project: ProjectId,
     },
     TopicCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         form: NewTopic,
     },

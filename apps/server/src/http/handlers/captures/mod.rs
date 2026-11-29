@@ -12,6 +12,7 @@ use axum::{
     http::StatusCode,
     response::Response,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Capture, CaptureCapabilities, CaptureSummary, Finding, Missing, MissingQuery, NewFinding,
 };
@@ -39,6 +40,8 @@ pub async fn upload(
     mut body: Body,
 ) -> Result<StatusCode, ApiError> {
     use http_body_util::BodyExt as _;
+    let project = crate::http::extract::segment(&project)?;
+    let sha256 = crate::http::extract::segment(&sha256)?;
     let mut receiving = Receiving::begin(&state, &principal, &project, &sha256).await?;
     let deadline = tokio::time::Instant::now() + receiving.timeout();
     let idle = receiving.idle();
@@ -60,12 +63,12 @@ pub async fn upload(
 
 handler!(
     /// `POST /v1/projects/{id}/blobs/missing`
-    missing(project; query: MissingQuery) -> Missing => captures::missing
+    missing(project: ProjectId; query: MissingQuery) -> Missing => captures::missing
 );
 
 handler!(
     /// `GET /v1/projects/{id}/captures`
-    list(project) -> Vec<CaptureSummary> => captures::list
+    list(project: ProjectId) -> Vec<CaptureSummary> => captures::list
 );
 
 handler!(

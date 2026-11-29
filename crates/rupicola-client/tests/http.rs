@@ -13,7 +13,6 @@ use rupicola_api::{
     Project, Redeem, Role, SessionToken, SetupStatus, TokenKind,
 };
 use rupicola_client::{Api, ClientError, HttpApi, McpReply};
-use sha2::{Digest, Sha256};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -65,7 +64,7 @@ fn credential() -> Credential {
 
 fn project() -> Project {
     Project {
-        id: PROJECT.to_owned(),
+        id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         label: LABEL.to_owned(),
         created_at: 0,
         role: Some(Role::Owner),
@@ -74,7 +73,7 @@ fn project() -> Project {
 
 fn new_project() -> NewProject {
     NewProject {
-        id: PROJECT.to_owned(),
+        id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         label: LABEL.to_owned(),
     }
 }
@@ -86,8 +85,8 @@ fn credentials(password: &str) -> Credentials {
     }
 }
 
-fn sha256(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+fn sha256(data: &[u8]) -> rupicola_api::Sha256Hex {
+    rupicola_api::Sha256Hex::of(data)
 }
 
 const INVITE_CODE: &str = "invite-code";
@@ -161,7 +160,7 @@ fn capture_routes() -> Router {
 fn capture(id: &str) -> Capture {
     Capture {
         id: id.to_owned(),
-        project_id: PROJECT.to_owned(),
+        project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         scenario: SCENARIO.to_owned(),
         revision: None,
         status: CaptureStatus::Complete,
@@ -421,7 +420,7 @@ async fn a_blob_the_backend_has_is_not_uploaded_again() {
     let missing = api
         .missing_blobs(
             TOKEN,
-            PROJECT,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             &MissingQuery {
                 sha256: vec![sha256(KNOWN_BLOB), sha256(NEW_BLOB)],
             },
@@ -430,9 +429,14 @@ async fn a_blob_the_backend_has_is_not_uploaded_again() {
         .unwrap();
     assert_eq!(missing.missing, vec![sha256(NEW_BLOB)]);
     assert_eq!(uploads.load(Ordering::SeqCst), 0);
-    api.upload_project_blob(TOKEN, PROJECT, &sha256(NEW_BLOB), NEW_BLOB.to_vec())
-        .await
-        .unwrap();
+    api.upload_project_blob(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        &sha256(NEW_BLOB),
+        NEW_BLOB.to_vec(),
+    )
+    .await
+    .unwrap();
     assert_eq!(uploads.load(Ordering::SeqCst), 1);
 }
 
@@ -451,15 +455,33 @@ async fn an_mcp_answer_is_relayed_whatever_its_status() {
 #[tokio::test]
 async fn project_access_is_read_and_changed_through_its_routes() {
     let (api, _) = serve().await;
-    let members = api.members(TOKEN, PROJECT).await.unwrap();
+    let members = api
+        .members(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+        .await
+        .unwrap();
     assert_eq!(members[0].handle, PROJECT);
     assert_eq!(
-        api.audit(TOKEN, PROJECT).await.unwrap()[0].event,
+        api.audit(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()[0]
+            .event,
         AUDIT_EVENT
     );
-    api.remove_member(TOKEN, PROJECT, HANDLE).await.unwrap();
+    api.remove_member(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        HANDLE,
+    )
+    .await
+    .unwrap();
     assert_eq!(
-        api.remove_member(TOKEN, PROJECT, "nobody").await.err(),
+        api.remove_member(
+            TOKEN,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+            "nobody"
+        )
+        .await
+        .err(),
         Some(ClientError::NotFound)
     );
 }
@@ -492,7 +514,7 @@ async fn an_invitation_is_issued_and_redeemed() {
     let issued = api
         .create_invite(
             TOKEN,
-            PROJECT,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             &NewInvite {
                 role: Role::Reviewer,
                 hours: None,
@@ -543,7 +565,10 @@ async fn the_password_is_changed_and_other_sessions_can_be_ended() {
 #[tokio::test]
 async fn captures_are_listed_read_and_annotated() {
     let (api, _) = serve().await;
-    let listed = api.captures(TOKEN, PROJECT).await.unwrap();
+    let listed = api
+        .captures(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+        .await
+        .unwrap();
     assert_eq!(listed[0].scenario, SCENARIO);
     assert_eq!(api.capture(TOKEN, CAPTURE_ID).await.unwrap().id, CAPTURE_ID);
     assert_eq!(

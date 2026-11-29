@@ -5,8 +5,9 @@ use crate::{
     Deserialize, PageResult, StatusCode,
     app::_workspace::projects::project::project as project_param,
     auth::{self, Role},
-    redirect, safe_name,
+    redirect,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{Document, DocumentEdit, Guidance, HeadingStyle};
 use topcoat::{
     Result,
@@ -55,9 +56,7 @@ async fn edit(cx: &Cx, Form(form): Form<EditForm>) -> Result<Response> {
 async fn submit(cx: &Cx, project: String, form: EditForm) -> PageResult<Response> {
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project: ProjectId = project.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     if auth::role_of(cx, &project).await? != Role::Owner {
         return Err(StatusCode::FORBIDDEN);
     }

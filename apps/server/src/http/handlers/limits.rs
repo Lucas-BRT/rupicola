@@ -2,10 +2,11 @@
 
 use crate::services::limits;
 use rupicola_api::Limits;
+use rupicola_api::ProjectId;
 
 handler!(
     /// `GET /v1/projects/{id}/limits`
-    get(project) -> Limits => limits::of_project
+    get(project: ProjectId) -> Limits => limits::of_project
 );
 
 #[cfg(test)]

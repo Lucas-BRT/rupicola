@@ -20,6 +20,7 @@ pub async fn put(
     Path((project, id)): Path<(String, String)>,
     Json(record): Json<CaptureRecord>,
 ) -> Result<(StatusCode, Json<Capture>), ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     Ok(
         match publish(&state, &principal, &project, &id, &record).await? {
             Published::New(capture) => (StatusCode::CREATED, Json(capture)),
@@ -78,7 +79,7 @@ mod tests {
     async fn a_record_is_kept_once_and_the_same_record_again_changes_nothing() {
         let (port, state, [ana, _]) = demo().await;
         let sha = stream_blob(port, &ana, "demo", HOME).await;
-        let first = capture_record(FIRST, &sha, 11, Vec::new());
+        let first = capture_record(FIRST, sha.as_str(), 11, Vec::new());
         let created = publish_record(port, &ana, &first).await;
         assert_eq!(status(&created), StatusCode::CREATED, "{created}");
         let capture: Capture = json(&created);
@@ -113,8 +114,13 @@ mod tests {
     async fn other_content_under_a_kept_id_is_a_conflict() {
         let (port, _, [ana, _]) = demo().await;
         let sha = stream_blob(port, &ana, "demo", HOME).await;
-        publish_record(port, &ana, &capture_record(FIRST, &sha, 11, Vec::new())).await;
-        let mut changed = capture_record(FIRST, &sha, 11, Vec::new());
+        publish_record(
+            port,
+            &ana,
+            &capture_record(FIRST, sha.as_str(), 11, Vec::new()),
+        )
+        .await;
+        let mut changed = capture_record(FIRST, sha.as_str(), 11, Vec::new());
         changed.captured_at += 1;
         let response = publish_record(port, &ana, &changed).await;
         assert_eq!(status(&response), StatusCode::CONFLICT, "{response}");
@@ -133,8 +139,12 @@ mod tests {
         );
         assert!(body(&response).contains(&absent), "{response}");
         let sha = stream_blob(port, &ana, "demo", HOME).await;
-        let wrong_size =
-            publish_record(port, &ana, &capture_record(FIRST, &sha, 99, Vec::new())).await;
+        let wrong_size = publish_record(
+            port,
+            &ana,
+            &capture_record(FIRST, sha.as_str(), 99, Vec::new()),
+        )
+        .await;
         assert_eq!(
             status(&wrong_size),
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -153,13 +163,23 @@ mod tests {
         let early = publish_record(
             port,
             &ana,
-            &capture_record(SECOND, &sha, 11, parent.clone()),
+            &capture_record(SECOND, sha.as_str(), 11, parent.clone()),
         )
         .await;
         assert_eq!(status(&early), StatusCode::UNPROCESSABLE_ENTITY, "{early}");
         assert!(body(&early).contains(FIRST), "{early}");
-        publish_record(port, &ana, &capture_record(FIRST, &sha, 11, Vec::new())).await;
-        let child = publish_record(port, &ana, &capture_record(SECOND, &sha, 11, parent)).await;
+        publish_record(
+            port,
+            &ana,
+            &capture_record(FIRST, sha.as_str(), 11, Vec::new()),
+        )
+        .await;
+        let child = publish_record(
+            port,
+            &ana,
+            &capture_record(SECOND, sha.as_str(), 11, parent),
+        )
+        .await;
         assert_eq!(status(&child), StatusCode::CREATED, "{child}");
         let edges = count(
             &state,
@@ -174,7 +194,7 @@ mod tests {
     async fn a_record_that_does_not_match_its_address_or_rules_is_refused() {
         let (port, _, [ana, bruno]) = demo().await;
         let sha = stream_blob(port, &ana, "demo", HOME).await;
-        let first = capture_record(FIRST, &sha, 11, Vec::new());
+        let first = capture_record(FIRST, sha.as_str(), 11, Vec::new());
         let elsewhere = call(
             port,
             "PUT",

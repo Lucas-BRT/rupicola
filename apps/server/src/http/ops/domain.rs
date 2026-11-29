@@ -7,6 +7,8 @@ use crate::{
 };
 use async_trait::async_trait;
 use base64::Engine as _;
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     ArtifactChunk, ArtifactReadOps, Capture, CaptureCapabilities, CaptureCatalogOps, CaptureDiff,
     CaptureLifecycleOps, CaptureLineageOps, CapturePage, CapturePublishOps, CaptureRemoval,
@@ -19,18 +21,8 @@ use rupicola_api::{
         MemberRole, Platform, PlatformFamily, RECORD_FORMAT, RecordKind, ScenarioRef, Software,
     },
 };
-use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fmt::Write as _};
+use std::collections::BTreeMap;
 use uuid::Uuid;
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        })
-}
 
 fn parse_viewport(raw: &str) -> Option<(u32, u32)> {
     let clean = raw.trim().split('@').next()?;
@@ -79,7 +71,7 @@ fn infer_mime(role: MemberRole, path: &str) -> &'static str {
 
 async fn build_publish_member(
     state: &Shared,
-    project: &str,
+    project: &ProjectId,
     max_bytes: usize,
     idx: usize,
     item: &PublishMember,
@@ -128,10 +120,10 @@ async fn build_publish_member(
                 "`{path}` exceeds max artifact size ({max_bytes} bytes)"
             )));
         }
-        let sha = sha256_hex(&decoded);
+        let sha = Sha256Hex::of(&decoded);
         let len = u64::try_from(decoded.len()).map_err(anyhow::Error::from)?;
         captures::put_project_blob(state, project, sha.clone(), decoded).await?;
-        (sha, len)
+        (sha.into_inner(), len)
     } else if let (Some(sha), Some(len)) = (&item.sha256, item.bytes) {
         (sha.clone(), len)
     } else {
@@ -172,7 +164,7 @@ impl ProjectCrudOps for ServerOps {
         projects::list(&self.state, &self.principal).await
     }
 
-    async fn project_get(&self, id: &str) -> Result<Project, ApiError> {
+    async fn project_get(&self, id: &ProjectId) -> Result<Project, ApiError> {
         projects::get(&self.state, &self.principal, id).await
     }
 
@@ -180,28 +172,35 @@ impl ProjectCrudOps for ServerOps {
         projects::create(&self.state, &self.principal, form.clone()).await
     }
 
-    async fn project_update(&self, id: &str, form: &ProjectUpdate) -> Result<Project, ApiError> {
+    async fn project_update(
+        &self,
+        id: &ProjectId,
+        form: &ProjectUpdate,
+    ) -> Result<Project, ApiError> {
         projects::rename(&self.state, &self.principal, id, &form.label).await
     }
 
-    async fn project_delete(&self, id: &str) -> Result<(), ApiError> {
+    async fn project_delete(&self, id: &ProjectId) -> Result<(), ApiError> {
         projects::delete(&self.state, &self.principal, id).await
     }
 }
 
 #[async_trait]
 impl ProjectPolicyOps for ServerOps {
-    async fn project_limits(&self, project: &str) -> Result<Limits, ApiError> {
+    async fn project_limits(&self, project: &ProjectId) -> Result<Limits, ApiError> {
         limits::of_project(&self.state, &self.principal, project).await
     }
 
-    async fn capture_settings_get(&self, project: &str) -> Result<RecaptureSettings, ApiError> {
+    async fn capture_settings_get(
+        &self,
+        project: &ProjectId,
+    ) -> Result<RecaptureSettings, ApiError> {
         settings::capture_project(&self.state, &self.principal, project).await
     }
 
     async fn capture_settings_update(
         &self,
-        project: &str,
+        project: &ProjectId,
         patch: &RecaptureSettingsPatch,
     ) -> Result<RecaptureSettings, ApiError> {
         settings::update_capture_project(&self.state, &self.principal, project, patch).await
@@ -210,13 +209,13 @@ impl ProjectPolicyOps for ServerOps {
 
 #[async_trait]
 impl CaptureCatalogOps for ServerOps {
-    async fn capture_list(&self, project: &str) -> Result<Vec<CaptureSummary>, ApiError> {
+    async fn capture_list(&self, project: &ProjectId) -> Result<Vec<CaptureSummary>, ApiError> {
         captures::list(&self.state, &self.principal, project).await
     }
 
     async fn capture_search(
         &self,
-        project: &str,
+        project: &ProjectId,
         query: Option<&str>,
     ) -> Result<CapturePage, ApiError> {
         let parsed = parse_query(query)?;
@@ -273,7 +272,7 @@ impl CapturePublishOps for ServerOps {
         let record = CaptureRecord {
             format: RECORD_FORMAT,
             id: id.clone(),
-            project: req.project.clone(),
+            project: req.project.as_str().to_owned(),
             kind: RecordKind::Scenario,
             scenario: ScenarioRef {
                 name: scenario.to_owned(),

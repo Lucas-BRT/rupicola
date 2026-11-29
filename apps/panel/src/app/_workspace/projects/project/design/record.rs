@@ -77,7 +77,11 @@ async fn save_design(
     };
     panel
         .api
-        .add_design(&account.session, id, &new)
+        .add_design(
+            &account.session,
+            &id.parse().map_err(|_| StatusCode::NOT_FOUND)?,
+            &new,
+        )
         .await
         .map(|entry| entry.id)
         .map_err(|e| auth::api_error(&e))

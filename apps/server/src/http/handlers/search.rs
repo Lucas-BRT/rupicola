@@ -25,6 +25,7 @@ pub async fn search(
     Path(project): Path<String>,
     RawQuery(query): RawQuery,
 ) -> Result<Json<CapturePage>, ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     let parsed = parse_query(query.as_deref())?;
     search::find(&state, &principal, &project, &parsed)
         .await
@@ -164,8 +165,8 @@ mod tests {
         )
         .await;
         let sha = stream_blob(port, &ana, "demo", b"pixels").await;
-        publish_record(port, &ana, &capture_record(A, &sha, 6, Vec::new())).await;
-        let mut light = capture_record(B, &sha, 6, Vec::new());
+        publish_record(port, &ana, &capture_record(A, sha.as_str(), 6, Vec::new())).await;
+        let mut light = capture_record(B, sha.as_str(), 6, Vec::new());
         light.series = "Settings@web".to_owned();
         light.environment.appearance = Some(Appearance {
             color_scheme: Some("light".to_owned()),
@@ -173,7 +174,7 @@ mod tests {
         });
         light.members[0].surface = None;
         publish_record(port, &ana, &light).await;
-        let mut blocked = capture_record(C, &sha, 6, Vec::new());
+        let mut blocked = capture_record(C, sha.as_str(), 6, Vec::new());
         blocked.status = CaptureStatus::Blocked;
         blocked.blocker = Some("ffmpeg is missing".to_owned());
         blocked.members.clear();

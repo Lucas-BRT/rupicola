@@ -60,7 +60,7 @@ mod tests {
 
     fn project(id: &str, role: rupicola_api::Role) -> Project {
         Project {
-            id: id.to_owned(),
+            id: rupicola_api::ProjectId::parse(id).unwrap(),
             label: id.to_owned(),
             created_at: 0,
             role: Some(role),
@@ -118,18 +118,33 @@ mod tests {
 
     #[test]
     fn an_administrator_owns_every_project_without_membership() {
-        assert_eq!(role_in(&[], &account(true), PROJECT), Ok(Role::Owner));
+        assert_eq!(
+            role_in(
+                &[],
+                &account(true),
+                &rupicola_api::ProjectId::parse(PROJECT).unwrap()
+            ),
+            Ok(Role::Owner)
+        );
     }
 
     #[test]
     fn a_member_has_the_role_the_backend_gives_and_a_stranger_finds_nothing() {
         let projects = [project(PROJECT, rupicola_api::Role::Reviewer)];
         assert_eq!(
-            role_in(&projects, &account(false), PROJECT),
+            role_in(
+                &projects,
+                &account(false),
+                &rupicola_api::ProjectId::parse(PROJECT).unwrap()
+            ),
             Ok(Role::Reviewer)
         );
         assert_eq!(
-            role_in(&projects, &account(false), OTHER_PROJECT),
+            role_in(
+                &projects,
+                &account(false),
+                &rupicola_api::ProjectId::parse(OTHER_PROJECT).unwrap()
+            ),
             Err(StatusCode::NOT_FOUND)
         );
     }

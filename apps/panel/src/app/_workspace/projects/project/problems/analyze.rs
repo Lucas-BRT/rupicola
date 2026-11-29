@@ -2,7 +2,8 @@
 
 use crate::app::_workspace::projects::project::project as project_param;
 use crate::app::{account, panel, respond};
-use crate::{PageResult, StatusCode, auth, redirect, safe_name};
+use crate::{PageResult, StatusCode, auth, redirect};
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -31,9 +32,7 @@ pub async fn analyze_run_action(
 ) -> PageResult<Response> {
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id: ProjectId = project_id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     panel
         .api
         .analyze_capture(&account.session, &project_id, &form.run_key)

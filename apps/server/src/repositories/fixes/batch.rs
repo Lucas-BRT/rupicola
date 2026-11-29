@@ -3,6 +3,7 @@ use crate::{
     domain::ApiError,
     repositories::{MAX_LIST_ITEMS, push_in, selections},
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{Fix, FixSelection, Review, Step};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -134,12 +135,13 @@ async fn batch_comparisons(
 }
 
 /// Lists every fix of `project` in full, newest first, in bounded batch queries.
-pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, ApiError> {
+#[expect(clippy::too_many_lines, reason = "one flat sequence of steps")]
+pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fix>, ApiError> {
     let fix_rows: Vec<KeyedFixRow> = sqlx::query_as(
         "SELECT id, project_id, title, summary, git_ref, status, mismatch_override_reason, author, created_at, updated_at
          FROM fixes WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -211,7 +213,10 @@ pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, Ap
             .collect::<Result<Vec<_>, _>>()?;
         detailed.push(Fix {
             id: id.clone(),
-            project_id: row.project_id,
+            project_id: row
+                .project_id
+                .try_into()
+                .map_err(crate::repositories::corrupt)?,
             title: row.title,
             summary: row.summary,
             git_ref: row.git_ref,

@@ -10,6 +10,7 @@ use crate::{
     views::credential::credential_slip,
     views::project::{Tab, settings::settings_tab},
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Credential, DEFAULT_ALLOW_AGENT_MISMATCH_OVERRIDE, DEFAULT_AUTO_RECAPTURE, DEFAULT_BASE_REF,
     DeletionPolicy, LimitValue, NewCredential, NewInvite, PolicyView, RecaptureSettings,
@@ -102,7 +103,7 @@ async fn change_access(cx: &Cx, Form(form): Form<ProjectAction>) -> Result<impl 
     let project = current_meta(cx).await.as_ref().map_err(|e| fail(*e))?;
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf).map_err(fail)?;
-    if !safe_name(&project.id) {
+    if !safe_name(project.id.as_str()) {
         return Err(fail(StatusCode::NOT_FOUND));
     }
     if project.role != Role::Owner {
@@ -136,7 +137,7 @@ struct ProjectAction {
 async fn change_project_access(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
     form: &ProjectAction,
 ) -> PageResult<Option<String>> {
     let value = form.value.trim();
@@ -215,7 +216,7 @@ async fn change_project_access(
 async fn update_policy_or_limit(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
     form: &ProjectAction,
 ) -> PageResult<()> {
     let value = form.value.trim();
@@ -300,7 +301,7 @@ mod tests {
                     credential: Credential {
                         id: "dev-1".to_owned(),
                         kind: rupicola_api::TokenKind::Device,
-                        project_id: Some("demo".to_owned()),
+                        project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                         label: form.label.clone(),
                         created_at: 1,
                         last_used_at: None,
@@ -320,7 +321,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("create-device", "  ", "")
             )
             .await,
@@ -329,7 +330,7 @@ mod tests {
         let secret = change_project_access(
             &panel,
             &acc,
-            "demo",
+            &"demo".parse().unwrap(),
             &action_form("create-device", "runner-1", ""),
         )
         .await
@@ -339,7 +340,7 @@ mod tests {
         let res = change_project_access(
             &panel,
             &acc,
-            "demo",
+            &"demo".parse().unwrap(),
             &action_form("revoke-device", "dev-1", ""),
         )
         .await
@@ -391,7 +392,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("deletion-policy", "invalid", ""),
             )
             .await,
@@ -401,7 +402,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("deletion-policy", "forbid", ""),
             )
             .await,
@@ -411,7 +412,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("set-limit", "not-a-number", "max_blob_bytes"),
             )
             .await,
@@ -421,7 +422,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("set-limit", "2048", "max_blob_bytes"),
             )
             .await,
@@ -431,14 +432,20 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("reset-limit", "", "max_blob_bytes"),
             )
             .await,
             Ok(None)
         );
         assert_eq!(
-            change_project_access(&panel, &acc, "demo", &action_form("unknown", "", "")).await,
+            change_project_access(
+                &panel,
+                &acc,
+                &"demo".parse().unwrap(),
+                &action_form("unknown", "", "")
+            )
+            .await,
             Err(StatusCode::UNPROCESSABLE_ENTITY)
         );
     }

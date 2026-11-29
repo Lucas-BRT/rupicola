@@ -14,6 +14,7 @@ use crate::{
     redirect, render_error, status, view,
 };
 use http::{HeaderMap, Method, header};
+use rupicola_api::ProjectId;
 use rupicola_api::{Credentials as SignIn, Me, PasswordChange, Register, Setup, TokenKind};
 use rupicola_client::{Api, ClientError};
 
@@ -80,14 +81,14 @@ pub fn unauthenticated(path: &str) -> Response {
 pub fn role_in(
     projects: &[rupicola_api::Project],
     account: &Account,
-    project: &str,
+    project: &ProjectId,
 ) -> PageResult<Role> {
     if account.owner {
         return Ok(Role::Owner);
     }
     projects
         .iter()
-        .find(|candidate| candidate.id == project)
+        .find(|candidate| &candidate.id == project)
         .and_then(|candidate| candidate.role)
         .ok_or(StatusCode::NOT_FOUND)
 }
@@ -98,7 +99,7 @@ pub fn role_in(
 /// # Errors
 ///
 /// 404 when the account is not a member.
-pub async fn role_of(cx: &Cx, project: &str) -> PageResult<Role> {
+pub async fn role_of(cx: &Cx, project: &ProjectId) -> PageResult<Role> {
     let account = topcoat::context::context::<Account>(cx);
     if account.owner {
         return Ok(Role::Owner);

@@ -6,13 +6,14 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{DesignEntry, NewDesignEntry, Role};
 
 /// A project's records, newest first.
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<DesignEntry>, ApiError> {
     require_reader(state, principal, project).await?;
     design::list(&state.db, project).await
@@ -22,7 +23,7 @@ pub async fn list(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: NewDesignEntry,
 ) -> Result<DesignEntry, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -50,7 +51,7 @@ pub async fn create(
     .await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Recorded design {}", form.title.trim()),
     )

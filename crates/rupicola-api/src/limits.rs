@@ -1,5 +1,6 @@
 //! What a backend accepts, so a client can check its files before it sends any byte.
 
+use crate::Sha256Hex;
 use crate::record::Member;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -7,8 +8,6 @@ use std::fmt;
 
 /// Most hashes one `blobs/missing` call may carry.
 pub const MAX_MISSING_BATCH: usize = 1000;
-/// Length of a SHA-256 written as hex.
-const SHA256_HEX_LEN: usize = 64;
 /// Extensions that name an image, and a video.
 const IMAGE_EXTENSIONS: [&str; 2] = ["png", "gif"];
 const VIDEO_EXTENSIONS: [&str; 2] = ["mp4", "webm"];
@@ -179,11 +178,11 @@ impl Limits {
 /// `POST /v1/projects/{id}/blobs/missing`: which of these files does the backend not have?
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct MissingQuery {
-    pub sha256: Vec<String>,
+    pub sha256: Vec<Sha256Hex>,
 }
 
 impl MissingQuery {
-    /// Checks the hashes are SHA-256 digests and there are no more than a call may carry.
+    /// Checks there are no more hashes than a call may carry.
     ///
     /// # Errors
     ///
@@ -192,21 +191,14 @@ impl MissingQuery {
         if self.sha256.len() > MAX_MISSING_BATCH {
             return Err(format!("at most {MAX_MISSING_BATCH} hashes per call"));
         }
-        let plain = |text: &String| {
-            text.len() == SHA256_HEX_LEN
-                && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        };
-        match self.sha256.iter().find(|text| !plain(text)) {
-            Some(bad) => Err(format!("`{bad}` is not a lowercase SHA-256")),
-            None => Ok(()),
-        }
+        Ok(())
     }
 }
 
 /// The answer to [`MissingQuery`]: the hashes to upload, and the limits to upload them under.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Missing {
-    pub missing: Vec<String>,
+    pub missing: Vec<Sha256Hex>,
     pub limits: Limits,
 }
 
@@ -331,13 +323,18 @@ mod tests {
 
     #[test]
     fn a_missing_query_takes_only_sha256_hashes_in_a_bounded_number() {
-        let query = |hashes: Vec<String>| MissingQuery { sha256: hashes };
-        assert!(query(vec![]).validate().is_ok());
-        assert!(query(vec![SHA.to_owned()]).validate().is_ok());
-        assert!(query(vec!["ABC".to_owned()]).validate().is_err());
-        assert!(query(vec![SHA.to_uppercase()]).validate().is_err());
+        let parse = |hash: &str| {
+            serde_json::from_str::<MissingQuery>(&format!(r#"{{"sha256":["{hash}"]}}"#))
+        };
+        assert!(parse(SHA).is_ok());
+        assert!(parse("ABC").is_err());
+        assert!(parse(&SHA.to_uppercase()).is_err());
+        let query = |count| MissingQuery {
+            sha256: vec![Sha256Hex::parse(SHA).unwrap(); count],
+        };
+        assert!(query(0).validate().is_ok());
         assert!(
-            query(vec![SHA.to_owned(); MAX_MISSING_BATCH + 1])
+            query(MAX_MISSING_BATCH + 1)
                 .validate()
                 .unwrap_err()
                 .contains("1000")
@@ -347,7 +344,7 @@ mod tests {
     #[test]
     fn the_answer_carries_the_limits_and_survives_a_round_trip() {
         let answer = Missing {
-            missing: vec![SHA.to_owned()],
+            missing: vec![Sha256Hex::parse(SHA).unwrap()],
             limits: limits(),
         };
         let text = serde_json::to_string(&answer).unwrap();

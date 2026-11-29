@@ -5,8 +5,9 @@ use crate::{
     Deserialize, PageResult, StatusCode,
     app::_workspace::projects::project::project as project_param,
     auth::{self, Role},
-    redirect, safe_name,
+    redirect,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{SystemAction, SystemActionForm};
 use topcoat::{
     Result,
@@ -35,7 +36,7 @@ async fn version(cx: &Cx, Form(form): Form<ActionForm>) -> Result<Response> {
 }
 
 /// The design page showing `id` under `view`.
-fn location(project: &str, view: &str, id: &str) -> Response {
+fn location(project: &ProjectId, view: &str, id: &str) -> Response {
     redirect(&format!(
         "/projects/{project}/design?view={view}&version={id}"
     ))
@@ -44,9 +45,7 @@ fn location(project: &str, view: &str, id: &str) -> Response {
 async fn submit(cx: &Cx, project: String, form: ActionForm) -> PageResult<Response> {
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project: ProjectId = project.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     let role = auth::role_of(cx, &project).await?;
     let session = &account.session;
     if form.action == "create" {

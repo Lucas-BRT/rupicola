@@ -10,12 +10,13 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::CapturePage;
+use rupicola_api::ProjectId;
 
 /// Searches a project's captures, newest first, returning one page and an optional next cursor.
 pub async fn find(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     parsed: &Search,
 ) -> Result<CapturePage, ApiError> {
     require_reader(state, principal, project).await?;

@@ -11,6 +11,7 @@ use crate::{
     services::{access::require, limits},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     DEFAULT_ALLOW_AGENT_MISMATCH_OVERRIDE, DEFAULT_AUTO_RECAPTURE, DEFAULT_BASE_REF, LimitSettings,
     LimitValue, RecaptureSettings, RecaptureSettingsPatch, Role,
@@ -39,7 +40,7 @@ async fn server_view(state: &AppState) -> Result<LimitSettings, ApiError> {
     })
 }
 
-async fn project_view(state: &AppState, project: &str) -> Result<LimitSettings, ApiError> {
+async fn project_view(state: &AppState, project: &ProjectId) -> Result<LimitSettings, ApiError> {
     let stored = limits::stored(state, Some(project)).await?;
     let server = limits::server(state).await?;
     let effective = crate::domain::limits::effective(server, &stored);
@@ -98,7 +99,7 @@ pub async fn reset_server(
 pub async fn project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<LimitSettings, ApiError> {
     require(state, principal, project, Role::Reader).await?;
     project_view(state, project).await
@@ -109,7 +110,7 @@ pub async fn project(
 pub async fn set_project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     raw: &str,
     value: LimitValue,
 ) -> Result<LimitSettings, ApiError> {
@@ -130,7 +131,7 @@ pub async fn set_project(
     .await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         actor,
         &format!("Set {key} to {value}"),
     )
@@ -143,7 +144,7 @@ pub async fn set_project(
 pub async fn reset_project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     raw: &str,
 ) -> Result<LimitSettings, ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -151,7 +152,13 @@ pub async fn reset_project(
     let key = key(raw)?;
     let mut tx = state.db.begin().await?;
     settings::reset_project(&mut *tx, project, key.as_str()).await?;
-    audit::record(&mut *tx, Some(project), actor, &format!("Reset {key}")).await?;
+    audit::record(
+        &mut *tx,
+        Some(project.as_str()),
+        actor,
+        &format!("Reset {key}"),
+    )
+    .await?;
     tx.commit().await?;
     project_view(state, project).await
 }
@@ -163,7 +170,10 @@ fn find_setting<'a>(rows: &'a [settings::SettingRow], key: &str) -> Option<&'a s
 }
 
 /// Whether automatic recapture on fix approval is enabled for `project`.
-pub async fn auto_recapture_enabled(state: &AppState, project: &str) -> Result<bool, ApiError> {
+pub async fn auto_recapture_enabled(
+    state: &AppState,
+    project: &ProjectId,
+) -> Result<bool, ApiError> {
     let proj_rows = settings::project(&state.db, project).await?;
     if let Some(val) = find_setting(&proj_rows, KEY_AUTO_RECAPTURE)
         && let Ok(parsed) = val.parse::<bool>()
@@ -195,7 +205,7 @@ fn encode_base_ref(base: &str) -> Result<String, ApiError> {
 }
 
 /// Base Git ref for `project` when composing comparison trees.
-pub async fn project_base_ref(state: &AppState, project: &str) -> Result<String, ApiError> {
+pub async fn project_base_ref(state: &AppState, project: &ProjectId) -> Result<String, ApiError> {
     let proj_rows = settings::project(&state.db, project).await?;
     if let Some(val) = find_setting(&proj_rows, KEY_BASE_REF).and_then(decode_base_ref) {
         return Ok(val);
@@ -207,7 +217,7 @@ pub async fn project_base_ref(state: &AppState, project: &str) -> Result<String,
 /// Project setting overrides the server setting; defaults to `false` (human sessions only).
 pub async fn agent_mismatch_override_allowed(
     state: &AppState,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<bool, ApiError> {
     let proj_rows = settings::project(&state.db, project).await?;
     if let Some(val) = find_setting(&proj_rows, KEY_ALLOW_AGENT_MISMATCH_OVERRIDE)
@@ -288,7 +298,7 @@ pub async fn update_capture_server(
 pub async fn capture_project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<RecaptureSettings, ApiError> {
     require(state, principal, project, Role::Reader).await?;
     Ok(RecaptureSettings {
@@ -302,7 +312,7 @@ pub async fn capture_project(
 pub async fn update_capture_project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     patch: &RecaptureSettingsPatch,
 ) -> Result<RecaptureSettings, ApiError> {
     require(state, principal, project, Role::Owner).await?;

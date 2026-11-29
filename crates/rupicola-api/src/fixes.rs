@@ -1,5 +1,6 @@
 //! Fixes: changes that answer problems, with before/after proof and review.
 
+use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -184,7 +185,7 @@ pub struct Review {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Fix {
     pub id: String,
-    pub project_id: String,
+    pub project_id: ProjectId,
     pub title: String,
     pub summary: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

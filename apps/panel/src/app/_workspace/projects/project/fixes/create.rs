@@ -2,7 +2,8 @@
 
 use crate::app::_workspace::projects::project::project as project_param;
 use crate::app::{account, panel, respond};
-use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect, safe_name};
+use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect};
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -44,9 +45,7 @@ pub async fn create_fix_action(
     form: CreateFixForm,
 ) -> PageResult<Response> {
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id: ProjectId = project_id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     let title = form.title.trim();
     let summary = form.summary.trim();
     if title.is_empty() || summary.is_empty() {

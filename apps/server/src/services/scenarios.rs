@@ -6,13 +6,14 @@ use crate::{
     services::access::{require, require_publisher},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{Role, Scenario, ScenarioSummary, ScenarioVersion};
 
 /// Keeps a definition. Returns the stored version and whether the hash was new.
 pub async fn put(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     scenario: &Scenario,
 ) -> Result<(ScenarioVersion, bool), ApiError> {
     require(state, principal, project, Role::Reviewer).await?;
@@ -38,7 +39,7 @@ pub async fn put(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<ScenarioSummary>, ApiError> {
     require_publisher(state, principal, project, Role::Reader).await?;
     scenarios::list(&state.db, project).await
@@ -48,7 +49,7 @@ pub async fn list(
 pub async fn latest(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     name: &str,
 ) -> Result<ScenarioVersion, ApiError> {
     require_publisher(state, principal, project, Role::Reader).await?;
@@ -61,7 +62,7 @@ pub async fn latest(
 pub async fn version(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     name: &str,
     hash: &str,
 ) -> Result<ScenarioVersion, ApiError> {

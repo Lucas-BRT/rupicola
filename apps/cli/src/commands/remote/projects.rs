@@ -46,6 +46,7 @@ impl ProjectsArgs {
                 }
                 ProjectsAction::Create { id, label, client } => {
                     let remote = client.remote()?;
+                    let id = rupicola_api::ProjectId::parse(id)?;
                     let project = remote
                         .api
                         .create_project(&remote.token, &NewProject { id, label })

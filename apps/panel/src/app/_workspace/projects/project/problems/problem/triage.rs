@@ -124,7 +124,7 @@ mod tests {
             .returning(|_, _, _| {
                 Ok(Problem {
                     id: "prob-1".to_owned(),
-                    project_id: "demo".to_owned(),
+                    project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
                     title: "Broken".to_owned(),
                     status: ProblemStatus::Open,
                     severity: Severity::Major,

@@ -192,9 +192,9 @@ async fn project_masthead(
                 <a class="crumb-link" href="/projects">"Projects"</a>
                 <span class="crumb-sep" aria-hidden="true">"/"</span>
                 if overview {
-                    <h1 class="masthead-heading" title=(id)>(label)</h1>
+                    <h1 class="masthead-heading" title=(id.as_str())>(label)</h1>
                 } else {
-                    <a class="crumb-link" href=(base) title=(id)>(label)</a>
+                    <a class="crumb-link" href=(base) title=(id.as_str())>(label)</a>
                     <span class="crumb-sep" aria-hidden="true">"/"</span>
                     <h1 class="masthead-heading">(tab.heading())</h1>
                 }
@@ -222,7 +222,7 @@ pub async fn project_frame(
                 (child)
             </div>
         } else {
-            <div class="project-shell" data-project-id=(id)>
+            <div class="project-shell" data-project-id=(id.as_str())>
                 <nav class="project-rail" aria-label="Project" data-project-rail="">
                     <span class="rail-indicator" aria-hidden="true"></span>
                     for each in Tab::ALL {

@@ -15,6 +15,7 @@ use crate::{
     services::access::{require, require_publisher, require_reader},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit, Role, record::ParentRef};
 
 /// The project of a live capture, after checking the caller may act there as `role`. A device
@@ -24,7 +25,7 @@ async fn project_of(
     principal: &Principal,
     capture: &str,
     role: Role,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = lineage::live_project(&state.db, capture)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -149,7 +150,7 @@ pub async fn edit(
     .await?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         actor,
         &format!("Changed the parents of capture {capture}"),
     )

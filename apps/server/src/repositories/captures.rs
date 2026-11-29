@@ -4,6 +4,7 @@ use crate::domain::ApiError;
 use rupicola_api::{
     Artifact, Capture, CaptureSummary, Checkpoint, Clip, Finding, Frame, Tombstone,
 };
+use rupicola_api::{ProjectId, Sha256Hex};
 use sqlx::SqliteExecutor;
 
 /// A `captures` row as listed, with its first checkpoint as preview.
@@ -69,8 +70,10 @@ struct ArtifactRow {
 #[derive(sqlx::FromRow)]
 pub struct ArtifactBlob {
     pub capture_id: String,
-    pub project_id: String,
-    pub sha256: String,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
+    #[sqlx(try_from = "String")]
+    pub sha256: Sha256Hex,
     pub mime: String,
     pub bytes: i64,
 }
@@ -83,14 +86,14 @@ const SUMMARY_COLUMNS: &str = "c.id, c.scenario, c.status, c.inspection, c.creat
 /// A project's live captures, newest first.
 pub async fn of_project(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<CaptureSummary>, ApiError> {
     let rows: Vec<SummaryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY_COLUMNS}
          FROM captures c WHERE c.project_id = ?1 AND c.deleted_at IS NULL
          ORDER BY c.created_at DESC, c.id DESC LIMIT ?2"
     )))
-    .bind(project)
+    .bind(project.as_str())
     .bind(super::MAX_LIST_ITEMS)
     .fetch_all(db)
     .await?;
@@ -118,25 +121,27 @@ pub async fn summaries(
 pub async fn project_of(
     db: impl SqliteExecutor<'_>,
     capture: &str,
-) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1")
-        .bind(capture)
-        .fetch_optional(db)
-        .await
+) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1")
+            .bind(capture)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 /// Whether `artifact` is a file of one of `project`'s captures.
 pub async fn artifact_in_project(
     db: impl SqliteExecutor<'_>,
     artifact: &str,
-    project: &str,
+    project: &ProjectId,
 ) -> sqlx::Result<bool> {
     let belongs: Option<i64> = sqlx::query_scalar(
         "SELECT 1 FROM artifacts a JOIN captures c ON c.id = a.capture_id
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
     .bind(artifact)
-    .bind(project)
+    .bind(project.as_str())
     .fetch_optional(db)
     .await?;
     Ok(belongs.is_some())
@@ -173,10 +178,10 @@ pub async fn artifact_blob(
 /// Inserts a derived capture holding a comparison diff PNG artifact, returning the artifact ID.
 pub async fn insert_diff_artifact(
     tx: &mut sqlx::SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     scenario: &str,
     owner: &str,
-    sha256: &str,
+    sha256: &Sha256Hex,
     bytes: u64,
     now: i64,
 ) -> Result<String, ApiError> {
@@ -188,7 +193,7 @@ pub async fn insert_diff_artifact(
          VALUES (?1, ?2, 'derived', ?3, 'complete', 'reviewed', '{}', ?4)",
     )
     .bind(&capture_id)
-    .bind(project)
+    .bind(project.as_str())
     .bind(scenario)
     .bind(now)
     .execute(&mut *tx)
@@ -203,7 +208,7 @@ pub async fn insert_diff_artifact(
     .bind(&capture_id)
     .bind(owner)
     .bind(&path)
-    .bind(sha256)
+    .bind(sha256.as_str())
     .bind(i64::try_from(bytes).map_err(anyhow::Error::from)?)
     .execute(&mut *tx)
     .await?;
@@ -239,7 +244,7 @@ pub async fn mark_reviewed(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::
 }
 
 /// Groups a capture's files, in order, into its checkpoints and clips.
-fn arrange(artifacts: Vec<ArtifactRow>) -> (Vec<Checkpoint>, Vec<Clip>) {
+fn arrange(artifacts: Vec<ArtifactRow>) -> Result<(Vec<Checkpoint>, Vec<Clip>), ApiError> {
     let mut checkpoints = Vec::new();
     let mut clips: Vec<Clip> = Vec::new();
     for row in artifacts {
@@ -250,7 +255,7 @@ fn arrange(artifacts: Vec<ArtifactRow>) -> (Vec<Checkpoint>, Vec<Clip>) {
             path: row.path,
             mime: row.mime,
             bytes: u64::try_from(row.bytes).unwrap_or_default(),
-            sha256: row.sha256,
+            sha256: row.sha256.try_into().map_err(super::corrupt)?,
         };
         if role == "checkpoint" {
             checkpoints.push(Checkpoint {
@@ -283,7 +288,7 @@ fn arrange(artifacts: Vec<ArtifactRow>) -> (Vec<Checkpoint>, Vec<Clip>) {
             }),
         }
     }
-    (checkpoints, clips)
+    Ok((checkpoints, clips))
 }
 
 fn build_capture(
@@ -292,7 +297,7 @@ fn build_capture(
     artifacts: Vec<ArtifactRow>,
     findings: Vec<FindingRow>,
 ) -> Result<Capture, ApiError> {
-    let (checkpoints, clips) = arrange(artifacts);
+    let (checkpoints, clips) = arrange(artifacts)?;
     let deleted = capture.deleted_at.map(|at| Tombstone {
         at,
         by: capture.deleted_by.clone().unwrap_or_default(),
@@ -306,7 +311,7 @@ fn build_capture(
         .map_err(anyhow::Error::from)?;
     Ok(Capture {
         id,
-        project_id: capture.project_id,
+        project_id: capture.project_id.try_into().map_err(super::corrupt)?,
         scenario: capture.scenario,
         revision: capture.revision,
         status: capture.status.parse().map_err(super::corrupt)?,
@@ -325,7 +330,7 @@ fn build_capture(
         findings: findings.into_iter().map(Finding::from).collect(),
         deleted,
         plan_spec,
-        plan_digest: capture.plan_digest,
+        plan_digest: super::stored(capture.plan_digest)?,
     })
 }
 

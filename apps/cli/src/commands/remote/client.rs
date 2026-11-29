@@ -7,6 +7,7 @@ use crate::{
 };
 use anyhow::Context;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
+use rupicola_api::ProjectId;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     io::{self, Read},
@@ -72,10 +73,10 @@ impl Scoped {
     /// # Errors
     ///
     /// Fails outside a Git checkout when no project is named.
-    pub fn project(&self) -> Result<String> {
+    pub fn project(&self) -> Result<ProjectId> {
         match &self.project {
-            Some(project) => Ok(project.clone()),
-            None => Ok(service::detect_project()?.id),
+            Some(project) => Ok(ProjectId::parse(project)?),
+            None => Ok(ProjectId::parse(service::detect_project()?.id)?),
         }
     }
 }

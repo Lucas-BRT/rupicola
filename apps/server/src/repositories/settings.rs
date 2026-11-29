@@ -1,5 +1,6 @@
 //! The `server_settings` and `project_settings` tables.
 
+use rupicola_api::ProjectId;
 use sqlx::SqliteExecutor;
 
 /// A stored setting, as text.
@@ -15,9 +16,12 @@ pub async fn server(db: impl SqliteExecutor<'_>) -> sqlx::Result<Vec<SettingRow>
         .await
 }
 
-pub async fn project(db: impl SqliteExecutor<'_>, project: &str) -> sqlx::Result<Vec<SettingRow>> {
+pub async fn project(
+    db: impl SqliteExecutor<'_>,
+    project: &ProjectId,
+) -> sqlx::Result<Vec<SettingRow>> {
     sqlx::query_as("SELECT key, value FROM project_settings WHERE project_id = ?1")
-        .bind(project)
+        .bind(project.as_str())
         .fetch_all(db)
         .await
 }
@@ -54,7 +58,7 @@ pub async fn reset_server(db: impl SqliteExecutor<'_>, key: &str) -> sqlx::Resul
 
 pub async fn set_project(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     key: &str,
     value: &str,
     actor: &str,
@@ -67,7 +71,7 @@ pub async fn set_project(
            generation = generation + 1, updated_by = excluded.updated_by,
            updated_at = excluded.updated_at",
     )
-    .bind(project)
+    .bind(project.as_str())
     .bind(key)
     .bind(value)
     .bind(actor)
@@ -79,11 +83,11 @@ pub async fn set_project(
 
 pub async fn reset_project(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     key: &str,
 ) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM project_settings WHERE project_id = ?1 AND key = ?2")
-        .bind(project)
+        .bind(project.as_str())
         .bind(key)
         .execute(db)
         .await

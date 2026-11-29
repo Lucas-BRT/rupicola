@@ -2,7 +2,8 @@
 //! Disk in production; memory in tests. What a file is and which project holds it are
 //! decided elsewhere: [`crate::domain::blob`] and [`crate::repositories::blobs`].
 
-use crate::domain::{ApiError, blob::valid_digest};
+use crate::domain::ApiError;
+use rupicola_api::Sha256Hex;
 use sha2::{Digest, Sha256};
 use std::{
     fs, io,
@@ -36,8 +37,8 @@ impl Blobs {
     /// # Errors
     ///
     /// [`ApiError::Invalid`] when the content does not match the digest.
-    pub fn put(&self, sha256: &str, data: &[u8]) -> Result<bool, ApiError> {
-        if !valid_digest(sha256) || format!("{:x}", Sha256::digest(data)) != sha256 {
+    pub fn put(&self, sha256: &Sha256Hex, data: &[u8]) -> Result<bool, ApiError> {
+        if format!("{:x}", Sha256::digest(data)) != sha256.as_str() {
             return Err(ApiError::invalid(
                 "the uploaded content does not match its SHA-256",
             ));
@@ -65,7 +66,7 @@ impl Blobs {
             Self::Memory(map) => Ok(map
                 .lock()
                 .expect("blob map poisoned")
-                .insert(sha256.to_owned(), data.to_vec())
+                .insert(sha256.as_str().to_owned(), data.to_vec())
                 .is_none()),
         }
     }
@@ -75,10 +76,7 @@ impl Blobs {
     /// # Errors
     ///
     /// Returns an error if the disk cannot be read.
-    pub fn size(&self, sha256: &str) -> io::Result<Option<u64>> {
-        if !valid_digest(sha256) {
-            return Ok(None);
-        }
+    pub fn size(&self, sha256: &Sha256Hex) -> io::Result<Option<u64>> {
         match self {
             Self::Disk(root) => match fs::metadata(disk_path(root, sha256)) {
                 Ok(meta) => Ok(Some(meta.len())),
@@ -89,7 +87,7 @@ impl Blobs {
             Self::Memory(map) => Ok(map
                 .lock()
                 .expect("blob map poisoned")
-                .get(sha256)
+                .get(sha256.as_str())
                 .map(|data| data.len() as u64)),
         }
     }
@@ -101,13 +99,10 @@ impl Blobs {
     /// [`ApiError::NotFound`] when the blob is missing.
     pub fn read_range(
         &self,
-        sha256: &str,
+        sha256: &Sha256Hex,
         offset: u64,
         length: usize,
     ) -> Result<Vec<u8>, ApiError> {
-        if !valid_digest(sha256) {
-            return Err(ApiError::NotFound);
-        }
         match self {
             Self::Disk(root) => {
                 use std::io::{Read, Seek, SeekFrom};
@@ -129,7 +124,7 @@ impl Blobs {
             #[cfg(test)]
             Self::Memory(map) => {
                 let map = map.lock().expect("blob map poisoned");
-                let data = map.get(sha256).ok_or(ApiError::NotFound)?;
+                let data = map.get(sha256.as_str()).ok_or(ApiError::NotFound)?;
                 let start = usize::try_from(offset).map_or(data.len(), |o| o.min(data.len()));
                 let end = start.saturating_add(length).min(data.len());
                 Ok(data[start..end].to_vec())
@@ -142,10 +137,7 @@ impl Blobs {
     /// # Errors
     ///
     /// [`ApiError::NotFound`] when the blob is missing.
-    pub fn locate(&self, sha256: &str) -> Result<Stored, ApiError> {
-        if !valid_digest(sha256) {
-            return Err(ApiError::NotFound);
-        }
+    pub fn locate(&self, sha256: &Sha256Hex) -> Result<Stored, ApiError> {
         match self {
             Self::Disk(root) => {
                 let path = disk_path(root, sha256);
@@ -159,7 +151,7 @@ impl Blobs {
             Self::Memory(map) => map
                 .lock()
                 .expect("blob map poisoned")
-                .get(sha256)
+                .get(sha256.as_str())
                 .cloned()
                 .map(Stored::Bytes)
                 .ok_or(ApiError::NotFound),
@@ -178,15 +170,16 @@ pub enum Stored {
 /// directory grows too large.
 const FANOUT_CHARS: usize = 2;
 
-fn disk_path(root: &Path, sha256: &str) -> PathBuf {
-    root.join(&sha256[..FANOUT_CHARS]).join(sha256)
+fn disk_path(root: &Path, sha256: &Sha256Hex) -> PathBuf {
+    root.join(&sha256.as_str()[..FANOUT_CHARS])
+        .join(sha256.as_str())
 }
 
 /// A file being received: written to a temporary file next to where it will live (never in
 /// `/tmp`, which may be small or another filesystem), hashed as it arrives, and stored only
 /// when its digest is the one it was sent under.
 pub struct Upload {
-    sha256: String,
+    sha256: Sha256Hex,
     hasher: Sha256,
     bytes: u64,
     staging: Staging,
@@ -209,10 +202,7 @@ impl Blobs {
     ///
     /// [`ApiError::Invalid`] when `sha256` is not a digest; an internal error when the
     /// temporary file cannot be made.
-    pub fn begin(&self, sha256: &str) -> Result<Upload, ApiError> {
-        if !valid_digest(sha256) {
-            return Err(ApiError::invalid("the upload is not named by a SHA-256"));
-        }
+    pub fn begin(&self, sha256: &Sha256Hex) -> Result<Upload, ApiError> {
         let staging = match self {
             Self::Disk(root) => {
                 let target = disk_path(root, sha256);
@@ -231,7 +221,7 @@ impl Blobs {
             Self::Memory(_) => Staging::Memory(Vec::new()),
         };
         Ok(Upload {
-            sha256: sha256.to_owned(),
+            sha256: sha256.clone(),
             hasher: Sha256::new(),
             bytes: 0,
             staging,
@@ -280,7 +270,7 @@ impl Upload {
         )]
         store: &Blobs,
     ) -> Result<bool, ApiError> {
-        if format!("{:x}", self.hasher.finalize()) != self.sha256 {
+        if format!("{:x}", self.hasher.finalize()) != self.sha256.as_str() {
             return Err(ApiError::invalid(
                 "the uploaded content does not match its SHA-256",
             ));
@@ -310,7 +300,7 @@ impl Upload {
                 Blobs::Memory(map) => Ok(map
                     .lock()
                     .map_err(|_| anyhow::anyhow!("the blob store lock is poisoned"))?
-                    .insert(self.sha256, data)
+                    .insert(self.sha256.into_inner(), data)
                     .is_none()),
                 Blobs::Disk(_) => Err(anyhow::anyhow!("a memory upload into a disk store").into()),
             },
@@ -323,8 +313,8 @@ mod tests {
     use super::*;
     use crate::domain::blob::mime;
 
-    fn digest(data: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(data))
+    fn digest(data: &[u8]) -> Sha256Hex {
+        Sha256Hex::of(data)
     }
 
     #[test]
@@ -335,7 +325,7 @@ mod tests {
         assert!(!blobs.put(&sha, b"pixels").unwrap());
         assert_eq!(blobs.size(&sha).unwrap(), Some(b"pixels".len() as u64));
         assert!(blobs.put(&sha, b"other").is_err());
-        assert!(blobs.put("../etc/passwd", b"x").is_err());
+        assert!(Sha256Hex::parse("../etc/passwd").is_err());
         assert_eq!(blobs.size(&digest(b"missing")).unwrap(), None);
     }
 
@@ -352,8 +342,8 @@ mod upload_tests {
     use super::*;
     use crate::domain::blob::BlobKind;
 
-    fn digest(data: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(data))
+    fn digest(data: &[u8]) -> Sha256Hex {
+        Sha256Hex::of(data)
     }
 
     #[tokio::test]

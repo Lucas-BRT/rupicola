@@ -16,6 +16,7 @@ use crate::{
     },
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{
     Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem, ProblemPatch,
     ProblemStatus, ProblemSummary, Role, SelectionItem, SelectionMark,
@@ -29,7 +30,7 @@ async fn problem_access(
     principal: &Principal,
     problem: &str,
     role: Role,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = problems::project_of(&state.db, problem)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -45,7 +46,7 @@ async fn problem_access(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewProblem,
 ) -> Result<Problem, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -58,7 +59,7 @@ pub async fn create(
 async fn insert_problem_in_tx(
     tx: &mut SqliteConnection,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
 ) -> Result<String, ApiError> {
@@ -105,7 +106,7 @@ async fn insert_problem_in_tx(
     }
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Filed problem {}", form.title.trim()),
     )
@@ -117,7 +118,7 @@ async fn insert_problem_in_tx(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<ProblemSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     problems::list(&state.db, project).await
@@ -127,7 +128,7 @@ pub async fn list(
 pub async fn list_details(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Problem>, ApiError> {
     require_reader(state, principal, project).await?;
     problems::list_details(&state.db, project).await
@@ -138,12 +139,12 @@ pub async fn list_details(
 pub async fn analyze_capture(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     capture_id: &str,
 ) -> Result<Vec<Problem>, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     let capture = captures::load(&state.db, capture_id).await?;
-    if capture.project_id != project || capture.deleted.is_some() {
+    if capture.project_id != *project || capture.deleted.is_some() {
         return Err(ApiError::NotFound);
     }
     let existing = problems::list_details(&state.db, project).await?;
@@ -227,7 +228,7 @@ pub async fn update(
     problems::update(&mut tx, id, patch, now_ms()).await?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Triaged problem {id}"),
     )
@@ -266,11 +267,7 @@ pub async fn cite_selection(
     selection: &str,
 ) -> Result<Problem, ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
-    if selections::project_of(&state.db, selection)
-        .await?
-        .as_deref()
-        != Some(project.as_str())
-    {
+    if selections::project_of(&state.db, selection).await?.as_ref() != Some(&project) {
         return Err(ApiError::NotFound);
     }
     let mut tx = state.db.begin().await?;
@@ -303,7 +300,7 @@ pub async fn delete(state: &AppState, principal: &Principal, id: &str) -> Result
     problems::delete(&mut tx, id).await?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Deleted problem {id}"),
     )

@@ -1,13 +1,12 @@
 use crate::testkit::*;
 use axum::http::StatusCode;
 use rupicola_api::{Capture, CaptureSummary, Finding, Inspection};
-use sha2::{Digest, Sha256};
 
-fn digest(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+fn digest(data: &[u8]) -> rupicola_api::Sha256Hex {
+    rupicola_api::Sha256Hex::of(data)
 }
 
-async fn upload(port: u16, token: &str, data: &[u8]) -> String {
+async fn upload(port: u16, token: &str, data: &[u8]) -> rupicola_api::Sha256Hex {
     stream_blob(port, token, "demo", data).await
 }
 
@@ -56,12 +55,12 @@ const FRAME_TARGET_MS: f64 = 100.0;
 fn record_json(
     project: &str,
     id: &str,
-    home: &str,
+    home: &rupicola_api::Sha256Hex,
     home_bytes: u64,
-    frame: &str,
+    frame: &rupicola_api::Sha256Hex,
     frame_bytes: u64,
 ) -> String {
-    let mut record = capture_record(id, home, home_bytes, vec![]);
+    let mut record = capture_record(id, home.as_str(), home_bytes, vec![]);
     record.project = project.to_owned();
     record.scenario.name = "home".to_owned();
     record.environment.display = Some(rupicola_api::record::Display {
@@ -83,7 +82,7 @@ fn record_json(
         path: "clips/open/1.png".to_owned(),
         role: rupicola_api::record::MemberRole::ClipFrame,
         owner: "open".to_owned(),
-        sha256: frame.to_owned(),
+        sha256: frame.as_str().to_owned(),
         bytes: frame_bytes,
         mime: "image/png".to_owned(),
         surface: None,
@@ -348,16 +347,31 @@ async fn only_the_files_a_project_does_not_hold_are_missing_and_once_each() {
         async move { call(port, "POST", &path, Some(&token), Some(&body)).await }
     };
     // Uploaded to `demo`, so `demo` already holds it, while `other` does not.
-    let before = ask(&ana, "demo", &[&home, &fresh, &home]).await;
+    let before = ask(
+        &ana,
+        "demo",
+        &[home.as_str(), fresh.as_str(), home.as_str()],
+    )
+    .await;
     assert_eq!(status(&before), StatusCode::OK, "{before}");
     let before: rupicola_api::Missing = json(&before);
     assert_eq!(before.missing, std::slice::from_ref(&fresh));
     assert!(before.limits.max_blob_bytes > 0, "the limits come along");
-    let other_missing: rupicola_api::Missing =
-        json(&ask(&carla, "other", &[&home, &fresh, &home]).await);
+    let other_missing: rupicola_api::Missing = json(
+        &ask(
+            &carla,
+            "other",
+            &[home.as_str(), fresh.as_str(), home.as_str()],
+        )
+        .await,
+    );
     assert_eq!(
-        other_missing.missing,
-        [home.clone(), fresh.clone()],
+        other_missing
+            .missing
+            .iter()
+            .map(rupicola_api::Sha256Hex::as_str)
+            .collect::<Vec<_>>(),
+        [home.as_str(), fresh.as_str()],
         "in order and once each"
     );
     let created = call(
@@ -369,9 +383,16 @@ async fn only_the_files_a_project_does_not_hold_are_missing_and_once_each() {
     )
     .await;
     assert_eq!(status(&created), StatusCode::CREATED, "{created}");
-    let after: rupicola_api::Missing = json(&ask(&ana, "demo", &[&home, &frame, &fresh]).await);
+    let after: rupicola_api::Missing = json(
+        &ask(
+            &ana,
+            "demo",
+            &[home.as_str(), frame.as_str(), fresh.as_str()],
+        )
+        .await,
+    );
     assert_eq!(after.missing, std::slice::from_ref(&fresh));
-    let elsewhere: rupicola_api::Missing = json(&ask(&carla, "other", &[&home]).await);
+    let elsewhere: rupicola_api::Missing = json(&ask(&carla, "other", &[home.as_str()]).await);
     assert_eq!(
         elsewhere.missing,
         [home],
@@ -383,7 +404,7 @@ async fn only_the_files_a_project_does_not_hold_are_missing_and_once_each() {
 async fn asking_what_is_missing_needs_upload_rights_and_plain_hashes() {
     let (port, [ana, bruno, carla]) = demo().await;
     let path = "/v1/projects/demo/blobs/missing";
-    let good = missing_body(&[&digest(b"x")]);
+    let good = missing_body(&[digest(b"x").as_str()]);
     let reader = call(port, "POST", path, Some(&bruno), Some(&good)).await;
     assert_eq!(
         status(&reader),
@@ -392,11 +413,11 @@ async fn asking_what_is_missing_needs_upload_rights_and_plain_hashes() {
     );
     let outsider = call(port, "POST", path, Some(&carla), Some(&good)).await;
     assert_eq!(status(&outsider), StatusCode::NOT_FOUND);
-    let shouting = missing_body(&[&digest(b"x").to_uppercase()]);
+    let shouting = missing_body(&[&digest(b"x").as_str().to_uppercase()]);
     let bad = call(port, "POST", path, Some(&ana), Some(&shouting)).await;
     assert_eq!(status(&bad), StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
     let many: Vec<String> = (0..=rupicola_api::MAX_MISSING_BATCH)
-        .map(|i| digest(i.to_string().as_bytes()))
+        .map(|i| digest(i.to_string().as_bytes()).into_inner())
         .collect();
     let refs: Vec<&str> = many.iter().map(String::as_str).collect();
     let too_many = call(port, "POST", path, Some(&ana), Some(&missing_body(&refs))).await;
@@ -426,7 +447,7 @@ async fn stream(port: u16, token: &str, sha: &str, data: &[u8], declared: usize)
     .await
 }
 
-async fn missing_of(port: u16, token: &str, sha: &str) -> Vec<String> {
+async fn missing_of(port: u16, token: &str, sha: &str) -> Vec<rupicola_api::Sha256Hex> {
     let response = call(
         port,
         "POST",
@@ -444,14 +465,17 @@ async fn a_streamed_upload_is_stored_once_and_the_project_then_holds_it() {
     let data = b"streamed pixels";
     let sha = digest(data);
     assert_eq!(
-        missing_of(port, &ana, &sha).await,
+        missing_of(port, &ana, sha.as_str()).await,
         std::slice::from_ref(&sha)
     );
-    let first = stream(port, &ana, &sha, data, data.len()).await;
+    let first = stream(port, &ana, sha.as_str(), data, data.len()).await;
     assert_eq!(status(&first), StatusCode::CREATED, "{first}");
-    let again = stream(port, &ana, &sha, data, data.len()).await;
+    let again = stream(port, &ana, sha.as_str(), data, data.len()).await;
     assert_eq!(status(&again), StatusCode::OK, "{again}");
-    assert_eq!(missing_of(port, &ana, &sha).await, Vec::<String>::new());
+    assert_eq!(
+        missing_of(port, &ana, sha.as_str()).await,
+        Vec::<rupicola_api::Sha256Hex>::new()
+    );
 }
 
 #[tokio::test]
@@ -459,13 +483,13 @@ async fn content_that_does_not_match_its_digest_is_not_kept() {
     let (port, [ana, ..]) = demo().await;
     let sha = digest(b"what was promised");
     let lie = b"something else";
-    let response = stream(port, &ana, &sha, lie, lie.len()).await;
+    let response = stream(port, &ana, sha.as_str(), lie, lie.len()).await;
     assert_eq!(
         status(&response),
         StatusCode::UNPROCESSABLE_ENTITY,
         "{response}"
     );
-    assert_eq!(missing_of(port, &ana, &sha).await, [sha]);
+    assert_eq!(missing_of(port, &ana, sha.as_str()).await, [sha]);
 }
 
 #[tokio::test]
@@ -490,14 +514,14 @@ async fn the_limit_follows_what_the_file_is_by_its_first_bytes() {
     .unwrap();
     let mut image = PNG_HEAD.to_vec();
     image.extend_from_slice(b"more than sixteen bytes in all");
-    let response = stream(port, &ana, &digest(&image), &image, image.len()).await;
+    let response = stream(port, &ana, digest(&image).as_str(), &image, image.len()).await;
     assert_eq!(
         status(&response),
         StatusCode::PAYLOAD_TOO_LARGE,
         "{response}"
     );
     let text = b"the same length but not an image";
-    let response = stream(port, &ana, &digest(text), text, text.len()).await;
+    let response = stream(port, &ana, digest(text).as_str(), text, text.len()).await;
     assert_eq!(status(&response), StatusCode::CREATED, "{response}");
 }
 
@@ -505,7 +529,7 @@ async fn the_limit_follows_what_the_file_is_by_its_first_bytes() {
 async fn nothing_larger_than_the_ceiling_gets_in() {
     let (port, [ana, ..]) = demo().await;
     let data = vec![b'x'; settings().blob_limit + 1];
-    let response = stream(port, &ana, &digest(&data), &data, data.len()).await;
+    let response = stream(port, &ana, digest(&data).as_str(), &data, data.len()).await;
     assert_eq!(
         status(&response),
         StatusCode::PAYLOAD_TOO_LARGE,
@@ -535,7 +559,14 @@ async fn an_upload_that_stops_sending_is_cut_after_the_idle_limit() {
     .unwrap();
     let started = std::time::Instant::now();
     // The request promises more bytes than it sends, then goes quiet.
-    let response = stream(port, &ana, &digest(b"never finished"), b"never", 100).await;
+    let response = stream(
+        port,
+        &ana,
+        digest(b"never finished").as_str(),
+        b"never",
+        100,
+    )
+    .await;
     assert_eq!(status(&response), StatusCode::REQUEST_TIMEOUT, "{response}");
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
@@ -544,9 +575,9 @@ async fn an_upload_that_stops_sending_is_cut_after_the_idle_limit() {
 async fn only_people_who_may_upload_stream_a_file() {
     let (port, [_, bruno, carla]) = demo().await;
     let data = b"pixels";
-    let reader = stream(port, &bruno, &digest(data), data, data.len()).await;
+    let reader = stream(port, &bruno, digest(data).as_str(), data, data.len()).await;
     assert_eq!(status(&reader), StatusCode::FORBIDDEN, "{reader}");
-    let outsider = stream(port, &carla, &digest(data), data, data.len()).await;
+    let outsider = stream(port, &carla, digest(data).as_str(), data, data.len()).await;
     assert_eq!(status(&outsider), StatusCode::NOT_FOUND, "{outsider}");
 }
 
@@ -579,7 +610,7 @@ async fn recapture_queues_frozen_plan_job_and_rejects_capture_without_plan() {
 
     let mut with_plan = capture_record(
         "01936f2c-3333-7bbb-8ccc-000000000001",
-        &sha,
+        sha.as_str(),
         png.len() as u64,
         vec![],
     );

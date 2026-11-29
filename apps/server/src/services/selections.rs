@@ -7,6 +7,7 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
+use rupicola_api::ProjectId;
 use rupicola_api::{NewSelection, Role, Selection};
 use sqlx::SqliteConnection;
 
@@ -18,7 +19,7 @@ use sqlx::SqliteConnection;
 /// [`ApiError::Invalid`] naming the first anchor that is not.
 pub async fn keep(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     author: Option<&str>,
     form: &NewSelection,
 ) -> Result<String, ApiError> {
@@ -54,7 +55,7 @@ pub async fn keep(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewSelection,
 ) -> Result<Selection, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;

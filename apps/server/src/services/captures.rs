@@ -12,6 +12,8 @@ use crate::{
     },
     state::{AppState, Shared},
 };
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     Capture, CaptureBackendStatus, CaptureCapabilities, CaptureSummary, Finding, Missing,
     MissingQuery, NewFinding, Role,
@@ -42,7 +44,7 @@ pub async fn capabilities() -> CaptureCapabilities {
     }
 }
 
-async fn put_blob(state: Shared, sha256: String, data: Vec<u8>) -> Result<bool, ApiError> {
+async fn put_blob(state: Shared, sha256: Sha256Hex, data: Vec<u8>) -> Result<bool, ApiError> {
     tokio::task::spawn_blocking(move || state.blobs.put(&sha256, &data))
         .await
         .map_err(anyhow::Error::from)?
@@ -51,8 +53,8 @@ async fn put_blob(state: Shared, sha256: String, data: Vec<u8>) -> Result<bool, 
 /// Stores a file under its digest and records it as belonging to `project`.
 pub async fn put_project_blob(
     state: &Shared,
-    project: &str,
-    sha256: String,
+    project: &ProjectId,
+    sha256: Sha256Hex,
     data: Vec<u8>,
 ) -> Result<bool, ApiError> {
     let bytes = u64::try_from(data.len()).map_err(anyhow::Error::from)?;
@@ -67,7 +69,7 @@ pub async fn put_project_blob(
 pub async fn missing(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     query: &MissingQuery,
 ) -> Result<Missing, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -82,7 +84,7 @@ pub async fn missing(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<CaptureSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     captures::of_project(&state.db, project).await
@@ -104,7 +106,7 @@ pub async fn require_capture(
 /// Fails unless `artifact` is a file of one of `project`'s captures.
 pub async fn require_project_artifact(
     state: &AppState,
-    project: &str,
+    project: &ProjectId,
     artifact: &str,
 ) -> Result<(), ApiError> {
     if captures::artifact_in_project(&state.db, artifact, project).await? {

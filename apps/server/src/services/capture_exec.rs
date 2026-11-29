@@ -6,6 +6,8 @@ use crate::{
     services::{access, captures, publish, scenarios},
     state::Shared,
 };
+use rupicola_api::ProjectId;
+use rupicola_api::Sha256Hex;
 use rupicola_api::{
     Capture, CaptureRunRequest, CaptureStatus, CaptureStep, Checks, DEFAULT_VIEWPORT, Matrix,
     RecordClipRequest, Role, Scenario, ScenarioEnvironment, SnapshotCheckpointRequest, Viewport,
@@ -21,18 +23,8 @@ use rupicola_capture::{
         ColorScheme, Environment, NetworkPolicy, Plan, Step, Target, UiTreeMode, WaitCondition,
     },
 };
-use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fmt::Write as _};
+use std::collections::BTreeMap;
 use uuid::Uuid;
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        })
-}
 
 fn parse_viewport(raw: Option<&str>) -> Viewport {
     let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
@@ -70,7 +62,7 @@ async fn discover_cdp() -> Result<CdpBackend, ApiError> {
 
 async fn collect_bundle_members(
     state: &Shared,
-    project: &str,
+    project: &ProjectId,
     bundle: rupicola_capture::session::Bundle,
 ) -> Result<Vec<Member>, ApiError> {
     let mut members = Vec::new();
@@ -78,14 +70,14 @@ async fn collect_bundle_members(
         let png = tokio::fs::read(&cp.png)
             .await
             .map_err(anyhow::Error::from)?;
-        let sha = sha256_hex(&png);
+        let sha = Sha256Hex::of(&png);
         let len = u64::try_from(png.len()).map_err(anyhow::Error::from)?;
         captures::put_project_blob(state, project, sha.clone(), png).await?;
         members.push(Member {
             path: format!("checkpoints/{}.png", cp.id),
             role: MemberRole::Checkpoint,
             mime: "image/png".to_owned(),
-            sha256: sha,
+            sha256: sha.into_inner(),
             bytes: len,
             owner: cp.id.clone(),
             target_ms: None,
@@ -98,14 +90,14 @@ async fn collect_bundle_members(
         let mp4 = tokio::fs::read(&clip.mp4)
             .await
             .map_err(anyhow::Error::from)?;
-        let sha = sha256_hex(&mp4);
+        let sha = Sha256Hex::of(&mp4);
         let len = u64::try_from(mp4.len()).map_err(anyhow::Error::from)?;
         captures::put_project_blob(state, project, sha.clone(), mp4).await?;
         members.push(Member {
             path: format!("clips/{}.mp4", clip.id),
             role: MemberRole::ClipVideo,
             mime: "video/mp4".to_owned(),
-            sha256: sha,
+            sha256: sha.into_inner(),
             bytes: len,
             owner: clip.id,
             target_ms: None,
@@ -121,7 +113,7 @@ async fn collect_bundle_members(
 async fn execute_and_publish(
     state: &Shared,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     scenario_name: &str,
     viewport: Viewport,
     theme: Option<&str>,
@@ -141,7 +133,7 @@ async fn execute_and_publish(
     let record = CaptureRecord {
         format: RECORD_FORMAT,
         id: id.clone(),
-        project: project.to_owned(),
+        project: project.as_str().to_owned(),
         kind: RecordKind::Scenario,
         scenario: ScenarioRef {
             name: scenario_name.to_owned(),
