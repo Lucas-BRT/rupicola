@@ -27,6 +27,10 @@ cargo install --git https://github.com/Lucas-BRT/rupicola.git --locked rupicola
 
 The installed CLI needs neither Cargo nor a model API key. Core analysis commands run without Node.js. Headless web capture uses Node.js and Playwright. The local review panel is an optional executable. Inspected applications still require their own toolchains for compilation and runtime checks.
 
+### FFmpeg (backend video tools)
+
+The backend (`rupicola-server`) needs **FFmpeg 5.1 or newer**, with both `ffmpeg` and `ffprobe` on `PATH`, for its video tools: media probing, motion diffs, contact sheets and frame sampling. Frame sampling uses `-fps_mode`, which older releases do not have. The CLI analysis commands do not need FFmpeg. Without it, the backend's FFmpeg tests return early and are reported as passed.
+
 To enable Rupicola in a project, add an opt-in instruction to its `AGENTS.md`:
 
 > Use Rupicola for visual or interaction changes. Capture and inspect the affected UI states, recapture after authorized fixes, and report any blocked checks. API-only work is outside this workflow.
@@ -162,6 +166,8 @@ RUPICOLA_DOMAIN=atelier.example.com \
 RUPICOLA_SETUP_CODE="$(openssl rand -hex 32)" \
 docker compose up -d --build
 ```
+
+The `backend` image does not install FFmpeg, so its [video tools](#ffmpeg-backend-video-tools) are not available in these containers.
 
 Security posture for open-internet multi-device deployments:
 - **Zero raw host port exposure in `compose.yml`:** traffic enters exclusively through Traefik over TLS (`dokploy-network`, container port `4731`).
