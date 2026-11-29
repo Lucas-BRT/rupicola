@@ -549,7 +549,7 @@ mod tests {
             .await,
         );
 
-        let fix_body = |before: &str, after: &str| {
+        let fix_body = |before: &rupicola_api::ArtifactId, after: &rupicola_api::ArtifactId| {
             format!(
                 r#"{{"title":"Fix","problems":["{}"],"comparisons":[{{"label":"main","before":"{before}","after":"{after}"}}]}}"#,
                 problem.id

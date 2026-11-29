@@ -2,6 +2,7 @@
 
 use crate::domain::ApiError;
 use crate::domain::topic::Change;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::Topic;
 use sqlx::SqliteExecutor;
@@ -241,7 +242,7 @@ pub async fn file(
     db: impl SqliteExecutor<'_>,
     project: &ProjectId,
     topic: &str,
-    capture: &str,
+    capture: &CaptureId,
     by: Option<&str>,
     now: i64,
 ) -> sqlx::Result<()> {
@@ -259,7 +260,11 @@ pub async fn file(
     .map(drop)
 }
 
-pub async fn unfile(db: impl SqliteExecutor<'_>, topic: &str, capture: &str) -> sqlx::Result<()> {
+pub async fn unfile(
+    db: impl SqliteExecutor<'_>,
+    topic: &str,
+    capture: &CaptureId,
+) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM capture_topics WHERE topic_id = ?1 AND capture_id = ?2")
         .bind(topic)
         .bind(capture)

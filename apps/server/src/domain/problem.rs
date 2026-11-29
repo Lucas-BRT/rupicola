@@ -1,6 +1,7 @@
 //! Problem domain rules: field bounds for filing, triaging and commenting.
 
 use crate::domain::ApiError;
+use rupicola_api::ArtifactId;
 use rupicola_api::{
     NewProblem, Problem, ProblemOrigin, ProblemPatch, ProblemStatus, Rule, Severity,
 };
@@ -232,8 +233,8 @@ pub fn infer_from_finding(note: &str, evidence_artifact_id: Option<&str>) -> New
             title: rule_title.into(),
         }],
         evidence: evidence_artifact_id
-            .filter(|id| !id.is_empty())
-            .map(|id| vec![id.to_owned()])
+            .and_then(|id| ArtifactId::parse(id).ok())
+            .map(|id| vec![id])
             .unwrap_or_default(),
         selections: Vec::new(),
     }

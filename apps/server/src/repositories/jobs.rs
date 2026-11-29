@@ -1,6 +1,7 @@
 //! `capture_jobs` and `capture_job_captures`: requests to run a scenario, and what they made.
 
 use crate::domain::ApiError;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{Job, JobCapture, JobStatus, TreeSpec};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -45,7 +46,8 @@ macro_rules! select_jobs {
 #[derive(sqlx::FromRow)]
 struct CaptureRow {
     job_id: String,
-    capture_id: String,
+    #[sqlx(try_from = "String")]
+    capture_id: CaptureId,
     tree: String,
     viewport: String,
     theme: String,

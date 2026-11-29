@@ -123,7 +123,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
                 run_key: run.key.clone(),
                 scenario: run.scenario.clone(),
                 name: item.id.clone(),
-                url: media::url(&item.artifact.id),
+                url: media::url(item.artifact.id.as_str()),
                 kind: "Screenshot",
             });
         }
@@ -133,7 +133,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
                     run_key: run.key.clone(),
                     scenario: run.scenario.clone(),
                     name: clip.id.clone(),
-                    url: media::url(&video.id),
+                    url: media::url(video.id.as_str()),
                     kind: "Recording",
                 });
             }
@@ -142,7 +142,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
                     run_key: run.key.clone(),
                     scenario: run.scenario.clone(),
                     name: format!("{} · sheet", clip.id),
-                    url: media::url(&sheet.id),
+                    url: media::url(sheet.id.as_str()),
                     kind: "Contact sheet",
                 });
             }
@@ -246,7 +246,7 @@ impl Proof {
                 let checkpoint = pick_hero_checkpoint(&run.capture.checkpoints)?;
                 Some(Self {
                     href: format!("/run/{}", run.key),
-                    image: media::url(&checkpoint.artifact.id),
+                    image: media::url(checkpoint.artifact.id.as_str()),
                     scenario: run.scenario.clone(),
                 })
             })

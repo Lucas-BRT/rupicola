@@ -4,6 +4,7 @@ use crate::{
     services::{capture_exec, media, visual},
 };
 use async_trait::async_trait;
+use rupicola_api::ArtifactId;
 use rupicola_api::{ArtifactChunk, Capture, CaptureExecutionOps, MediaInspectOps, VisualDiffOps};
 
 #[async_trait]
@@ -32,13 +33,16 @@ impl CaptureExecutionOps for ServerOps {
 
 #[async_trait]
 impl MediaInspectOps for ServerOps {
-    async fn media_probe(&self, artifact_id: &str) -> Result<rupicola_api::MediaProbe, ApiError> {
+    async fn media_probe(
+        &self,
+        artifact_id: &ArtifactId,
+    ) -> Result<rupicola_api::MediaProbe, ApiError> {
         media::probe(&self.state, &self.principal, artifact_id).await
     }
 
     async fn media_motion_diff(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         threshold: f64,
     ) -> Result<rupicola_api::MotionDiffReport, ApiError> {
         media::motion_diff(&self.state, &self.principal, artifact_id, threshold).await
@@ -46,7 +50,7 @@ impl MediaInspectOps for ServerOps {
 
     async fn media_contact_sheet(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         req: &rupicola_api::ContactSheetRequest,
     ) -> Result<ArtifactChunk, ApiError> {
         media::contact_sheet(&self.state, &self.principal, artifact_id, req).await
@@ -54,7 +58,7 @@ impl MediaInspectOps for ServerOps {
 
     async fn media_sample_frames(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         strategy: &rupicola_api::FrameSampleStrategy,
     ) -> Result<rupicola_api::SampledFrames, ApiError> {
         media::sample_frames(&self.state, &self.principal, artifact_id, strategy).await
@@ -65,8 +69,8 @@ impl MediaInspectOps for ServerOps {
 impl VisualDiffOps for ServerOps {
     async fn visual_diff_images(
         &self,
-        before_artifact_id: &str,
-        after_artifact_id: &str,
+        before_artifact_id: &ArtifactId,
+        after_artifact_id: &ArtifactId,
         mode: rupicola_api::VisualDiffMode,
     ) -> Result<rupicola_api::VisualDiffReport, ApiError> {
         visual::diff_images(
@@ -81,7 +85,7 @@ impl VisualDiffOps for ServerOps {
 
     async fn visual_crop_region(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         rect: &rupicola_api::CropRect,
     ) -> Result<ArtifactChunk, ApiError> {
         visual::crop_region(&self.state, &self.principal, artifact_id, rect).await

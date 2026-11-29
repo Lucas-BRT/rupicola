@@ -11,6 +11,7 @@ use crate::{
     services::access::{require, require_publisher},
     state::AppState,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{CaptureSummary, NewTopic, Role, Topic, TopicMove, TopicTree};
 
@@ -203,7 +204,7 @@ pub async fn file(
     state: &AppState,
     principal: &Principal,
     topic: &str,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<(), ApiError> {
     let project = topic_project(state, principal, topic, Role::Reviewer, true).await?;
     if lineage::live_project(&state.db, capture).await?.as_ref() != Some(&project) {
@@ -226,7 +227,7 @@ pub async fn unfile(
     state: &AppState,
     principal: &Principal,
     topic: &str,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<(), ApiError> {
     topic_project(state, principal, topic, Role::Reviewer, true).await?;
     topics::unfile(&state.db, topic, capture).await?;

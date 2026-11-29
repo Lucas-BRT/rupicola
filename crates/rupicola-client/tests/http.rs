@@ -112,7 +112,7 @@ fn capture_routes() -> Router {
             "/v1/projects/{id}/captures",
             get(|Path(id): Path<String>| async move {
                 Json(vec![CaptureSummary {
-                    id,
+                    id: rupicola_api::CaptureId::parse(id).unwrap(),
                     scenario: SCENARIO.to_owned(),
                     status: CaptureStatus::Complete,
                     inspection: Inspection::Pending,
@@ -135,7 +135,7 @@ fn capture_routes() -> Router {
             "/v1/captures/{id}/findings",
             post(|Json(form): Json<NewFinding>| async move {
                 Json(Finding {
-                    id: "f1".to_owned(),
+                    id: rupicola_api::FindingId::parse("f1").unwrap(),
                     note: form.note,
                     evidence_artifact_id: form.evidence_artifact_id,
                     author: Some(HANDLE.to_owned()),
@@ -164,7 +164,7 @@ fn capture_routes() -> Router {
 
 fn capture(id: &str) -> Capture {
     Capture {
-        id: id.to_owned(),
+        id: rupicola_api::CaptureId::parse(id).unwrap(),
         project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         scenario: SCENARIO.to_owned(),
         revision: None,

@@ -1,20 +1,21 @@
 //! `/captures/{id}` removal, `/captures/{id}/citations` and `/projects/{id}/deletion-policy`.
 
 use crate::services::removal;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{CaptureRemoval, Citations, PolicyView};
 
 handler!(
     /// `GET /v1/captures/{id}/citations`: what cites the capture, the captures that descend from it,
     /// and what removing it would take.
-    citations(capture) -> Citations => removal::citations
+    citations(capture: CaptureId) -> Citations => removal::citations
 );
 
 handler!(
     /// `DELETE /v1/captures/{id}`: removes the capture, leaving a tombstone. A cited capture needs
     /// an owner, a policy that allows it and the confirmation the citations returned. An open
     /// problem left with no live proof goes back to needs-reprocess.
-    no_content remove(capture; form: CaptureRemoval) => removal::remove
+    no_content remove(capture: CaptureId; form: CaptureRemoval) => removal::remove
 );
 
 handler!(

@@ -376,7 +376,7 @@ pub async fn capture_and_publish<A: Api>(
             let _ = api
                 .add_finding(
                     token,
-                    &capture.id,
+                    capture.id.as_str(),
                     &NewFinding {
                         note,
                         evidence_artifact_id: evidence_artifact_id.clone(),

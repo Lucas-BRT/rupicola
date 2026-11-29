@@ -6,6 +6,7 @@ use crate::{
     state::Shared,
 };
 use base64::Engine as _;
+use rupicola_api::ArtifactId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
     ArtifactChunk, CaptureStatus, CropRect, VisualDiffMode, VisualDiffReport,
@@ -247,8 +248,8 @@ fn collect_regions(
 pub async fn diff_images(
     state: &Shared,
     principal: &Principal,
-    before_id: &str,
-    after_id: &str,
+    before_id: &ArtifactId,
+    after_id: &ArtifactId,
     mode: VisualDiffMode,
 ) -> Result<VisualDiffReport, ApiError> {
     let (before_blob, before_bytes) =
@@ -290,11 +291,11 @@ pub async fn diff_images(
         series: "visual-diff@default@default".to_owned(),
         parents: vec![
             ParentRef {
-                id: before_blob.capture_id,
+                id: before_blob.capture_id.into_inner(),
                 kind: ParentKind::Baseline,
             },
             ParentRef {
-                id: after_blob.capture_id,
+                id: after_blob.capture_id.into_inner(),
                 kind: ParentKind::Input,
             },
         ],
@@ -357,7 +358,7 @@ pub async fn diff_images(
 pub async fn crop_region(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
     rect: &CropRect,
 ) -> Result<ArtifactChunk, ApiError> {
     if rect.width == 0 || rect.height == 0 {

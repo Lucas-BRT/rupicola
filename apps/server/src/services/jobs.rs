@@ -18,6 +18,7 @@ use crate::{
     },
     state::{AppState, Shared},
 };
+use rupicola_api::ArtifactId;
 use rupicola_api::ProjectId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
@@ -270,7 +271,7 @@ async fn compute_diff(
     checkpoint_id: &str,
     before_sha: &Sha256Hex,
     after_sha: &Sha256Hex,
-) -> Result<(Option<String>, Option<f64>), ApiError> {
+) -> Result<(Option<ArtifactId>, Option<f64>), ApiError> {
     let Some(before_bytes) = read_blob(state, before_sha.clone()).await? else {
         return Ok((None, None));
     };
@@ -320,7 +321,7 @@ async fn pair_fix_comparisons(
     let mut by_key: BTreeMap<(String, String, String), Capture> = BTreeMap::new();
     let mut cells: Vec<(String, String)> = Vec::new();
     for jc in &job.captures {
-        let cap = captures::load(&state.db, &jc.capture).await?;
+        let cap = captures::load(&state.db, jc.capture.as_str()).await?;
         let cell = (jc.viewport.clone(), jc.theme.clone());
         if !cells.contains(&cell) {
             cells.push(cell.clone());

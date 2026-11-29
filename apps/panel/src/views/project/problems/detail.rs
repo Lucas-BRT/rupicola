@@ -144,14 +144,14 @@ async fn problem_selections(
                             (format!("{} anchor{}", sel.items.len(), if sel.items.len() == 1 { "" } else { "s" }))
                             for anchor in sel.items.iter().take(3) {
                                 " · "
-                                <a href=(format!("/run/{}", anchor.capture)) class="mono">(&anchor.capture)</a>
+                                <a href=(format!("/run/{}", anchor.capture)) class="mono">(anchor.capture.as_str())</a>
                             }
                         </span>
                         if can_uncite {
                             <form method="post" action=(&triage_url) class="inline-action">
                                 csrf(token: token)
                                 <input type="hidden" name="action" value="uncite-selection">
-                                <input type="hidden" name="selection_id" value=(&sel.id)>
+                                <input type="hidden" name="selection_id" value=(sel.id.as_str())>
                                 <button class="button button-ghost" type="submit">"Uncite"</button>
                             </form>
                         }

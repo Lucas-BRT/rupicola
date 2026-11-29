@@ -1,5 +1,6 @@
 //! Problems: defects found in a project's interface.
 
+use crate::ArtifactId;
 use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
@@ -101,7 +102,7 @@ pub struct NewProblem {
     pub rules: Vec<Rule>,
     /// Files that show the problem, by artifact id; they become one selection of proof.
     #[serde(default)]
-    pub evidence: Vec<String>,
+    pub evidence: Vec<ArtifactId>,
     /// Selections that show the problem, made with it.
     #[serde(default)]
     pub selections: Vec<crate::NewSelection>,
@@ -147,7 +148,7 @@ pub struct Problem {
     pub proposed_solution: String,
     pub rules: Vec<Rule>,
     /// The artifact ids every selection holds up as proof, each once.
-    pub evidence: Vec<String>,
+    pub evidence: Vec<ArtifactId>,
     /// The selections the problem cites.
     pub selections: Vec<crate::Selection>,
     pub comments: Vec<Comment>,

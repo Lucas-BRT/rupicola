@@ -12,6 +12,7 @@ use axum::{
     http::StatusCode,
     response::Response,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     Capture, CaptureCapabilities, CaptureSummary, Finding, Missing, MissingQuery, NewFinding,
@@ -73,12 +74,12 @@ handler!(
 
 handler!(
     /// `GET /v1/captures/{id}`
-    get(id) -> Capture => captures::get
+    get(id: CaptureId) -> Capture => captures::get
 );
 
 handler!(
     /// `POST /v1/captures/{id}/findings`
-    created add_finding(id; form: NewFinding) -> Finding => move captures::add_finding
+    created add_finding(id: CaptureId; form: NewFinding) -> Finding => move captures::add_finding
 );
 
 handler!(
@@ -93,6 +94,7 @@ pub async fn artifact(
     Path(id): Path<String>,
     request: Request,
 ) -> Result<Response, ApiError> {
+    let id = crate::http::extract::segment(&id)?;
     let blob = captures::artifact(&state, &principal, &id).await?;
     crate::http::blob::respond(&state, blob.sha256, &blob.mime, request).await
 }

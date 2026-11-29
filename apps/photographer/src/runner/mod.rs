@@ -269,7 +269,7 @@ async fn run_job_trees<A: Api>(
                         capturer,
                         &ctx,
                         &cp_hashes,
-                        &capture.id,
+                        capture.id.as_str(),
                         &det_dir,
                     )
                     .await;

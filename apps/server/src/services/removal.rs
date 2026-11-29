@@ -11,6 +11,7 @@ use crate::{
     services::access::{access, require_reader},
     state::AppState,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{CaptureRemoval, Citations, PolicyView, Role};
 use std::sync::atomic::Ordering;
@@ -19,7 +20,7 @@ use std::sync::atomic::Ordering;
 async fn live_capture(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<(ProjectId, Access), ApiError> {
     let project = removal::live_capture_project(&state.db, capture)
         .await?
@@ -35,7 +36,7 @@ async fn live_capture(
 pub async fn citations(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Citations, ApiError> {
     let (project, seen) = live_capture(state, principal, capture).await?;
     let citations = removal::cited_by(&state.db, capture).await?;
@@ -44,7 +45,7 @@ pub async fn citations(
     let server_allows = state.cited_deletion.load(Ordering::Relaxed);
     Ok(Citations {
         allowed: is_allowed(server_allows, seen, &citations, policy),
-        confirm: (!citations.is_empty()).then(|| confirmation_token(capture, &citations)),
+        confirm: (!citations.is_empty()).then(|| confirmation_token(capture.as_str(), &citations)),
         citations,
         children,
         policy,
@@ -55,7 +56,7 @@ pub async fn citations(
 pub async fn remove(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     form: &CaptureRemoval,
 ) -> Result<(), ApiError> {
     let (project, seen) = live_capture(state, principal, capture).await?;
@@ -69,7 +70,8 @@ pub async fn remove(
         return Err(ApiError::Forbidden);
     }
     if !citations.is_empty()
-        && form.confirm.as_deref() != Some(confirmation_token(capture, &citations).as_str())
+        && form.confirm.as_deref()
+            != Some(confirmation_token(capture.as_str(), &citations).as_str())
     {
         return Err(ApiError::Conflict(
             "confirm the citations first: read them again and send back their confirmation",

@@ -16,6 +16,7 @@ use crate::{
     },
     state::AppState,
 };
+use rupicola_api::ArtifactId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
@@ -80,7 +81,7 @@ async fn check_references<'a>(
 async fn anchor(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    artifact: &str,
+    artifact: &ArtifactId,
 ) -> Result<SelectionItem, ApiError> {
     let capture = fixes::capture_of_artifact(tx, project, artifact)
         .await?
@@ -276,7 +277,7 @@ pub async fn create(
     {
         let selection = keep(&mut tx, project, principal.handle.as_deref(), &proof).await?;
         let position = i64::try_from(position).map_err(anyhow::Error::from)?;
-        fixes::cite(&mut tx, project, &id, &selection, role, position).await?;
+        fixes::cite(&mut tx, project, &id, selection.as_str(), role, position).await?;
     }
     audit::record(
         &mut *tx,

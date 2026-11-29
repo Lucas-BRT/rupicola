@@ -82,7 +82,11 @@ pub async fn create_problem_action(
         diagnosis: diagnosis.into(),
         proposed_solution: solution.into(),
         rules,
-        evidence,
+        evidence: evidence
+            .into_iter()
+            .map(rupicola_api::ArtifactId::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
         selections: Vec::new(),
     };
     panel

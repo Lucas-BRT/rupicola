@@ -139,7 +139,7 @@ fn run_subtitle(run: &Run, hide_project: bool) -> String {
         });
     }
     if parts.is_empty() {
-        run.capture.id.clone()
+        run.capture.id.as_str().to_owned()
     } else {
         parts.join(" · ")
     }

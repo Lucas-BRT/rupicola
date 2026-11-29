@@ -1,7 +1,10 @@
 //! SQLite queries for `problems`, `problem_rules`, `problem_selections` and `problem_comments`.
 
 use crate::{domain::ApiError, repositories::selections};
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{
     Comment, NewProblem, Problem, ProblemPatch, ProblemStatus, ProblemSummary, Rule, Selection,
     Severity,
@@ -66,7 +69,7 @@ impl ProblemRow {
     fn into_problem(
         self,
         rules: Vec<RuleRow>,
-        evidence: Vec<String>,
+        evidence: Vec<ArtifactId>,
         selections: Vec<Selection>,
         comments: Vec<CommentRow>,
     ) -> Result<Problem, ApiError> {
@@ -107,9 +110,9 @@ pub async fn project_of(db: &SqlitePool, problem: &str) -> Result<Option<Project
 pub async fn resolve_evidence_capture(
     db: impl sqlx::SqliteExecutor<'_>,
     project: &ProjectId,
-    artifact: &str,
-) -> Result<Option<String>, ApiError> {
-    let capture = sqlx::query_scalar(
+    artifact: &ArtifactId,
+) -> Result<Option<CaptureId>, ApiError> {
+    let capture: Option<String> = sqlx::query_scalar(
         "SELECT a.capture_id FROM artifacts a JOIN captures c ON c.id = a.capture_id
          WHERE a.id = ?1 AND c.project_id = ?2 AND c.deleted_at IS NULL",
     )
@@ -117,7 +120,7 @@ pub async fn resolve_evidence_capture(
     .bind(project)
     .fetch_optional(db)
     .await?;
-    Ok(capture)
+    crate::repositories::stored(capture)
 }
 
 /// Inserts a problem row with `status` and its rules inside `tx`.
@@ -188,7 +191,8 @@ struct KeyedRuleRow {
 #[derive(sqlx::FromRow)]
 struct KeyedSelectionRow {
     problem_id: String,
-    selection_id: String,
+    #[sqlx(try_from = "String")]
+    selection_id: SelectionId,
 }
 
 #[derive(sqlx::FromRow)]
@@ -235,7 +239,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Pr
     super::push_in(&mut qb, &ids);
     qb.push(" ORDER BY problem_id, position");
     let sel_rows: Vec<KeyedSelectionRow> = qb.build_query_as().fetch_all(db).await?;
-    let mut sel_ids_by_problem: HashMap<String, Vec<String>> = HashMap::new();
+    let mut sel_ids_by_problem: HashMap<String, Vec<SelectionId>> = HashMap::new();
     let mut unique_sel_ids = HashSet::new();
     let mut all_sel_ids = Vec::new();
     for item in sel_rows {
@@ -247,7 +251,7 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Pr
             .or_default()
             .push(item.selection_id);
     }
-    let selections_by_id: HashMap<String, Selection> = if all_sel_ids.is_empty() {
+    let selections_by_id: HashMap<SelectionId, Selection> = if all_sel_ids.is_empty() {
         HashMap::new()
     } else {
         selections::load(db, &all_sel_ids)
@@ -280,10 +284,10 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Pr
             .into_iter()
             .filter_map(|sid| selections_by_id.get(&sid).cloned())
             .collect();
-        let mut evidence: Vec<String> = problem_selections
+        let mut evidence: Vec<ArtifactId> = problem_selections
             .iter()
             .flat_map(Selection::proof)
-            .map(str::to_owned)
+            .cloned()
             .collect();
         evidence.sort();
         evidence.dedup();
@@ -428,11 +432,16 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Problem, ApiError> {
     .bind(id)
     .fetch_all(db)
     .await?;
+    let cited = cited
+        .into_iter()
+        .map(SelectionId::try_from)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(super::corrupt)?;
     let selections = selections::load(db, &cited).await?;
-    let mut evidence: Vec<String> = selections
+    let mut evidence: Vec<ArtifactId> = selections
         .iter()
         .flat_map(Selection::proof)
-        .map(str::to_owned)
+        .cloned()
         .collect();
     evidence.sort();
     evidence.dedup();

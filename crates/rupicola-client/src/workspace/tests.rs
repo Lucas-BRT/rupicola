@@ -42,7 +42,10 @@ async fn artifact_read_parses_content_range_and_encodes_base64() {
         });
 
     let client = WorkspaceClient::new(mock, "tok");
-    let chunk = client.artifact_read("art-1", 6, 5).await.unwrap();
+    let chunk = client
+        .artifact_read(&rupicola_api::ArtifactId::parse("art-1").unwrap(), 6, 5)
+        .await
+        .unwrap();
     assert_eq!(chunk.bytes, 11);
     assert_eq!(chunk.length, 5);
     assert_eq!(
@@ -72,7 +75,10 @@ async fn mcp_tool_error_maps_to_client_invalid() {
     });
 
     let client = WorkspaceClient::new(mock, "tok");
-    let err = client.media_probe("art-9").await.unwrap_err();
+    let err = client
+        .media_probe(&rupicola_api::ArtifactId::parse("art-9").unwrap())
+        .await
+        .unwrap_err();
     assert!(matches!(err, ClientError::Invalid(ref m) if m.contains("ffprobe")));
 }
 

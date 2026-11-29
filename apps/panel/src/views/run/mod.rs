@@ -99,14 +99,14 @@ pub async fn run_page(cx: &Cx, data: &Capture) -> Result<impl View> {
             <nav class="filmstrip" aria-label="Capture filmstrip">
                 for checkpoint in &run.checkpoints {
                     <a class="film-thumb" href=(format!("#cp-{}", checkpoint.id)) data-film-pick="">
-                        <img src=(media::url(&checkpoint.artifact.id)) alt=(&checkpoint.id) loading="lazy">
+                        <img src=(media::url(checkpoint.artifact.id.as_str())) alt=(&checkpoint.id) loading="lazy">
                         <strong class="mono">(&checkpoint.id)</strong>
                     </a>
                 }
                 for clip in &run.clips {
                     <a class="film-thumb" href=(format!("#clip-{}", clip.id)) data-film-pick="">
                         if let Some(first) = clip.frames.first() {
-                            <img src=(media::url(&first.artifact.id)) alt=(&clip.id) loading="lazy">
+                            <img src=(media::url(first.artifact.id.as_str())) alt=(&clip.id) loading="lazy">
                         }
                         <strong class="mono">"▶ " (&clip.id)</strong>
                     </a>
@@ -140,8 +140,8 @@ async fn screenshots(
                             </figure>
                         }
                         <figure>
-                            <a href=(url(&item.artifact.id))>
-                                <img src=(url(&item.artifact.id)) alt=(format!("Screenshot: {}", item.id)) loading="lazy">
+                            <a href=(url(item.artifact.id.as_str()))>
+                                <img src=(url(item.artifact.id.as_str())) alt=(format!("Screenshot: {}", item.id)) loading="lazy">
                             </a>
                             <figcaption>
                                 if before_images.contains_key(item.id.as_str()) { "Current run · " }
@@ -176,16 +176,16 @@ async fn clip_card(cx: &Cx, clip: &Clip, width: &str, height: &str) -> Result<im
         <article id=(format!("clip-{}", clip.id))>
             <h3>(&clip.id)</h3>
             if let Some(video) = &clip.video {
-                <video controls="" playsinline="" preload="metadata" loading="lazy" src=(url(&video.id))
+                <video controls="" playsinline="" preload="metadata" loading="lazy" src=(url(video.id.as_str()))
                     width=(width) height=(height) aria-label=(&clip.id)
-                    if let Some(first) = clip.frames.first() { poster=(url(&first.artifact.id)) }></video>
+                    if let Some(first) = clip.frames.first() { poster=(url(first.artifact.id.as_str())) }></video>
             }
             if !clip.frames.is_empty() {
                 <div class="frames">
                     for frame in &clip.frames {
                         <figure>
-                            <a href=(url(&frame.artifact.id))>
-                                <img src=(url(&frame.artifact.id)) alt=(format!("{} at {:.0} ms", clip.id, frame.target_ms)) loading="lazy">
+                            <a href=(url(frame.artifact.id.as_str()))>
+                                <img src=(url(frame.artifact.id.as_str())) alt=(format!("{} at {:.0} ms", clip.id, frame.target_ms)) loading="lazy">
                             </a>
                             <figcaption>
                                 if clip.video.is_some() {
@@ -201,8 +201,8 @@ async fn clip_card(cx: &Cx, clip: &Clip, width: &str, height: &str) -> Result<im
                 </div>
             }
             <p class="downloads">
-                if let Some(sheet) = &clip.sheet { <a href=(url(&sheet.id))>"Contact sheet"</a> }
-                if let Some(analysis) = &clip.analysis { <a href=(url(&analysis.id))>"Frame analysis"</a> }
+                if let Some(sheet) = &clip.sheet { <a href=(url(sheet.id.as_str()))>"Contact sheet"</a> }
+                if let Some(analysis) = &clip.analysis { <a href=(url(analysis.id.as_str()))>"Frame analysis"</a> }
             </p>
         </article>
     })

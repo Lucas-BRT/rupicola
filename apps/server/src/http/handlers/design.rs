@@ -49,7 +49,14 @@ mod tests {
             listed[0].entry.supersedes.as_deref(),
             Some(first.id.as_str())
         );
-        assert_eq!(listed[0].entry.evidence.as_deref(), Some(PROJECT_ARTIFACT));
+        assert_eq!(
+            listed[0]
+                .entry
+                .evidence
+                .as_ref()
+                .map(rupicola_api::ArtifactId::as_str),
+            Some(PROJECT_ARTIFACT)
+        );
 
         assert_eq!(
             status(&call(port, "POST", PATH, Some(&bruno), Some(&form(""))).await),

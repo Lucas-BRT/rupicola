@@ -1,6 +1,7 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
+use rupicola_api::ArtifactId;
 use rupicola_api::{ArtifactChunk, Capture, CaptureExecutionOps, MediaInspectOps, VisualDiffOps};
 use serde_json::json;
 
@@ -25,14 +26,14 @@ impl<A: Api> CaptureExecutionOps for WorkspaceClient<A> {
 
 #[async_trait]
 impl<A: Api> MediaInspectOps for WorkspaceClient<A> {
-    async fn media_probe(&self, artifact_id: &str) -> Result<rupicola_api::MediaProbe> {
+    async fn media_probe(&self, artifact_id: &ArtifactId) -> Result<rupicola_api::MediaProbe> {
         self.call_mcp("media_probe", json!({"artifact_id": artifact_id}))
             .await
     }
 
     async fn media_motion_diff(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         threshold: f64,
     ) -> Result<rupicola_api::MotionDiffReport> {
         self.call_mcp(
@@ -44,7 +45,7 @@ impl<A: Api> MediaInspectOps for WorkspaceClient<A> {
 
     async fn media_contact_sheet(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         req: &rupicola_api::ContactSheetRequest,
     ) -> Result<ArtifactChunk> {
         let mut args = json!(req);
@@ -54,7 +55,7 @@ impl<A: Api> MediaInspectOps for WorkspaceClient<A> {
 
     async fn media_sample_frames(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         strategy: &rupicola_api::FrameSampleStrategy,
     ) -> Result<rupicola_api::SampledFrames> {
         let mut args = json!(strategy);
@@ -67,8 +68,8 @@ impl<A: Api> MediaInspectOps for WorkspaceClient<A> {
 impl<A: Api> VisualDiffOps for WorkspaceClient<A> {
     async fn visual_diff_images(
         &self,
-        before_artifact_id: &str,
-        after_artifact_id: &str,
+        before_artifact_id: &ArtifactId,
+        after_artifact_id: &ArtifactId,
         mode: rupicola_api::VisualDiffMode,
     ) -> Result<rupicola_api::VisualDiffReport> {
         self.call_mcp(
@@ -84,7 +85,7 @@ impl<A: Api> VisualDiffOps for WorkspaceClient<A> {
 
     async fn visual_crop_region(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         rect: &rupicola_api::CropRect,
     ) -> Result<ArtifactChunk> {
         let mut args = json!(rect);

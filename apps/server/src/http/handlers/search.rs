@@ -200,7 +200,7 @@ mod tests {
         let mut found: Vec<String> = json::<CapturePage>(&response)
             .items
             .into_iter()
-            .map(|capture| capture.id)
+            .map(|capture| capture.id.into_inner())
             .collect();
         found.sort();
         found
@@ -220,7 +220,7 @@ mod tests {
             .items
             .iter()
             .chain(&second.items)
-            .map(|c| c.id.clone())
+            .map(|c| c.id.as_str().to_owned())
             .collect();
         seen.sort();
         assert_eq!(seen, [A, B, C]);

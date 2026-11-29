@@ -89,7 +89,9 @@ impl CapturesArgs {
                             &id,
                             &NewFinding {
                                 note: text,
-                                evidence_artifact_id: evidence,
+                                evidence_artifact_id: evidence
+                                    .map(rupicola_api::ArtifactId::parse)
+                                    .transpose()?,
                             },
                         )
                         .await?;

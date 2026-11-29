@@ -138,8 +138,8 @@ async fn record_item(cx: &Cx, entry: &DesignEntry) -> Result<impl View> {
             if let Some(url) = entry.entry.reference.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://")) {
                 <a href=(url) rel="noreferrer">"Design reference"</a>
             }
-            if let Some(artifact) = entry.entry.evidence.as_deref() {
-                " " <a href=(media::url(artifact))>"Capture evidence"</a>
+            if let Some(artifact) = entry.entry.evidence.as_ref() {
+                " " <a href=(media::url(artifact.as_str()))>"Capture evidence"</a>
             }
         </li>
     })

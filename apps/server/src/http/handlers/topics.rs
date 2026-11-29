@@ -10,6 +10,7 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{CaptureSummary, NewTopic, Topic, TopicMove, TopicRename, TopicTree};
 use serde::Deserialize;
@@ -90,12 +91,12 @@ pub async fn captures(
 
 handler!(
     /// `PUT /v1/topics/{id}/captures/{capture}`
-    no_content file(topic, capture) => topics::file
+    no_content file(topic, capture: CaptureId) => topics::file
 );
 
 handler!(
     /// `DELETE /v1/topics/{id}/captures/{capture}`
-    no_content unfile(topic, capture) => topics::unfile
+    no_content unfile(topic, capture: CaptureId) => topics::unfile
 );
 
 #[cfg(test)]
@@ -170,7 +171,7 @@ mod tests {
         .await;
         let mut ids: Vec<String> = json::<Vec<CaptureSummary>>(&response)
             .into_iter()
-            .map(|capture| capture.id)
+            .map(|capture| capture.id.into_inner())
             .collect();
         ids.sort();
         ids

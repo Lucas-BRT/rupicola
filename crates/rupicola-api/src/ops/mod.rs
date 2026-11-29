@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn visual_diff_and_media_dtos_round_trip_json() {
         let probe = MediaProbe {
-            artifact_id: "art-1".to_owned(),
+            artifact_id: rupicola_api::ArtifactId::parse("art-1").unwrap(),
             mime: "video/mp4".to_owned(),
             width: 1280,
             height: 720,
@@ -172,9 +172,9 @@ mod tests {
         assert_eq!(back, probe);
 
         let diff = VisualDiffReport {
-            before_artifact_id: "a".to_owned(),
-            after_artifact_id: "b".to_owned(),
-            diff_artifact_id: "d".to_owned(),
+            before_artifact_id: rupicola_api::ArtifactId::parse("a").unwrap(),
+            after_artifact_id: rupicola_api::ArtifactId::parse("b").unwrap(),
+            diff_artifact_id: rupicola_api::ArtifactId::parse("d").unwrap(),
             changed_ratio: 0.125,
             changed_regions: vec![CropRect {
                 x: 32,

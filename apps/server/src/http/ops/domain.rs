@@ -7,6 +7,8 @@ use crate::{
 };
 use async_trait::async_trait;
 use base64::Engine as _;
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
@@ -222,7 +224,7 @@ impl CaptureCatalogOps for ServerOps {
         search::find(&self.state, &self.principal, project, &parsed).await
     }
 
-    async fn capture_get(&self, id: &str) -> Result<Capture, ApiError> {
+    async fn capture_get(&self, id: &CaptureId) -> Result<Capture, ApiError> {
         captures::get(&self.state, &self.principal, id).await
     }
 
@@ -320,27 +322,37 @@ impl CapturePublishOps for ServerOps {
         })
     }
 
-    async fn capture_review(&self, id: &str, finding: &NewFinding) -> Result<Finding, ApiError> {
+    async fn capture_review(
+        &self,
+        id: &CaptureId,
+        finding: &NewFinding,
+    ) -> Result<Finding, ApiError> {
         captures::add_finding(&self.state, &self.principal, id, finding.clone()).await
     }
 }
 
 #[async_trait]
 impl CaptureLifecycleOps for ServerOps {
-    async fn capture_citations(&self, id: &str) -> Result<Citations, ApiError> {
+    async fn capture_citations(&self, id: &CaptureId) -> Result<Citations, ApiError> {
         removal::citations(&self.state, &self.principal, id).await
     }
 
-    async fn capture_delete(&self, id: &str, form: &CaptureRemoval) -> Result<(), ApiError> {
+    async fn capture_delete(&self, id: &CaptureId, form: &CaptureRemoval) -> Result<(), ApiError> {
         removal::remove(&self.state, &self.principal, id, form).await
     }
 
     async fn capture_recapture(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &rupicola_api::RecaptureRequest,
     ) -> Result<rupicola_api::Job, ApiError> {
-        crate::services::jobs::recapture_from_capture(&self.state, &self.principal, id, form).await
+        crate::services::jobs::recapture_from_capture(
+            &self.state,
+            &self.principal,
+            id.as_str(),
+            form,
+        )
+        .await
     }
 }
 
@@ -348,25 +360,29 @@ impl CaptureLifecycleOps for ServerOps {
 impl CaptureLineageOps for ServerOps {
     async fn capture_lineage(
         &self,
-        id: &str,
+        id: &CaptureId,
         depth: Option<u32>,
     ) -> Result<LineageGraph, ApiError> {
         lineage::graph(&self.state, &self.principal, id, depth).await
     }
 
-    async fn capture_parents_get(&self, id: &str) -> Result<Lineage, ApiError> {
+    async fn capture_parents_get(&self, id: &CaptureId) -> Result<Lineage, ApiError> {
         lineage::get(&self.state, &self.principal, id).await
     }
 
     async fn capture_parents_edit(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &ParentsEdit,
     ) -> Result<Lineage, ApiError> {
         lineage::edit(&self.state, &self.principal, id, form).await
     }
 
-    async fn capture_compare(&self, before: &str, after: &str) -> Result<CaptureDiff, ApiError> {
+    async fn capture_compare(
+        &self,
+        before: &CaptureId,
+        after: &CaptureId,
+    ) -> Result<CaptureDiff, ApiError> {
         lineage::compare(&self.state, &self.principal, before, after).await
     }
 }
@@ -375,7 +391,7 @@ impl CaptureLineageOps for ServerOps {
 impl ArtifactReadOps for ServerOps {
     async fn artifact_read(
         &self,
-        id: &str,
+        id: &ArtifactId,
         offset: u64,
         length: usize,
     ) -> Result<ArtifactChunk, ApiError> {

@@ -1,6 +1,7 @@
 //! Writing a capture record: the capture, its files, its parents, its screens and its facets.
 
 use crate::domain::ApiError;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::record::{CaptureRecord, Member};
 use sqlx::{SqliteConnection, SqliteExecutor};
@@ -98,7 +99,7 @@ pub async fn insert(
 
 pub async fn insert_member(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     position: usize,
     member: &Member,
     surface: Option<&str>,
@@ -135,7 +136,7 @@ pub async fn insert_member(
 pub async fn insert_parent(
     db: impl SqliteExecutor<'_>,
     project: &ProjectId,
-    capture: &str,
+    capture: &CaptureId,
     parent: &str,
     kind: &str,
     position: usize,
@@ -157,7 +158,7 @@ pub async fn insert_parent(
 pub async fn insert_facet(
     db: impl SqliteExecutor<'_>,
     project: &ProjectId,
-    capture: &str,
+    capture: &CaptureId,
     key: &str,
     value: &str,
 ) -> sqlx::Result<()> {

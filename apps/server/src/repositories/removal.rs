@@ -7,6 +7,7 @@ use crate::{
     },
     repositories::corrupt,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{Citation, CitationKind, DeletionPolicy};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
@@ -59,7 +60,7 @@ pub async fn set_project_policy(
 /// The project of a live capture, if it exists and has not been removed.
 pub async fn live_capture_project(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Option<ProjectId>, ApiError> {
     let project =
         sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
@@ -72,7 +73,7 @@ pub async fn live_capture_project(
 /// Everything that cites `capture`, each once, in a stable order.
 pub async fn cited_by(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<Citation>, ApiError> {
     let rows: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
         "WITH files AS (SELECT id FROM artifacts WHERE capture_id = ?1),
@@ -119,7 +120,7 @@ pub async fn cited_by(
 }
 
 /// Captures that descend directly from `capture`.
-pub async fn children(db: &SqlitePool, capture: &str) -> Result<Vec<String>, ApiError> {
+pub async fn children(db: &SqlitePool, capture: &CaptureId) -> Result<Vec<String>, ApiError> {
     let rows = sqlx::query_scalar(
         "SELECT capture_id FROM capture_parents WHERE parent_id = ?1 ORDER BY capture_id",
     )
@@ -132,7 +133,7 @@ pub async fn children(db: &SqlitePool, capture: &str) -> Result<Vec<String>, Api
 /// Marks `capture` as removed with a tombstone inside `tx`.
 pub async fn tombstone(
     tx: &mut SqliteConnection,
-    capture: &str,
+    capture: &CaptureId,
     actor: &str,
     reason: &str,
     now: i64,
@@ -153,7 +154,7 @@ pub async fn tombstone(
 /// Moves open problems back to `needs-reprocess` when `capture` was their last live proof.
 pub async fn reopen_uncited_problems(
     tx: &mut SqliteConnection,
-    capture: &str,
+    capture: &CaptureId,
     now: i64,
 ) -> Result<(), ApiError> {
     sqlx::query(

@@ -1,5 +1,6 @@
 //! Fixes: changes that answer problems, with before/after proof and review.
 
+use crate::ArtifactId;
 use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +65,7 @@ text_enum! {
 
 /// Before/after proof for one route, viewport and theme. The artifacts are files of
 /// captures in the same project.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Comparison {
     pub label: String,
     #[serde(default)]
@@ -88,10 +89,10 @@ pub struct Comparison {
     pub viewport: String,
     #[serde(default)]
     pub theme: String,
-    pub before: String,
-    pub after: String,
+    pub before: ArtifactId,
+    pub after: ArtifactId,
     #[serde(default)]
-    pub diff: Option<String>,
+    pub diff: Option<ArtifactId>,
     #[serde(default)]
     pub changed_ratio: Option<f64>,
 }
@@ -125,7 +126,7 @@ pub struct NewStep {
     #[serde(default)]
     pub verification: String,
     #[serde(default)]
-    pub evidence: Option<String>,
+    pub evidence: Option<ArtifactId>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

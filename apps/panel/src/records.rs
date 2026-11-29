@@ -160,7 +160,7 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
         .evidence
         .iter()
         .map(|id| {
-            let url = media::url(id);
+            let url = media::url(id.as_str());
             let known = assets.iter().find(|asset| asset.url == url);
             EvidenceAsset {
                 run_key: known.map(|asset| asset.run_key.clone()).unwrap_or_default(),
@@ -222,9 +222,9 @@ fn fix_of(fix: Fix) -> FixRecord {
                 base_revision: pair.base_revision,
                 revision: pair.revision,
                 stale: pair.stale,
-                before_url: media::url(&pair.before),
-                after_url: media::url(&pair.after),
-                diff_url: pair.diff.as_deref().map(media::url),
+                before_url: media::url(pair.before.as_str()),
+                after_url: media::url(pair.after.as_str()),
+                diff_url: pair.diff.as_ref().map(|id| media::url(id.as_str())),
             })
             .collect(),
         steps: fix
@@ -236,7 +236,11 @@ fn fix_of(fix: Fix) -> FixRecord {
                 title: step.step.title,
                 detail: step.step.detail,
                 verification: step.step.verification,
-                evidence_url: step.step.evidence.as_deref().map(media::url),
+                evidence_url: step
+                    .step
+                    .evidence
+                    .as_ref()
+                    .map(|id| media::url(id.as_str())),
             })
             .collect(),
         reviews: fix
@@ -339,7 +343,10 @@ mod tests {
             diagnosis: String::new(),
             proposed_solution: String::new(),
             rules: vec![],
-            evidence: vec![ARTIFACT.to_owned(), OTHER_ARTIFACT.to_owned()],
+            evidence: vec![
+                rupicola_api::ArtifactId::parse(ARTIFACT).unwrap(),
+                rupicola_api::ArtifactId::parse(OTHER_ARTIFACT).unwrap(),
+            ],
             selections: vec![],
             comments: vec![],
             author: None,
@@ -393,11 +400,15 @@ mod tests {
                 route: String::new(),
                 viewport: String::new(),
                 theme: String::new(),
-                before: ARTIFACT.to_owned(),
-                after: OTHER_ARTIFACT.to_owned(),
+                before: rupicola_api::ArtifactId::parse(ARTIFACT).unwrap(),
+                after: rupicola_api::ArtifactId::parse(OTHER_ARTIFACT).unwrap(),
                 diff: None,
                 changed_ratio: None,
-                ..Comparison::default()
+                view: rupicola_api::ComparisonView::default(),
+                base_revision: String::new(),
+                revision: String::new(),
+                applied_fixes: Vec::new(),
+                stale: false,
             }],
             selections: vec![],
             steps: vec![Step {
@@ -405,7 +416,7 @@ mod tests {
                     title: "Edit".to_owned(),
                     detail: String::new(),
                     verification: String::new(),
-                    evidence: Some(ARTIFACT.to_owned()),
+                    evidence: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
                 },
                 created_at: SECOND_MS,
             }],

@@ -12,7 +12,7 @@ const RECENT_PER_PROJECT: usize = 50;
 
 fn run_of(project: &Project, capture: &Capture) -> Run {
     Run {
-        key: capture.id.clone(),
+        key: capture.id.as_str().to_owned(),
         project_id: project.id.as_str().to_owned(),
         project: project.label.clone(),
         scenario: capture.scenario.clone(),
@@ -106,7 +106,7 @@ mod tests {
 
     fn artifact(id: &str) -> Artifact {
         Artifact {
-            id: id.to_owned(),
+            id: rupicola_api::ArtifactId::parse(id).unwrap(),
             path: "checkpoints/before.png".to_owned(),
             mime: "image/png".to_owned(),
             bytes: 1,
@@ -116,7 +116,7 @@ mod tests {
 
     fn capture() -> Capture {
         Capture {
-            id: CAPTURE.to_owned(),
+            id: rupicola_api::CaptureId::parse(CAPTURE).unwrap(),
             project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             scenario: "Settings".to_owned(),
             revision: None,
@@ -135,9 +135,9 @@ mod tests {
             }],
             clips: Vec::new(),
             findings: vec![ApiFinding {
-                id: "f1".to_owned(),
+                id: rupicola_api::FindingId::parse("f1").unwrap(),
                 note: NOTE.to_owned(),
-                evidence_artifact_id: Some(ARTIFACT.to_owned()),
+                evidence_artifact_id: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
                 author: Some("ana".to_owned()),
                 created_at: 8,
             }],
@@ -171,7 +171,10 @@ mod tests {
         );
         assert_eq!(run.capture.blocker.as_deref(), Some("no browser"));
         assert_eq!(
-            run.capture.findings[0].evidence_artifact_id.as_deref(),
+            run.capture.findings[0]
+                .evidence_artifact_id
+                .as_ref()
+                .map(rupicola_api::ArtifactId::as_str),
             Some(ARTIFACT)
         );
         assert_eq!(run.capture.findings[0].note, NOTE);

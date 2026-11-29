@@ -95,6 +95,39 @@ impl TokenDigest {
 #[newtype(validate = sha256_hex)]
 pub struct CredentialId(String);
 
+fn entity_id(id: &str) -> Result<(), &'static str> {
+    if id.is_empty() {
+        Err("an id cannot be empty")
+    } else {
+        Ok(())
+    }
+}
+
+/// An id the server or a publishing client gave to one stored record. Only emptiness is
+/// refused, so every id already stored stays readable.
+macro_rules! entity_ids {
+    ($($(#[$doc:meta])+ $name:ident),+ $(,)?) => {$(
+        $(#[$doc])+
+        #[derive(
+            Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema, NewType,
+        )]
+        #[serde(transparent)]
+        #[newtype(validate = entity_id)]
+        pub struct $name(String);
+    )+};
+}
+
+entity_ids! {
+    /// Names a capture.
+    CaptureId,
+    /// Names a stored media file of a capture.
+    ArtifactId,
+    /// Names a review finding.
+    FindingId,
+    /// Names a frozen selection.
+    SelectionId,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

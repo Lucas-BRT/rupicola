@@ -4,6 +4,7 @@ use crate::{
     repositories::{MAX_LIST_ITEMS, push_in, selections},
 };
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{Fix, FixSelection, Review, Step};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -45,7 +46,8 @@ struct KeyedReviewRow {
 #[derive(sqlx::FromRow)]
 struct KeyedFixSelectionRow {
     fix_id: String,
-    selection_id: String,
+    #[sqlx(try_from = "String")]
+    selection_id: SelectionId,
     role: String,
 }
 
@@ -77,7 +79,7 @@ async fn batch_fix_selections(
     push_in(&mut qb, ids);
     qb.push(" ORDER BY fix_id, position");
     let sel_rows: Vec<KeyedFixSelectionRow> = qb.build_query_as().fetch_all(db).await?;
-    let mut links_by_id: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut links_by_id: HashMap<String, Vec<(SelectionId, String)>> = HashMap::new();
     let mut unique_sel_ids = HashSet::new();
     let mut all_sel_ids = Vec::new();
     for item in sel_rows {
@@ -89,7 +91,8 @@ async fn batch_fix_selections(
             .or_default()
             .push((item.selection_id, item.role));
     }
-    let selections_by_id: HashMap<String, rupicola_api::Selection> = if all_sel_ids.is_empty() {
+    let selections_by_id: HashMap<SelectionId, rupicola_api::Selection> = if all_sel_ids.is_empty()
+    {
         HashMap::new()
     } else {
         selections::load(db, &all_sel_ids)
@@ -234,8 +237,8 @@ pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fi
                 .remove(&id)
                 .unwrap_or_default()
                 .into_iter()
-                .map(Step::from)
-                .collect(),
+                .map(Step::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             reviews,
             mismatch_override_reason: row.mismatch_override_reason,
             author: row.author,

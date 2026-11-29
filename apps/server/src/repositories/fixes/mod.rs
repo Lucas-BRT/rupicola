@@ -1,7 +1,10 @@
 //! SQLite queries for `fixes`, `fix_problems`, `fix_tactics`, `fix_files`,
 //! `fix_comparisons`, `fix_selections`, `fix_steps` and `fix_reviews`.
 
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 mod batch;
 
 pub use batch::list_details;
@@ -51,10 +54,13 @@ pub(super) struct ComparisonRow {
     viewport: String,
     theme: String,
     #[row(rename = "before")]
+    #[row(try_from)]
     before_artifact_id: String,
     #[row(rename = "after")]
+    #[row(try_from)]
     after_artifact_id: String,
     #[row(rename = "diff")]
+    #[row(opt_parse)]
     diff_artifact_id: Option<String>,
     changed_ratio: Option<f64>,
     #[row(parse)]
@@ -96,7 +102,7 @@ pub(super) fn comparisons_of(
 
 /// A `fix_steps` row.
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
-#[row(into = Step, nest(step = NewStep))]
+#[row(try_into = Step, nest(step = NewStep))]
 pub(super) struct StepRow {
     #[row(group = step)]
     title: String,
@@ -105,6 +111,7 @@ pub(super) struct StepRow {
     #[row(group = step)]
     verification: String,
     #[row(group = step, rename = "evidence")]
+    #[row(opt_parse)]
     evidence_artifact_id: Option<String>,
     created_at: i64,
 }
@@ -148,9 +155,9 @@ pub async fn problem_belongs(
 pub async fn capture_of_artifact(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    artifact: &str,
-) -> Result<Option<String>, ApiError> {
-    let capture = sqlx::query_scalar(
+    artifact: &ArtifactId,
+) -> Result<Option<CaptureId>, ApiError> {
+    let capture: Option<String> = sqlx::query_scalar(
         "SELECT a.capture_id FROM artifacts a JOIN captures c ON c.id = a.capture_id
          WHERE a.id = ?1 AND c.project_id = ?2",
     )
@@ -158,7 +165,7 @@ pub async fn capture_of_artifact(
     .bind(project)
     .fetch_optional(&mut *tx)
     .await?;
-    Ok(capture)
+    crate::repositories::stored(capture)
 }
 
 /// Capture & plan metadata for one artifact, used by the anti-hallucination parity guard.
@@ -174,7 +181,7 @@ pub struct ArtifactPlanMeta {
 pub async fn artifact_plan_meta(
     db: &SqlitePool,
     project: &ProjectId,
-    artifact: &str,
+    artifact: &ArtifactId,
 ) -> Result<Option<ArtifactPlanMeta>, ApiError> {
     Ok(sqlx::query_as(
         "SELECT a.capture_id, a.owner_id, c.plan_json, c.plan_digest
@@ -507,17 +514,18 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
     .bind(id)
     .fetch_all(db)
     .await?;
-    let ids: Vec<String> = cited
+    let ids = cited
         .iter()
-        .map(|(selection, _)| selection.clone())
-        .collect();
+        .map(|(selection, _)| SelectionId::parse(selection))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(crate::repositories::corrupt)?;
     let roles: HashMap<String, String> = cited.into_iter().collect();
     let selections = selections::load(db, &ids)
         .await?
         .into_iter()
         .map(|selection| {
             let role = roles
-                .get(&selection.id)
+                .get(selection.id.as_str())
                 .map_or(Ok(FixSelectionRole::Baseline), |role| role.parse())
                 .map_err(anyhow::Error::from)?;
             Ok(FixSelection { role, selection })
@@ -535,7 +543,10 @@ pub async fn load(db: &SqlitePool, id: &str) -> Result<Fix, ApiError> {
         files,
         comparisons: comparisons_of(comparisons, id, &approved)?,
         selections,
-        steps: steps.into_iter().map(Step::from).collect(),
+        steps: steps
+            .into_iter()
+            .map(Step::try_from)
+            .collect::<Result<Vec<_>, _>>()?,
         reviews: reviews
             .into_iter()
             .map(Review::try_from)
@@ -643,7 +654,7 @@ pub async fn replace_auto_selections(
     fix_id: &str,
     before_label: &str,
     after_label: &str,
-    new_links: &[(FixSelectionRole, String)],
+    new_links: &[(FixSelectionRole, SelectionId)],
 ) -> Result<(), ApiError> {
     sqlx::query(
         "DELETE FROM fix_selections
@@ -661,7 +672,7 @@ pub async fn replace_auto_selections(
     let base_pos = next_selection_position(tx, fix_id).await?;
     for (offset, (role, selection_id)) in new_links.iter().enumerate() {
         let pos = base_pos + i64::try_from(offset).map_err(anyhow::Error::from)?;
-        cite(tx, project, fix_id, selection_id, *role, pos).await?;
+        cite(tx, project, fix_id, selection_id.as_str(), *role, pos).await?;
     }
     Ok(())
 }

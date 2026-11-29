@@ -1,7 +1,9 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{
     CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps, DesignSystemWriteOps,
     DocumentEdit, Fix, FixReadOps, FixSelectionLink, FixSelectionOps, FixSummary, FixWriteOps,
@@ -44,24 +46,28 @@ impl<A: Api> ProblemWriteOps for WorkspaceClient<A> {
         self.api.comment_problem(&self.token, id, form).await
     }
 
-    async fn problem_analyze(&self, project: &ProjectId, capture: &str) -> Result<Vec<Problem>> {
+    async fn problem_analyze(
+        &self,
+        project: &ProjectId,
+        capture: &CaptureId,
+    ) -> Result<Vec<Problem>> {
         self.api
-            .analyze_capture(&self.token, project, capture)
+            .analyze_capture(&self.token, project, capture.as_str())
             .await
     }
 }
 
 #[async_trait]
 impl<A: Api> ProblemSelectionOps for WorkspaceClient<A> {
-    async fn problem_cite_selection(&self, id: &str, selection: &str) -> Result<Problem> {
+    async fn problem_cite_selection(&self, id: &str, selection: &SelectionId) -> Result<Problem> {
         self.api
-            .cite_problem_selection(&self.token, id, selection)
+            .cite_problem_selection(&self.token, id, selection.as_str())
             .await
     }
 
-    async fn problem_uncite_selection(&self, id: &str, selection: &str) -> Result<Problem> {
+    async fn problem_uncite_selection(&self, id: &str, selection: &SelectionId) -> Result<Problem> {
         self.api
-            .uncite_problem_selection(&self.token, id, selection)
+            .uncite_problem_selection(&self.token, id, selection.as_str())
             .await
     }
 }
@@ -101,17 +107,17 @@ impl<A: Api> FixSelectionOps for WorkspaceClient<A> {
     async fn fix_cite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix> {
         self.api
-            .cite_fix_selection(&self.token, id, selection, link)
+            .cite_fix_selection(&self.token, id, selection.as_str(), link)
             .await
     }
 
-    async fn fix_uncite_selection(&self, id: &str, selection: &str) -> Result<Fix> {
+    async fn fix_uncite_selection(&self, id: &str, selection: &SelectionId) -> Result<Fix> {
         self.api
-            .uncite_fix_selection(&self.token, id, selection)
+            .uncite_fix_selection(&self.token, id, selection.as_str())
             .await
     }
 }
@@ -126,8 +132,8 @@ impl<A: Api> SelectionOps for WorkspaceClient<A> {
         self.api.create_selection(&self.token, project, form).await
     }
 
-    async fn selection_get(&self, id: &str) -> Result<Selection> {
-        self.api.selection(&self.token, id).await
+    async fn selection_get(&self, id: &SelectionId) -> Result<Selection> {
+        self.api.selection(&self.token, id.as_str()).await
     }
 }
 
@@ -215,13 +221,15 @@ impl<A: Api> TopicWriteOps for WorkspaceClient<A> {
         self.api.delete_topic(&self.token, id, recursive).await
     }
 
-    async fn topic_file_capture(&self, id: &str, capture: &str) -> Result<()> {
-        self.api.file_topic_capture(&self.token, id, capture).await
+    async fn topic_file_capture(&self, id: &str, capture: &CaptureId) -> Result<()> {
+        self.api
+            .file_topic_capture(&self.token, id, capture.as_str())
+            .await
     }
 
-    async fn topic_unfile_capture(&self, id: &str, capture: &str) -> Result<()> {
+    async fn topic_unfile_capture(&self, id: &str, capture: &CaptureId) -> Result<()> {
         self.api
-            .unfile_topic_capture(&self.token, id, capture)
+            .unfile_topic_capture(&self.token, id, capture.as_str())
             .await
     }
 }

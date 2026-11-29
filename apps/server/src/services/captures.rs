@@ -12,6 +12,8 @@ use crate::{
     },
     state::{AppState, Shared},
 };
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
@@ -94,7 +96,7 @@ pub async fn list(
 pub async fn require_capture(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     role: Role,
 ) -> Result<(), ApiError> {
     let project = captures::project_of(&state.db, capture)
@@ -107,7 +109,7 @@ pub async fn require_capture(
 pub async fn require_project_artifact(
     state: &AppState,
     project: &ProjectId,
-    artifact: &str,
+    artifact: &ArtifactId,
 ) -> Result<(), ApiError> {
     if captures::artifact_in_project(&state.db, artifact, project).await? {
         Ok(())
@@ -118,16 +120,20 @@ pub async fn require_project_artifact(
     }
 }
 
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Capture, ApiError> {
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &CaptureId,
+) -> Result<Capture, ApiError> {
     require_capture(state, principal, id, Role::Reader).await?;
-    captures::load(&state.db, id).await
+    captures::load(&state.db, id.as_str()).await
 }
 
 /// Reviewers note what they saw; the capture becomes reviewed.
 pub async fn add_finding(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &CaptureId,
     form: NewFinding,
 ) -> Result<Finding, ApiError> {
     require_capture(state, principal, id, Role::Reviewer).await?;
@@ -140,7 +146,10 @@ pub async fn add_finding(
         ));
     }
     let finding = Finding {
-        id: uuid::Uuid::now_v7().to_string(),
+        id: uuid::Uuid::now_v7()
+            .to_string()
+            .try_into()
+            .map_err(anyhow::Error::from)?,
         note: note.to_owned(),
         evidence_artifact_id: form.evidence_artifact_id,
         author: principal.handle.clone(),
@@ -157,7 +166,7 @@ pub async fn add_finding(
 pub async fn artifact(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ArtifactId,
 ) -> Result<ArtifactBlob, ApiError> {
     let blob = captures::artifact_blob(&state.db, id)
         .await?
@@ -170,7 +179,7 @@ pub async fn artifact(
 pub async fn read_artifact_range(
     state: &Shared,
     principal: &Principal,
-    id: &str,
+    id: &ArtifactId,
     offset: u64,
     length: usize,
 ) -> Result<(ArtifactBlob, Vec<u8>), ApiError> {

@@ -95,11 +95,19 @@ pub async fn create_fix_action(
             route,
             viewport,
             theme,
-            before: crate::records::artifact_of(before).to_owned(),
-            after: crate::records::artifact_of(after).to_owned(),
+            before: crate::records::artifact_of(before)
+                .parse()
+                .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
+            after: crate::records::artifact_of(after)
+                .parse()
+                .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
             diff: None,
             changed_ratio: None,
-            ..rupicola_api::Comparison::default()
+            view: rupicola_api::ComparisonView::default(),
+            base_revision: String::new(),
+            revision: String::new(),
+            applied_fixes: Vec::new(),
+            stale: false,
         }]
     };
     let new = rupicola_api::NewFix {

@@ -15,6 +15,7 @@ use crate::{
     services::access::{require, require_publisher, require_reader},
     state::AppState,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit, Role, record::ParentRef};
 
@@ -23,7 +24,7 @@ use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit, Role, record
 async fn project_of(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     role: Role,
 ) -> Result<ProjectId, ApiError> {
     let project = lineage::live_project(&state.db, capture)
@@ -42,7 +43,7 @@ async fn project_of(
 pub async fn graph(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     asked: Option<u32>,
 ) -> Result<LineageGraph, ApiError> {
     project_of(state, principal, capture, Role::Reader).await?;
@@ -59,14 +60,14 @@ pub async fn graph(
 pub async fn compare(
     state: &AppState,
     principal: &Principal,
-    before: &str,
-    after: &str,
+    before: &CaptureId,
+    after: &CaptureId,
 ) -> Result<CaptureDiff, ApiError> {
     let owners = lineage::owners(&state.db, before, after).await?;
-    let found = |id: &str| {
+    let found = |id: &CaptureId| {
         owners
             .iter()
-            .find(|owner| owner.id == id)
+            .find(|owner| owner.id == *id)
             .map(|owner| &owner.project_id)
     };
     let (Some(project), Some(other)) = (found(before), found(after)) else {
@@ -86,7 +87,7 @@ pub async fn compare(
 }
 
 /// The lineage of `capture` as it stands.
-async fn load(state: &AppState, capture: &str) -> Result<Lineage, ApiError> {
+async fn load(state: &AppState, capture: &CaptureId) -> Result<Lineage, ApiError> {
     Ok(Lineage {
         parents: lineage::parents(&state.db, capture).await?,
         generation: lineage::generation(&state.db, capture).await?,
@@ -98,7 +99,7 @@ async fn load(state: &AppState, capture: &str) -> Result<Lineage, ApiError> {
 pub async fn get(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Lineage, ApiError> {
     project_of(state, principal, capture, Role::Reader).await?;
     load(state, capture).await
@@ -110,12 +111,12 @@ pub async fn get(
 pub async fn edit(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     form: &ParentsEdit,
 ) -> Result<Lineage, ApiError> {
     let project = project_of(state, principal, capture, Role::Reviewer).await?;
     let actor = principal.person()?;
-    let reason = check_edit(capture, form)?;
+    let reason = check_edit(capture.as_str(), form)?;
     let ids: Vec<&str> = form.parents.iter().map(|p| p.id.as_str()).collect();
     let mut tx = state.db.begin().await?;
     check_known(&ids, &records::live(&mut *tx, &project, &ids).await?)?;
@@ -123,7 +124,7 @@ pub async fn edit(
         .await?
         .into_iter()
         .map(|edge| ParentRef {
-            id: edge.id,
+            id: edge.id.into_inner(),
             kind: edge.kind,
         })
         .collect();
@@ -138,7 +139,7 @@ pub async fn edit(
     lineage::insert_event(
         &mut *tx,
         &Event {
-            capture,
+            capture: capture.as_str(),
             generation: form.generation + 1,
             actor,
             reason,

@@ -3,6 +3,9 @@ use crate::{
     http::ops::ServerOps,
     state::Shared,
 };
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
+use rupicola_api::SelectionId;
 use rupicola_api::{
     CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect, DocumentEdit,
     FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult, NewComment,
@@ -64,47 +67,47 @@ pub(super) enum Call {
         query: Option<String>,
     },
     CaptureGet {
-        id: String,
+        id: CaptureId,
     },
     CaptureCapabilities {},
     CapturePublish(PublishCaptureRequest),
     CaptureReview {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         finding: NewFinding,
     },
     CaptureCitations {
-        id: String,
+        id: CaptureId,
     },
     CaptureDelete {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: CaptureRemoval,
     },
     CaptureRecapture {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: rupicola_api::RecaptureRequest,
     },
     CaptureLineage {
-        id: String,
+        id: CaptureId,
         #[serde(default)]
         depth: Option<u32>,
     },
     CaptureParentsGet {
-        id: String,
+        id: CaptureId,
     },
     CaptureParentsEdit {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: ParentsEdit,
     },
     CaptureCompare {
-        before: String,
-        after: String,
+        before: CaptureId,
+        after: CaptureId,
     },
     ArtifactRead {
-        id: String,
+        id: ArtifactId,
         #[serde(default)]
         offset: u64,
         #[serde(default = "default_read_bytes")]
@@ -139,15 +142,15 @@ pub(super) enum Call {
     },
     ProblemAnalyze {
         project: ProjectId,
-        capture: String,
+        capture: CaptureId,
     },
     ProblemCiteSelection {
         id: String,
-        selection: String,
+        selection: SelectionId,
     },
     ProblemUnciteSelection {
         id: String,
-        selection: String,
+        selection: SelectionId,
     },
     FixList {
         project: ProjectId,
@@ -175,13 +178,13 @@ pub(super) enum Call {
     },
     FixCiteSelection {
         id: String,
-        selection: String,
+        selection: SelectionId,
         #[serde(flatten)]
         link: FixSelectionLink,
     },
     FixUnciteSelection {
         id: String,
-        selection: String,
+        selection: SelectionId,
     },
     DesignList {
         project: ProjectId,
@@ -266,7 +269,7 @@ pub(super) enum Call {
         form: NewSelection,
     },
     SelectionGet {
-        id: String,
+        id: SelectionId,
     },
     TopicTree {
         project: ProjectId,
@@ -298,11 +301,11 @@ pub(super) enum Call {
     },
     TopicFileCapture {
         id: String,
-        capture: String,
+        capture: CaptureId,
     },
     TopicUnfileCapture {
         id: String,
-        capture: String,
+        capture: CaptureId,
     },
     OfflineDiscover {
         #[serde(default = "default_dot")]
@@ -326,31 +329,31 @@ pub(super) enum Call {
     CaptureRecordClip(RecordClipRequest),
     CaptureSnapshotCheckpoint(SnapshotCheckpointRequest),
     MediaProbe {
-        artifact_id: String,
+        artifact_id: ArtifactId,
     },
     MediaMotionDiff {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(default = "default_motion_threshold")]
         threshold: f64,
     },
     MediaContactSheet {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         req: ContactSheetRequest,
     },
     MediaSampleFrames {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         strategy: FrameSampleStrategy,
     },
     VisualDiffImages {
-        before_artifact_id: String,
-        after_artifact_id: String,
+        before_artifact_id: ArtifactId,
+        after_artifact_id: ArtifactId,
         #[serde(default = "default_diff_mode")]
         mode: VisualDiffMode,
     },
     VisualCropRegion {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         rect: CropRect,
     },

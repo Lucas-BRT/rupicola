@@ -1,5 +1,6 @@
 //! Design records: the briefs, directions, tactics and decisions behind a project's interface.
 
+use crate::ArtifactId;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -65,7 +66,7 @@ pub struct NewDesignEntry {
     pub reference: Option<String>,
     /// Artifact id of a capture file that backs the record.
     #[serde(default)]
-    pub evidence: Option<String>,
+    pub evidence: Option<ArtifactId>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

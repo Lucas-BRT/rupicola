@@ -365,7 +365,7 @@ pub enum CaptureStep {
 /// A stored media file; fetch its bytes from `GET /v1/artifacts/{id}`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Artifact {
-    pub id: String,
+    pub id: ArtifactId,
     pub path: String,
     pub mime: String,
     pub bytes: u64,
@@ -396,9 +396,9 @@ pub struct Clip {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    pub id: String,
+    pub id: FindingId,
     pub note: String,
-    pub evidence_artifact_id: Option<String>,
+    pub evidence_artifact_id: Option<ArtifactId>,
     pub author: Option<String>,
     pub created_at: i64,
 }
@@ -409,12 +409,12 @@ pub struct Finding {
 pub struct NewFinding {
     pub note: String,
     #[serde(default)]
-    pub evidence_artifact_id: Option<String>,
+    pub evidence_artifact_id: Option<ArtifactId>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Capture {
-    pub id: String,
+    pub id: CaptureId,
     pub project_id: ProjectId,
     pub scenario: String,
     pub revision: Option<String>,
@@ -451,13 +451,13 @@ pub struct CapturePage {
 /// One row of `GET /v1/projects/{id}/captures`, newest first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct CaptureSummary {
-    pub id: String,
+    pub id: CaptureId,
     pub scenario: String,
     pub status: CaptureStatus,
     pub inspection: Inspection,
     pub created_at: i64,
     /// Artifact id of the first checkpoint, for a thumbnail.
-    pub preview: Option<String>,
+    pub preview: Option<ArtifactId>,
 }
 
 /// `POST /v1/projects/{id}/invites`. The code is valid for `hours` (default 24,

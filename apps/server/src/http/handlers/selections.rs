@@ -2,6 +2,7 @@
 
 use crate::services::selections;
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{NewSelection, Selection};
 
 handler!(
@@ -11,7 +12,7 @@ handler!(
 
 handler!(
     /// `GET /v1/selections/{id}`
-    get(id) -> Selection => selections::get
+    get(id: SelectionId) -> Selection => selections::get
 );
 
 #[cfg(test)]
@@ -59,7 +60,7 @@ mod tests {
         }
         let capture: Capture =
             json(&call(port, "GET", &format!("/v1/captures/{A}"), Some(&ana), None).await);
-        let artifact = capture.checkpoints[0].artifact.id.clone();
+        let artifact = capture.checkpoints[0].artifact.id.as_str().to_owned();
         (port, [ana, bruno, carla], artifact)
     }
 

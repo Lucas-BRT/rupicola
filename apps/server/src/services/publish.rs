@@ -12,6 +12,7 @@ use crate::{
     services::{access::require_publisher, limits},
     state::AppState,
 };
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{Capture, Limits, Role, record::CaptureRecord};
 use sqlx::SqliteConnection;
@@ -81,19 +82,21 @@ async fn keep(
     record: &CaptureRecord,
     digest: &str,
 ) -> Result<(), ApiError> {
+    let capture =
+        CaptureId::parse(&record.id).map_err(|error| ApiError::invalid(error.to_string()))?;
     records::insert(&mut *tx, project, record, digest, now_ms()).await?;
     for (position, member) in record.members.iter().enumerate() {
         let surface = match &member.surface {
             Some(key) => Some(records::surface_id(tx, project, key).await?),
             None => None,
         };
-        records::insert_member(&mut *tx, &record.id, position, member, surface.as_deref()).await?;
+        records::insert_member(&mut *tx, &capture, position, member, surface.as_deref()).await?;
     }
     for (position, parent) in record.parents.iter().enumerate() {
         records::insert_parent(
             &mut *tx,
             project,
-            &record.id,
+            &capture,
             &parent.id,
             parent.kind.as_str(),
             position,
@@ -101,7 +104,7 @@ async fn keep(
         .await?;
     }
     for (key, value) in record.environment.facets() {
-        records::insert_facet(&mut *tx, project, &record.id, &key, &value).await?;
+        records::insert_facet(&mut *tx, project, &capture, &key, &value).await?;
     }
     audit::record(
         &mut *tx,

@@ -1,6 +1,9 @@
 //! Selections: frozen lists of anchors into captures that problems and fixes cite as proof,
 //! without copying anything. Changing the proof means making a new selection.
 
+use crate::ArtifactId;
+use crate::CaptureId;
+use crate::SelectionId;
 use serde::{Deserialize, Serialize};
 
 /// Most anchors one selection may hold.
@@ -34,9 +37,9 @@ pub struct Fragment {
 /// capture.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct SelectionItem {
-    pub capture: String,
+    pub capture: CaptureId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub artifact: Option<String>,
+    pub artifact: Option<ArtifactId>,
     /// The file's path in the capture, for a client that knows the record but not the ids.
     /// The server answers with the artifact id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,7 +59,7 @@ pub struct NewSelection {
 /// A selection as kept.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Selection {
-    pub id: String,
+    pub id: SelectionId,
     pub label: String,
     pub author: Option<String>,
     pub created_at: i64,
@@ -65,10 +68,10 @@ pub struct Selection {
 
 impl Selection {
     /// The files this selection holds up as proof.
-    pub fn proof(&self) -> impl Iterator<Item = &str> {
+    pub fn proof(&self) -> impl Iterator<Item = &ArtifactId> {
         self.items
             .iter()
             .filter(|item| item.mark == SelectionMark::Proof)
-            .filter_map(|item| item.artifact.as_deref())
+            .filter_map(|item| item.artifact.as_ref())
     }
 }

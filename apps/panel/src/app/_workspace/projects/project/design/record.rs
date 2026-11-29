@@ -73,7 +73,10 @@ async fn save_design(
         surface: clean(form.surface),
         supersedes: clean(form.supersedes),
         reference,
-        evidence: clean(form.evidence),
+        evidence: clean(form.evidence)
+            .map(rupicola_api::ArtifactId::parse)
+            .transpose()
+            .map_err(|_| crate::StatusCode::UNPROCESSABLE_ENTITY)?,
     };
     panel
         .api

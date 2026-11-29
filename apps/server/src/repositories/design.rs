@@ -33,7 +33,7 @@ struct Row {
     supersedes: Option<String>,
     #[row(group = entry)]
     reference: Option<String>,
-    #[row(group = entry)]
+    #[row(group = entry, opt_parse)]
     evidence: Option<String>,
     author: Option<String>,
     created_at: i64,

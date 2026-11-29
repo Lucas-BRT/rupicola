@@ -277,7 +277,7 @@ async fn upload_png_capture(port: u16, token: &str, revision: &str, rgba: [u8; 4
     record.members[0].owner = "full".to_owned();
     let created = publish_record(port, token, &record).await;
     assert_eq!(status(&created), StatusCode::CREATED, "{created}");
-    json::<rupicola_api::Capture>(&created).id
+    json::<rupicola_api::Capture>(&created).id.into_inner()
 }
 
 #[tokio::test]

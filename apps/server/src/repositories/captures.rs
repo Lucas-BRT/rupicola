@@ -1,6 +1,8 @@
 //! The `captures`, `artifacts` and `capture_findings` tables.
 
 use crate::domain::ApiError;
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::{
     Artifact, Capture, CaptureSummary, Checkpoint, Clip, Finding, Frame, Tombstone,
 };
@@ -11,6 +13,7 @@ use sqlx::SqliteExecutor;
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
 #[row(try_into = CaptureSummary)]
 struct SummaryRow {
+    #[row(try_from)]
     id: String,
     scenario: String,
     #[row(parse)]
@@ -18,6 +21,7 @@ struct SummaryRow {
     #[row(parse)]
     inspection: String,
     created_at: i64,
+    #[row(opt_parse)]
     preview: Option<String>,
 }
 
@@ -43,10 +47,12 @@ struct CaptureRow {
 
 /// A `capture_findings` row.
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
-#[row(into = Finding)]
+#[row(try_into = Finding)]
 struct FindingRow {
+    #[row(try_from)]
     id: String,
     note: String,
+    #[row(opt_parse)]
     evidence_artifact_id: Option<String>,
     author: Option<String>,
     created_at: i64,
@@ -55,7 +61,8 @@ struct FindingRow {
 /// An `artifacts` row.
 #[derive(sqlx::FromRow)]
 struct ArtifactRow {
-    id: String,
+    #[sqlx(try_from = "String")]
+    id: ArtifactId,
     role: String,
     owner_id: String,
     path: String,
@@ -69,7 +76,8 @@ struct ArtifactRow {
 /// Project, digest, media type and size of an artifact.
 #[derive(sqlx::FromRow)]
 pub struct ArtifactBlob {
-    pub capture_id: String,
+    #[sqlx(try_from = "String")]
+    pub capture_id: CaptureId,
     #[sqlx(try_from = "String")]
     pub project_id: ProjectId,
     #[sqlx(try_from = "String")]
@@ -120,7 +128,7 @@ pub async fn summaries(
 /// The project a capture belongs to.
 pub async fn project_of(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Option<ProjectId>, ApiError> {
     let project: Option<String> =
         sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1")
@@ -133,7 +141,7 @@ pub async fn project_of(
 /// Whether `artifact` is a file of one of `project`'s captures.
 pub async fn artifact_in_project(
     db: impl SqliteExecutor<'_>,
-    artifact: &str,
+    artifact: &ArtifactId,
     project: &ProjectId,
 ) -> sqlx::Result<bool> {
     let belongs: Option<i64> = sqlx::query_scalar(
@@ -150,8 +158,8 @@ pub async fn artifact_in_project(
 /// Whether `artifact` is a file of `capture`.
 pub async fn artifact_in_capture(
     db: impl SqliteExecutor<'_>,
-    artifact: &str,
-    capture: &str,
+    artifact: &ArtifactId,
+    capture: &CaptureId,
 ) -> sqlx::Result<bool> {
     let belongs: Option<i64> =
         sqlx::query_scalar("SELECT 1 FROM artifacts WHERE id = ?1 AND capture_id = ?2")
@@ -164,7 +172,7 @@ pub async fn artifact_in_capture(
 
 pub async fn artifact_blob(
     db: impl SqliteExecutor<'_>,
-    artifact: &str,
+    artifact: &ArtifactId,
 ) -> sqlx::Result<Option<ArtifactBlob>> {
     sqlx::query_as(
         "SELECT a.capture_id, c.project_id, a.sha256, a.mime, a.bytes FROM artifacts a
@@ -184,7 +192,7 @@ pub async fn insert_diff_artifact(
     sha256: &Sha256Hex,
     bytes: u64,
     now: i64,
-) -> Result<String, ApiError> {
+) -> Result<ArtifactId, ApiError> {
     let path = format!("diffs/{owner}.png");
     let capture_id = uuid::Uuid::now_v7().to_string();
     sqlx::query(
@@ -212,12 +220,12 @@ pub async fn insert_diff_artifact(
     .bind(i64::try_from(bytes).map_err(anyhow::Error::from)?)
     .execute(&mut *tx)
     .await?;
-    Ok(artifact_id)
+    artifact_id.try_into().map_err(super::corrupt)
 }
 
 pub async fn insert_finding(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     finding: &Finding,
 ) -> sqlx::Result<()> {
     sqlx::query(
@@ -235,7 +243,7 @@ pub async fn insert_finding(
     .map(drop)
 }
 
-pub async fn mark_reviewed(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::Result<()> {
+pub async fn mark_reviewed(db: impl SqliteExecutor<'_>, capture: &CaptureId) -> sqlx::Result<()> {
     sqlx::query("UPDATE captures SET inspection = 'reviewed' WHERE id = ?1")
         .bind(capture)
         .execute(db)
@@ -310,7 +318,7 @@ fn build_capture(
         .transpose()
         .map_err(anyhow::Error::from)?;
     Ok(Capture {
-        id,
+        id: id.try_into().map_err(super::corrupt)?,
         project_id: capture.project_id.try_into().map_err(super::corrupt)?,
         scenario: capture.scenario,
         revision: capture.revision,
@@ -327,7 +335,10 @@ fn build_capture(
         created_at: capture.created_at,
         checkpoints,
         clips,
-        findings: findings.into_iter().map(Finding::from).collect(),
+        findings: findings
+            .into_iter()
+            .map(Finding::try_from)
+            .collect::<Result<Vec<_>, _>>()?,
         deleted,
         plan_spec,
         plan_digest: super::stored(capture.plan_digest)?,

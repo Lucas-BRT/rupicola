@@ -191,7 +191,7 @@ async fn loaded_captures(cx: &Cx, filter: Filter) -> Result<impl View> {
         Some(
             captures
                 .into_iter()
-                .map(|c| c.id)
+                .map(|c| c.id.into_inner())
                 .collect::<BTreeSet<String>>(),
         )
     } else {

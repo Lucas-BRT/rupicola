@@ -1,6 +1,7 @@
 //! The `capture_parents` and `capture_parent_events` tables, and the graph they make.
 
 use crate::domain::{ApiError, lineage::Contents};
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{LineageEvent, LineageLink, LineageNode, ParentEdge, record::ParentRef};
 use sqlx::{SqliteConnection, SqliteExecutor};
@@ -11,7 +12,8 @@ const CYCLE_ERROR: &str = "capture lineage cycle";
 /// A row of a lineage graph's nodes.
 #[derive(sqlx::FromRow)]
 struct NodeRow {
-    id: String,
+    #[sqlx(try_from = "String")]
+    id: CaptureId,
     scenario: String,
     series: Option<String>,
     created_at: i64,
@@ -21,8 +23,10 @@ struct NodeRow {
 /// A `capture_parents` row seen from the child.
 #[derive(sqlx::FromRow)]
 struct LinkRow {
-    capture_id: String,
-    parent_id: String,
+    #[sqlx(try_from = "String")]
+    capture_id: CaptureId,
+    #[sqlx(try_from = "String")]
+    parent_id: CaptureId,
     kind: String,
     origin: String,
 }
@@ -48,7 +52,8 @@ struct Pair {
 /// A capture and the project it belongs to.
 #[derive(sqlx::FromRow)]
 pub struct Owner {
-    pub id: String,
+    #[sqlx(try_from = "String")]
+    pub id: CaptureId,
     #[sqlx(try_from = "String")]
     pub project_id: ProjectId,
 }
@@ -56,7 +61,7 @@ pub struct Owner {
 /// The captures within `depth` steps of `capture`, up and down.
 pub async fn reach(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     depth: u32,
 ) -> sqlx::Result<Vec<String>> {
     sqlx::query_scalar(
@@ -128,7 +133,7 @@ pub async fn links(
 }
 
 /// The files of a capture by path, and its environment facets by key.
-pub async fn contents(db: &sqlx::SqlitePool, capture: &str) -> sqlx::Result<Contents> {
+pub async fn contents(db: &sqlx::SqlitePool, capture: &CaptureId) -> sqlx::Result<Contents> {
     let files: Vec<Pair> =
         sqlx::query_as("SELECT path AS key, sha256 AS value FROM artifacts WHERE capture_id = ?1")
             .bind(capture)
@@ -147,7 +152,11 @@ pub async fn contents(db: &sqlx::SqlitePool, capture: &str) -> sqlx::Result<Cont
 }
 
 /// The projects of two captures, removed or not.
-pub async fn owners(db: impl SqliteExecutor<'_>, a: &str, b: &str) -> sqlx::Result<Vec<Owner>> {
+pub async fn owners(
+    db: impl SqliteExecutor<'_>,
+    a: &CaptureId,
+    b: &CaptureId,
+) -> sqlx::Result<Vec<Owner>> {
     sqlx::query_as("SELECT id, project_id FROM captures WHERE id IN (?1, ?2)")
         .bind(a)
         .bind(b)
@@ -158,7 +167,7 @@ pub async fn owners(db: impl SqliteExecutor<'_>, a: &str, b: &str) -> sqlx::Resu
 /// The project of a live capture.
 pub async fn live_project(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Option<ProjectId>, ApiError> {
     let project: Option<String> =
         sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
@@ -170,7 +179,7 @@ pub async fn live_project(
 
 pub async fn parents(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<ParentEdge>, ApiError> {
     let rows: Vec<LinkRow> = sqlx::query_as(
         "SELECT capture_id, parent_id, kind, origin FROM capture_parents WHERE capture_id = ?1
@@ -190,7 +199,7 @@ pub async fn parents(
         .collect()
 }
 
-pub async fn generation(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::Result<i64> {
+pub async fn generation(db: impl SqliteExecutor<'_>, capture: &CaptureId) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT parents_generation FROM captures WHERE id = ?1")
         .bind(capture)
         .fetch_one(db)
@@ -199,7 +208,7 @@ pub async fn generation(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::Res
 
 pub async fn history(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<LineageEvent>, ApiError> {
     let rows: Vec<EventRow> = sqlx::query_as(
         "SELECT generation, actor, reason, before, after, created_at
@@ -226,7 +235,7 @@ pub async fn history(
 /// Moves the lineage to the next generation if it is still `generation`; `false` otherwise.
 pub async fn advance(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     generation: i64,
 ) -> sqlx::Result<bool> {
     let moved = sqlx::query(
@@ -246,7 +255,7 @@ pub async fn advance(
 pub async fn replace(
     db: &mut SqliteConnection,
     project: &ProjectId,
-    capture: &str,
+    capture: &CaptureId,
     parents: &[ParentRef],
 ) -> Result<Option<String>, ApiError> {
     sqlx::query("DELETE FROM capture_parents WHERE capture_id = ?1")

@@ -53,7 +53,7 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
         .filter(|entry| {
             entry.scenario == run.scenario
                 && entry.status == CaptureStatus::Complete
-                && entry.id != key
+                && entry.id.as_str() != key
         })
         .cloned()
         .collect();
@@ -92,7 +92,7 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
         );
     let diff = if let Some((before_cap, _)) = &before {
         p.api
-            .compare_captures(&acc.session, &before_cap.id, &key)
+            .compare_captures(&acc.session, before_cap.id.as_str(), &key)
             .await
             .ok()
     } else {
@@ -149,8 +149,8 @@ fn before_checkpoint_maps(
     let mut artifact_ids = BTreeMap::new();
     if let Some(cap) = before {
         for item in &cap.checkpoints {
-            images.insert(item.id.clone(), media::url(&item.artifact.id));
-            artifact_ids.insert(item.id.clone(), item.artifact.id.clone());
+            images.insert(item.id.clone(), media::url(item.artifact.id.as_str()));
+            artifact_ids.insert(item.id.clone(), item.artifact.id.as_str().to_owned());
         }
     }
     (images, artifact_ids)
@@ -301,8 +301,15 @@ async fn create_selection_action(
             &NewSelection {
                 label: label.to_owned(),
                 items: vec![SelectionItem {
-                    capture: capture_id.to_owned(),
-                    artifact: Some(form.artifact_id.trim().to_owned()),
+                    capture: capture_id
+                        .parse()
+                        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
+                    artifact: Some(
+                        form.artifact_id
+                            .trim()
+                            .parse()
+                            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
+                    ),
                     path: None,
                     mark: SelectionMark::Proof,
                     fragment: None,
@@ -315,7 +322,7 @@ async fn create_selection_action(
     if !prob_id.is_empty() {
         panel
             .api
-            .cite_problem_selection(&account.session, prob_id, &sel.id)
+            .cite_problem_selection(&account.session, prob_id, sel.id.as_str())
             .await
             .map_err(|e| auth::api_error(&e))?;
     }
@@ -354,7 +361,7 @@ async fn render_visual_diff(panel: &Panel, account: &Account, form: &Review) -> 
         .ok_or(StatusCode::BAD_GATEWAY)?;
     let report: rupicola_api::VisualDiffReport =
         serde_json::from_str(text).map_err(|_| StatusCode::BAD_GATEWAY)?;
-    Ok(report.diff_artifact_id)
+    Ok(report.diff_artifact_id.into_inner())
 }
 
 /// Records a review note on a capture; the evidence is the id of one of its artifacts.
@@ -382,7 +389,10 @@ async fn record_inspection(
             &run.key,
             &NewFinding {
                 note: note.to_owned(),
-                evidence_artifact_id: evidence.map(str::to_owned),
+                evidence_artifact_id: evidence
+                    .map(rupicola_api::ArtifactId::parse)
+                    .transpose()
+                    .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
             },
         )
         .await
@@ -410,7 +420,7 @@ mod tests {
 
     fn sample_run() -> Run {
         let capture = ApiCapture {
-            id: "cap-1".to_owned(),
+            id: rupicola_api::CaptureId::parse("cap-1").unwrap(),
             project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             scenario: "home".to_owned(),
             revision: None,
@@ -422,7 +432,7 @@ mod tests {
             checkpoints: vec![Checkpoint {
                 id: "hero".to_owned(),
                 artifact: Artifact {
-                    id: "art-1".to_owned(),
+                    id: rupicola_api::ArtifactId::parse("art-1").unwrap(),
                     path: "checkpoints/hero.png".to_owned(),
                     mime: "image/png".to_owned(),
                     bytes: 100,
@@ -487,7 +497,7 @@ mod tests {
             .times(2)
             .returning(|_, _, form| {
                 Ok(Selection {
-                    id: "sel-1".to_owned(),
+                    id: rupicola_api::SelectionId::parse("sel-1").unwrap(),
                     label: form.label.clone(),
                     items: form.items.clone(),
                     author: None,
@@ -547,15 +557,15 @@ mod tests {
     async fn render_visual_diff_and_fetch_motion_diff_parse_mcp_replies() {
         let mut api = MockApi::new();
         let diff_json = serde_json::to_string(&VisualDiffReport {
-            before_artifact_id: "art-0".to_owned(),
-            after_artifact_id: "art-1".to_owned(),
-            diff_artifact_id: "art-diff-9".to_owned(),
+            before_artifact_id: rupicola_api::ArtifactId::parse("art-0").unwrap(),
+            after_artifact_id: rupicola_api::ArtifactId::parse("art-1").unwrap(),
+            diff_artifact_id: rupicola_api::ArtifactId::parse("art-diff-9").unwrap(),
             changed_ratio: 0.0042,
             changed_regions: Vec::new(),
         })
         .unwrap();
         let motion_json = serde_json::to_string(&MotionDiffReport {
-            artifact_id: "art-vid-1".to_owned(),
+            artifact_id: rupicola_api::ArtifactId::parse("art-vid-1").unwrap(),
             threshold: 0.1,
             spikes: vec![MotionSpike {
                 frame_index: 4,

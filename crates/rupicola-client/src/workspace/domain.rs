@@ -2,6 +2,8 @@ use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
 use base64::Engine as _;
+use rupicola_api::ArtifactId;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     ArtifactChunk, ArtifactReadOps, Capture, CaptureCapabilities, CaptureCatalogOps, CaptureDiff,
@@ -88,8 +90,8 @@ impl<A: Api> CaptureCatalogOps for WorkspaceClient<A> {
             .await
     }
 
-    async fn capture_get(&self, id: &str) -> Result<Capture> {
-        self.api.capture(&self.token, id).await
+    async fn capture_get(&self, id: &CaptureId) -> Result<Capture> {
+        self.api.capture(&self.token, id.as_str()).await
     }
 
     async fn capture_capabilities(&self) -> Result<CaptureCapabilities> {
@@ -103,57 +105,78 @@ impl<A: Api> CapturePublishOps for WorkspaceClient<A> {
         self.call_mcp("capture_publish", json!(req)).await
     }
 
-    async fn capture_review(&self, id: &str, finding: &NewFinding) -> Result<Finding> {
-        self.api.add_finding(&self.token, id, finding).await
+    async fn capture_review(&self, id: &CaptureId, finding: &NewFinding) -> Result<Finding> {
+        self.api
+            .add_finding(&self.token, id.as_str(), finding)
+            .await
     }
 }
 
 #[async_trait]
 impl<A: Api> CaptureLifecycleOps for WorkspaceClient<A> {
-    async fn capture_citations(&self, id: &str) -> Result<Citations> {
-        self.api.capture_citations(&self.token, id).await
+    async fn capture_citations(&self, id: &CaptureId) -> Result<Citations> {
+        self.api.capture_citations(&self.token, id.as_str()).await
     }
 
-    async fn capture_delete(&self, id: &str, form: &CaptureRemoval) -> Result<()> {
-        self.api.delete_capture(&self.token, id, form).await
+    async fn capture_delete(&self, id: &CaptureId, form: &CaptureRemoval) -> Result<()> {
+        self.api
+            .delete_capture(&self.token, id.as_str(), form)
+            .await
     }
 
     async fn capture_recapture(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &rupicola_api::RecaptureRequest,
     ) -> Result<rupicola_api::Job> {
-        self.api.recapture_capture(&self.token, id, form).await
+        self.api
+            .recapture_capture(&self.token, id.as_str(), form)
+            .await
     }
 }
 
 #[async_trait]
 impl<A: Api> CaptureLineageOps for WorkspaceClient<A> {
-    async fn capture_lineage(&self, id: &str, depth: Option<u32>) -> Result<LineageGraph> {
-        self.api.capture_lineage(&self.token, id, depth).await
+    async fn capture_lineage(&self, id: &CaptureId, depth: Option<u32>) -> Result<LineageGraph> {
+        self.api
+            .capture_lineage(&self.token, id.as_str(), depth)
+            .await
     }
 
-    async fn capture_parents_get(&self, id: &str) -> Result<Lineage> {
-        self.api.capture_parents(&self.token, id).await
+    async fn capture_parents_get(&self, id: &CaptureId) -> Result<Lineage> {
+        self.api.capture_parents(&self.token, id.as_str()).await
     }
 
-    async fn capture_parents_edit(&self, id: &str, form: &ParentsEdit) -> Result<Lineage> {
-        self.api.edit_capture_parents(&self.token, id, form).await
+    async fn capture_parents_edit(&self, id: &CaptureId, form: &ParentsEdit) -> Result<Lineage> {
+        self.api
+            .edit_capture_parents(&self.token, id.as_str(), form)
+            .await
     }
 
-    async fn capture_compare(&self, before: &str, after: &str) -> Result<CaptureDiff> {
-        self.api.compare_captures(&self.token, before, after).await
+    async fn capture_compare(&self, before: &CaptureId, after: &CaptureId) -> Result<CaptureDiff> {
+        self.api
+            .compare_captures(&self.token, before.as_str(), after.as_str())
+            .await
     }
 }
 
 #[async_trait]
 impl<A: Api> ArtifactReadOps for WorkspaceClient<A> {
-    async fn artifact_read(&self, id: &str, offset: u64, length: usize) -> Result<ArtifactChunk> {
+    async fn artifact_read(
+        &self,
+        id: &ArtifactId,
+        offset: u64,
+        length: usize,
+    ) -> Result<ArtifactChunk> {
         let len_u64 = u64::try_from(length.max(1)).unwrap_or(u64::MAX);
         let end = offset.saturating_add(len_u64).saturating_sub(1);
         let body = self
             .api
-            .artifact(&self.token, id, Some(format!("bytes={offset}-{end}")))
+            .artifact(
+                &self.token,
+                id.as_str(),
+                Some(format!("bytes={offset}-{end}")),
+            )
             .await?;
         let total = parse_total_from_range(body.content_range.as_deref(), body.bytes.len());
         let len = body.bytes.len();

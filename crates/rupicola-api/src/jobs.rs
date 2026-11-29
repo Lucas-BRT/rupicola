@@ -1,5 +1,6 @@
 //! Capture jobs: a request to run a scenario on trees of the code, taken by a runner.
 
+use crate::CaptureId;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -72,7 +73,7 @@ pub struct RecaptureRequest {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct JobCapture {
     /// A capture of the same project, already uploaded.
-    pub capture: String,
+    pub capture: CaptureId,
     pub tree: String,
     pub viewport: String,
     #[serde(default)]

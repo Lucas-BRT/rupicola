@@ -9,6 +9,7 @@ use crate::{
     state::Shared,
 };
 use base64::Engine as _;
+use rupicola_api::ArtifactId;
 use rupicola_api::Sha256Hex;
 use rupicola_api::{
     ArtifactChunk, CaptureStatus, ContactSheetRequest, FrameSampleStrategy, MediaProbe,
@@ -54,7 +55,11 @@ fn parse_rate(raw: &str) -> Option<f64> {
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn probe_video_path(path: &Path, artifact_id: &str, mime: &str) -> Result<MediaProbe, ApiError> {
+fn probe_video_path(
+    path: &Path,
+    artifact_id: &ArtifactId,
+    mime: &str,
+) -> Result<MediaProbe, ApiError> {
     let out = Command::new("ffprobe")
         .args([
             "-v",
@@ -117,7 +122,7 @@ fn probe_video_path(path: &Path, artifact_id: &str, mime: &str) -> Result<MediaP
 pub async fn probe(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
 ) -> Result<MediaProbe, ApiError> {
     let (blob, bytes) =
         captures::read_artifact_range(state, principal, artifact_id, 0, MAX_MEDIA_BYTES).await?;
@@ -157,7 +162,7 @@ pub async fn probe(
 pub async fn motion_diff(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
     threshold: f64,
 ) -> Result<MotionDiffReport, ApiError> {
     let (blob, bytes) =
@@ -249,7 +254,7 @@ pub async fn motion_diff(
 pub async fn contact_sheet(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
     req: &ContactSheetRequest,
 ) -> Result<ArtifactChunk, ApiError> {
     let cols = req.cols.clamp(1, 10);
@@ -379,7 +384,7 @@ struct ExtractedFrames {
 fn extract_frame_pngs(
     bytes: &[u8],
     mime: &str,
-    id: &str,
+    id: &ArtifactId,
     strategy: &FrameSampleStrategy,
 ) -> Result<ExtractedFrames, ApiError> {
     let tmp = write_temp_media(bytes, mime)?;
@@ -486,7 +491,7 @@ fn build_sampled_record(
 pub async fn sample_frames(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
     strategy: &FrameSampleStrategy,
 ) -> Result<SampledFrames, ApiError> {
     let (blob, bytes) =
@@ -538,14 +543,14 @@ pub async fn sample_frames(
     let record = build_sampled_record(
         cap_id.clone(),
         project.as_str().to_owned(),
-        blob.capture_id,
+        blob.capture_id.into_inner(),
         members,
     );
     let published = publish::publish(state, principal, &project, &cap_id, &record).await?;
     let cap = match published {
         publish::Published::New(c) | publish::Published::Same(c) => c,
     };
-    let by_path: BTreeMap<String, String> = cap
+    let by_path: BTreeMap<String, ArtifactId> = cap
         .clips
         .iter()
         .flat_map(|c| c.frames.iter())

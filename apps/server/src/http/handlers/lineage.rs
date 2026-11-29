@@ -9,6 +9,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
+use rupicola_api::CaptureId;
 use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit};
 
 /// How far a lineage graph should reach.
@@ -24,6 +25,7 @@ pub async fn graph(
     Path(capture): Path<String>,
     Query(reach): Query<Reach>,
 ) -> Result<Json<LineageGraph>, ApiError> {
+    let capture = crate::http::extract::segment(&capture)?;
     lineage::graph(&state, &principal, &capture, reach.depth)
         .await
         .map(Json)
@@ -31,17 +33,17 @@ pub async fn graph(
 
 handler!(
     /// `GET /v1/captures/{a}/compare/{b}`
-    compare(before, after) -> CaptureDiff => lineage::compare
+    compare(before: CaptureId, after: CaptureId) -> CaptureDiff => lineage::compare
 );
 
 handler!(
     /// `GET /v1/captures/{id}/parents`
-    get(capture) -> Lineage => lineage::get
+    get(capture: CaptureId) -> Lineage => lineage::get
 );
 
 handler!(
     /// `PUT /v1/captures/{id}/parents`
-    edit(capture; form: ParentsEdit) -> Lineage => lineage::edit
+    edit(capture: CaptureId; form: ParentsEdit) -> Lineage => lineage::edit
 );
 
 #[cfg(test)]

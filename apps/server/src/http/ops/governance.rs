@@ -4,7 +4,9 @@ use crate::{
     services::{design, design_systems, fixes, problems, selections, topics},
 };
 use async_trait::async_trait;
+use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{
     CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps, DesignSystemWriteOps,
     DocumentEdit, Fix, FixReadOps, FixSelectionLink, FixSelectionOps, FixSummary, FixWriteOps,
@@ -54,24 +56,28 @@ impl ProblemWriteOps for ServerOps {
     async fn problem_analyze(
         &self,
         project: &ProjectId,
-        capture: &str,
+        capture: &CaptureId,
     ) -> Result<Vec<Problem>, ApiError> {
-        problems::analyze_capture(&self.state, &self.principal, project, capture).await
+        problems::analyze_capture(&self.state, &self.principal, project, capture.as_str()).await
     }
 }
 
 #[async_trait]
 impl ProblemSelectionOps for ServerOps {
-    async fn problem_cite_selection(&self, id: &str, selection: &str) -> Result<Problem, ApiError> {
-        problems::cite_selection(&self.state, &self.principal, id, selection).await
+    async fn problem_cite_selection(
+        &self,
+        id: &str,
+        selection: &SelectionId,
+    ) -> Result<Problem, ApiError> {
+        problems::cite_selection(&self.state, &self.principal, id, selection.as_str()).await
     }
 
     async fn problem_uncite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
     ) -> Result<Problem, ApiError> {
-        problems::uncite_selection(&self.state, &self.principal, id, selection).await
+        problems::uncite_selection(&self.state, &self.principal, id, selection.as_str()).await
     }
 }
 
@@ -110,14 +116,18 @@ impl FixSelectionOps for ServerOps {
     async fn fix_cite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix, ApiError> {
-        fixes::cite_selection(&self.state, &self.principal, id, selection, link).await
+        fixes::cite_selection(&self.state, &self.principal, id, selection.as_str(), link).await
     }
 
-    async fn fix_uncite_selection(&self, id: &str, selection: &str) -> Result<Fix, ApiError> {
-        fixes::uncite_selection(&self.state, &self.principal, id, selection).await
+    async fn fix_uncite_selection(
+        &self,
+        id: &str,
+        selection: &SelectionId,
+    ) -> Result<Fix, ApiError> {
+        fixes::uncite_selection(&self.state, &self.principal, id, selection.as_str()).await
     }
 }
 
@@ -131,7 +141,7 @@ impl SelectionOps for ServerOps {
         selections::create(&self.state, &self.principal, project, form).await
     }
 
-    async fn selection_get(&self, id: &str) -> Result<Selection, ApiError> {
+    async fn selection_get(&self, id: &SelectionId) -> Result<Selection, ApiError> {
         selections::get(&self.state, &self.principal, id).await
     }
 }
@@ -233,11 +243,11 @@ impl TopicWriteOps for ServerOps {
         topics::remove(&self.state, &self.principal, id, recursive).await
     }
 
-    async fn topic_file_capture(&self, id: &str, capture: &str) -> Result<(), ApiError> {
+    async fn topic_file_capture(&self, id: &str, capture: &CaptureId) -> Result<(), ApiError> {
         topics::file(&self.state, &self.principal, id, capture).await
     }
 
-    async fn topic_unfile_capture(&self, id: &str, capture: &str) -> Result<(), ApiError> {
+    async fn topic_unfile_capture(&self, id: &str, capture: &CaptureId) -> Result<(), ApiError> {
         topics::unfile(&self.state, &self.principal, id, capture).await
     }
 }

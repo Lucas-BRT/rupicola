@@ -16,6 +16,7 @@ use crate::{
     },
     state::AppState,
 };
+use rupicola_api::ArtifactId;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem, ProblemPatch,
@@ -102,7 +103,7 @@ async fn insert_problem_in_tx(
     .await?;
     for (position, proof) in proofs.iter().enumerate() {
         let selection = keep(tx, project, principal.handle.as_deref(), proof).await?;
-        problems::cite(tx, project, &id, &selection, position).await?;
+        problems::cite(tx, project, &id, selection.as_str(), position).await?;
     }
     audit::record(
         &mut *tx,
@@ -164,7 +165,7 @@ pub async fn analyze_capture(
                     capture.environment.color_scheme.as_deref().unwrap_or(""),
                     capture.scenario
                 ),
-                Some(&first.artifact.id),
+                Some(first.artifact.id.as_str()),
             );
             if !existing
                 .iter()
@@ -187,8 +188,13 @@ pub async fn analyze_capture(
             .map(|problem| problem.diagnosis.clone())
             .collect();
         for finding in &capture.findings {
-            let candidate =
-                infer_from_finding(&finding.note, finding.evidence_artifact_id.as_deref());
+            let candidate = infer_from_finding(
+                &finding.note,
+                finding
+                    .evidence_artifact_id
+                    .as_ref()
+                    .map(ArtifactId::as_str),
+            );
             let rule_code = candidate.rules.first().map_or("", |r| r.code.as_str());
             if is_suppressed(&existing, &candidate.route, rule_code, &candidate.title)
                 || !seen_diagnoses.insert(candidate.diagnosis.clone())

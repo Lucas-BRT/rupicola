@@ -8,6 +8,7 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::ProjectId;
+use rupicola_api::SelectionId;
 use rupicola_api::{NewSelection, Role, Selection};
 use sqlx::SqliteConnection;
 
@@ -22,10 +23,13 @@ pub async fn keep(
     project: &ProjectId,
     author: Option<&str>,
     form: &NewSelection,
-) -> Result<String, ApiError> {
+) -> Result<SelectionId, ApiError> {
     let label = selection::validate(form)?;
-    let id = uuid::Uuid::now_v7().to_string();
-    selections::insert(tx, &id, project, label, author, now_ms()).await?;
+    let id: SelectionId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
+    selections::insert(tx, id.as_str(), project, label, author, now_ms()).await?;
     for (position, item) in form.items.iter().enumerate() {
         let artifact = selections::resolve_item(tx, project, item).await?;
         let fragment = item
@@ -38,9 +42,9 @@ pub async fn keep(
             tx,
             selections::NewSelectionItem {
                 project,
-                selection_id: &id,
+                selection_id: id.as_str(),
                 position: i64::try_from(position).map_err(anyhow::Error::from)?,
-                capture_id: &item.capture,
+                capture_id: item.capture.as_str(),
                 artifact_id: artifact.as_deref(),
                 mark: item.mark.as_str(),
                 fragment: fragment.as_deref(),
@@ -67,8 +71,12 @@ pub async fn create(
 }
 
 /// Loads one selection after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Selection, ApiError> {
-    let project = selections::project_of(&state.db, id)
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &SelectionId,
+) -> Result<Selection, ApiError> {
+    let project = selections::project_of(&state.db, id.as_str())
         .await?
         .ok_or(ApiError::NotFound)?;
     require_reader(state, principal, &project).await?;

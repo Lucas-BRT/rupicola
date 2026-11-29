@@ -6,6 +6,9 @@ use super::{
     MediaProbe, MotionDiffReport, OpsBase, PublishCaptureRequest, RecordClipRequest, SampledFrames,
     SnapshotCheckpointRequest, VisualDiffMode, VisualDiffReport,
 };
+use crate::ArtifactId;
+use crate::CaptureId;
+use crate::SelectionId;
 use crate::{
     Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval, CaptureSummary,
     Citations, Comment, DesignEntry, DocumentEdit, Finding, Fix, FixSelectionLink, FixSummary, Job,
@@ -63,23 +66,31 @@ pub trait CaptureCatalogOps: OpsBase {
         project: &ProjectId,
         query: Option<&str>,
     ) -> Result<CapturePage, Self::Error>;
-    async fn capture_get(&self, id: &str) -> Result<Capture, Self::Error>;
+    async fn capture_get(&self, id: &CaptureId) -> Result<Capture, Self::Error>;
     async fn capture_capabilities(&self) -> Result<CaptureCapabilities, Self::Error>;
 }
 
 #[async_trait]
 pub trait CapturePublishOps: OpsBase {
     async fn capture_publish(&self, req: &PublishCaptureRequest) -> Result<Capture, Self::Error>;
-    async fn capture_review(&self, id: &str, finding: &NewFinding) -> Result<Finding, Self::Error>;
+    async fn capture_review(
+        &self,
+        id: &CaptureId,
+        finding: &NewFinding,
+    ) -> Result<Finding, Self::Error>;
 }
 
 #[async_trait]
 pub trait CaptureLifecycleOps: OpsBase {
-    async fn capture_citations(&self, id: &str) -> Result<Citations, Self::Error>;
-    async fn capture_delete(&self, id: &str, form: &CaptureRemoval) -> Result<(), Self::Error>;
+    async fn capture_citations(&self, id: &CaptureId) -> Result<Citations, Self::Error>;
+    async fn capture_delete(
+        &self,
+        id: &CaptureId,
+        form: &CaptureRemoval,
+    ) -> Result<(), Self::Error>;
     async fn capture_recapture(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &crate::RecaptureRequest,
     ) -> Result<crate::Job, Self::Error>;
 }
@@ -88,23 +99,27 @@ pub trait CaptureLifecycleOps: OpsBase {
 pub trait CaptureLineageOps: OpsBase {
     async fn capture_lineage(
         &self,
-        id: &str,
+        id: &CaptureId,
         depth: Option<u32>,
     ) -> Result<LineageGraph, Self::Error>;
-    async fn capture_parents_get(&self, id: &str) -> Result<Lineage, Self::Error>;
+    async fn capture_parents_get(&self, id: &CaptureId) -> Result<Lineage, Self::Error>;
     async fn capture_parents_edit(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &ParentsEdit,
     ) -> Result<Lineage, Self::Error>;
-    async fn capture_compare(&self, before: &str, after: &str) -> Result<CaptureDiff, Self::Error>;
+    async fn capture_compare(
+        &self,
+        before: &CaptureId,
+        after: &CaptureId,
+    ) -> Result<CaptureDiff, Self::Error>;
 }
 
 #[async_trait]
 pub trait ArtifactReadOps: OpsBase {
     async fn artifact_read(
         &self,
-        id: &str,
+        id: &ArtifactId,
         offset: u64,
         length: usize,
     ) -> Result<ArtifactChunk, Self::Error>;
@@ -127,20 +142,20 @@ pub trait CaptureExecutionOps: OpsBase {
 /// contact sheet → progressive frame sampling without re-reading frames).
 #[async_trait]
 pub trait MediaInspectOps: OpsBase {
-    async fn media_probe(&self, artifact_id: &str) -> Result<MediaProbe, Self::Error>;
+    async fn media_probe(&self, artifact_id: &ArtifactId) -> Result<MediaProbe, Self::Error>;
     async fn media_motion_diff(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         threshold: f64,
     ) -> Result<MotionDiffReport, Self::Error>;
     async fn media_contact_sheet(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         req: &ContactSheetRequest,
     ) -> Result<ArtifactChunk, Self::Error>;
     async fn media_sample_frames(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         strategy: &FrameSampleStrategy,
     ) -> Result<SampledFrames, Self::Error>;
 }
@@ -150,13 +165,13 @@ pub trait MediaInspectOps: OpsBase {
 pub trait VisualDiffOps: OpsBase {
     async fn visual_diff_images(
         &self,
-        before_artifact_id: &str,
-        after_artifact_id: &str,
+        before_artifact_id: &ArtifactId,
+        after_artifact_id: &ArtifactId,
         mode: VisualDiffMode,
     ) -> Result<VisualDiffReport, Self::Error>;
     async fn visual_crop_region(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         rect: &CropRect,
     ) -> Result<ArtifactChunk, Self::Error>;
 }
@@ -184,7 +199,7 @@ pub trait ProblemWriteOps: OpsBase {
     async fn problem_analyze(
         &self,
         project: &ProjectId,
-        capture: &str,
+        capture: &CaptureId,
     ) -> Result<Vec<Problem>, Self::Error>;
 }
 
@@ -193,12 +208,12 @@ pub trait ProblemSelectionOps: OpsBase {
     async fn problem_cite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
     async fn problem_uncite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
 }
 
@@ -223,10 +238,14 @@ pub trait FixSelectionOps: OpsBase {
     async fn fix_cite_selection(
         &self,
         id: &str,
-        selection: &str,
+        selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix, Self::Error>;
-    async fn fix_uncite_selection(&self, id: &str, selection: &str) -> Result<Fix, Self::Error>;
+    async fn fix_uncite_selection(
+        &self,
+        id: &str,
+        selection: &SelectionId,
+    ) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
@@ -236,7 +255,7 @@ pub trait SelectionOps: OpsBase {
         project: &ProjectId,
         form: &NewSelection,
     ) -> Result<Selection, Self::Error>;
-    async fn selection_get(&self, id: &str) -> Result<Selection, Self::Error>;
+    async fn selection_get(&self, id: &SelectionId) -> Result<Selection, Self::Error>;
 }
 
 // ── Design & design systems ───────────────────────────────────────────────────
@@ -334,8 +353,8 @@ pub trait TopicWriteOps: OpsBase {
     async fn topic_rename(&self, id: &str, form: &TopicRename) -> Result<Topic, Self::Error>;
     async fn topic_move(&self, id: &str, form: &TopicMove) -> Result<Topic, Self::Error>;
     async fn topic_delete(&self, id: &str, recursive: bool) -> Result<(), Self::Error>;
-    async fn topic_file_capture(&self, id: &str, capture: &str) -> Result<(), Self::Error>;
-    async fn topic_unfile_capture(&self, id: &str, capture: &str) -> Result<(), Self::Error>;
+    async fn topic_file_capture(&self, id: &str, capture: &CaptureId) -> Result<(), Self::Error>;
+    async fn topic_unfile_capture(&self, id: &str, capture: &CaptureId) -> Result<(), Self::Error>;
 }
 
 // ── Offline static analysis ───────────────────────────────────────────────────

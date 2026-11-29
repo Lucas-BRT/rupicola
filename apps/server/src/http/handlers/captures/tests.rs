@@ -178,7 +178,10 @@ async fn a_published_capture_can_be_browsed_reviewed_and_downloaded() {
     );
     assert_eq!(listed.len(), 1);
     assert_eq!(
-        listed[0].preview.as_deref(),
+        listed[0]
+            .preview
+            .as_ref()
+            .map(rupicola_api::ArtifactId::as_str),
         Some(capture.checkpoints[0].artifact.id.as_str())
     );
 

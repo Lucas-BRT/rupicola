@@ -108,7 +108,7 @@ fn sample_job() -> Job {
 
 fn sample_capture(id: &str) -> Capture {
     Capture {
-        id: id.to_owned(),
+        id: rupicola_api::CaptureId::parse(id).unwrap(),
         project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
         scenario: "home".to_owned(),
         revision: Some("abc".to_owned()),
@@ -120,7 +120,7 @@ fn sample_capture(id: &str) -> Capture {
         checkpoints: vec![Checkpoint {
             id: "full-page".to_owned(),
             artifact: Artifact {
-                id: "art-1".to_owned(),
+                id: rupicola_api::ArtifactId::parse("art-1").unwrap(),
                 path: "checkpoints/full-page.png".to_owned(),
                 mime: "image/png".to_owned(),
                 bytes: 8,
@@ -198,7 +198,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
         .returning(|_, _, f: &NewFinding| {
             assert!(f.note.contains("non-deterministic"));
             Ok(rupicola_api::Finding {
-                id: "f1".to_owned(),
+                id: rupicola_api::FindingId::parse("f1").unwrap(),
                 note: f.note.clone(),
                 evidence_artifact_id: None,
                 author: None,
