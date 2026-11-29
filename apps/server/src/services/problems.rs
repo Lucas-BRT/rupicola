@@ -17,8 +17,9 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::{
-    Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem, ProblemPatch,
-    ProblemStatus, ProblemSummary, Role, SelectionItem, SelectionMark,
+    ArtifactId, Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem,
+    ProblemId, ProblemPatch, ProblemStatus, ProblemSummary, ProjectId, Role, SelectionItem,
+    SelectionMark,
 };
 use sqlx::SqliteConnection;
 use std::collections::HashSet;
@@ -27,9 +28,9 @@ use std::collections::HashSet;
 async fn problem_access(
     state: &AppState,
     principal: &Principal,
-    problem: &str,
+    problem: &ProblemId,
     role: Role,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = problems::project_of(&state.db, problem)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -45,7 +46,7 @@ async fn problem_access(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewProblem,
 ) -> Result<Problem, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -58,10 +59,10 @@ pub async fn create(
 async fn insert_problem_in_tx(
     tx: &mut SqliteConnection,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
-) -> Result<String, ApiError> {
+) -> Result<ProblemId, ApiError> {
     validate(form)?;
     let mut seen = HashSet::new();
     let mut anchors = Vec::new();
@@ -87,7 +88,10 @@ async fn insert_problem_in_tx(
         });
     }
     proofs.extend(form.selections.iter().cloned());
-    let id = uuid::Uuid::now_v7().to_string();
+    let id: ProblemId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
     let now = now_ms();
     problems::insert_with_status(
         tx,
@@ -95,17 +99,17 @@ async fn insert_problem_in_tx(
         project,
         form,
         status,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         now,
     )
     .await?;
     for (position, proof) in proofs.iter().enumerate() {
-        let selection = keep(tx, project, principal.handle.as_deref(), proof).await?;
-        problems::cite(tx, project, &id, &selection, position).await?;
+        let selection = keep(tx, project, principal.handle.as_ref(), proof).await?;
+        problems::cite(tx, project, &id, selection.as_str(), position).await?;
     }
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Filed problem {}", form.title.trim()),
     )
@@ -117,7 +121,7 @@ async fn insert_problem_in_tx(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<ProblemSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     problems::list(&state.db, project).await
@@ -127,7 +131,7 @@ pub async fn list(
 pub async fn list_details(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Problem>, ApiError> {
     require_reader(state, principal, project).await?;
     problems::list_details(&state.db, project).await
@@ -138,12 +142,12 @@ pub async fn list_details(
 pub async fn analyze_capture(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     capture_id: &str,
 ) -> Result<Vec<Problem>, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     let capture = captures::load(&state.db, capture_id).await?;
-    if capture.project_id != project || capture.deleted.is_some() {
+    if capture.project_id != *project || capture.deleted.is_some() {
         return Err(ApiError::NotFound);
     }
     let existing = problems::list_details(&state.db, project).await?;
@@ -163,7 +167,7 @@ pub async fn analyze_capture(
                     capture.environment.color_scheme.as_deref().unwrap_or(""),
                     capture.scenario
                 ),
-                Some(&first.artifact.id),
+                Some(first.artifact.id.as_str()),
             );
             if !existing
                 .iter()
@@ -186,8 +190,13 @@ pub async fn analyze_capture(
             .map(|problem| problem.diagnosis.clone())
             .collect();
         for finding in &capture.findings {
-            let candidate =
-                infer_from_finding(&finding.note, finding.evidence_artifact_id.as_deref());
+            let candidate = infer_from_finding(
+                &finding.note,
+                finding
+                    .evidence_artifact_id
+                    .as_ref()
+                    .map(ArtifactId::as_str),
+            );
             let rule_code = candidate.rules.first().map_or("", |r| r.code.as_str());
             if is_suppressed(&existing, &candidate.route, rule_code, &candidate.title)
                 || !seen_diagnoses.insert(candidate.diagnosis.clone())
@@ -209,7 +218,11 @@ pub async fn analyze_capture(
 }
 
 /// Loads one problem after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Problem, ApiError> {
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProblemId,
+) -> Result<Problem, ApiError> {
     problem_access(state, principal, id, Role::Reader).await?;
     problems::load(&state.db, id).await
 }
@@ -218,7 +231,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Pr
 pub async fn update(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     patch: &ProblemPatch,
 ) -> Result<Problem, ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
@@ -227,7 +240,7 @@ pub async fn update(
     problems::update(&mut tx, id, patch, now_ms()).await?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Triaged problem {id}"),
     )
@@ -240,13 +253,16 @@ pub async fn update(
 pub async fn comment(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     form: &NewComment,
 ) -> Result<Comment, ApiError> {
     problem_access(state, principal, id, Role::Reviewer).await?;
     let text = validate_comment(&form.text)?;
     let comment = Comment {
-        id: uuid::Uuid::now_v7().to_string(),
+        id: uuid::Uuid::now_v7()
+            .to_string()
+            .try_into()
+            .map_err(anyhow::Error::from)?,
         author: principal.handle.clone(),
         text: text.to_owned(),
         created_at: now_ms(),
@@ -262,15 +278,11 @@ pub async fn comment(
 pub async fn cite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     selection: &str,
 ) -> Result<Problem, ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
-    if selections::project_of(&state.db, selection)
-        .await?
-        .as_deref()
-        != Some(project.as_str())
-    {
+    if selections::project_of(&state.db, selection).await?.as_ref() != Some(&project) {
         return Err(ApiError::NotFound);
     }
     let mut tx = state.db.begin().await?;
@@ -285,7 +297,7 @@ pub async fn cite_selection(
 pub async fn uncite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ProblemId,
     selection: &str,
 ) -> Result<Problem, ApiError> {
     problem_access(state, principal, id, Role::Reviewer).await?;
@@ -297,13 +309,17 @@ pub async fn uncite_selection(
 }
 
 /// Permanently deletes `id` from its project.
-pub async fn delete(state: &AppState, principal: &Principal, id: &str) -> Result<(), ApiError> {
+pub async fn delete(
+    state: &AppState,
+    principal: &Principal,
+    id: &ProblemId,
+) -> Result<(), ApiError> {
     let project = problem_access(state, principal, id, Role::Reviewer).await?;
     let mut tx = state.db.begin().await?;
     problems::delete(&mut tx, id).await?;
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Deleted problem {id}"),
     )

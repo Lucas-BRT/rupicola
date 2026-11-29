@@ -18,8 +18,8 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::{
-    Credential, Invite, IssuedCredential, IssuedInvite, NewInvite, Project, Register, Role,
-    SessionToken, TokenKind,
+    Credential, CredentialId, Handle, Invite, InviteCode, IssuedCredential, IssuedInvite,
+    NewInvite, Project, ProjectId, Register, Role, SessionToken, TokenDigest, TokenKind,
 };
 use sqlx::SqliteConnection;
 
@@ -30,17 +30,17 @@ const INVITE_LOCKOUT_KEY: &str = "__register__";
 async fn issue(
     state: &AppState,
     kind: TokenKind,
-    handle: Option<&str>,
-    project: Option<&str>,
+    handle: Option<&Handle>,
+    project: Option<&ProjectId>,
     label: String,
-    actor: Option<&str>,
+    actor: Option<&Handle>,
 ) -> Result<IssuedCredential, ApiError> {
     let token = secret::token();
     let credential = Credential {
-        id: secret::digest(&token),
+        id: TokenDigest::of(token.as_str()).credential_id(),
         kind,
         label,
-        project_id: project.map(str::to_owned),
+        project_id: project.cloned(),
         created_at: now_ms(),
         expires_at: None,
         last_used_at: None,
@@ -53,8 +53,8 @@ async fn issue(
     };
     audit::record(
         &mut *tx,
-        project,
-        actor.or(handle).unwrap_or("system"),
+        project.map(ProjectId::as_str),
+        actor.or(handle).map_or("system", Handle::as_str),
         &event,
     )
     .await?;
@@ -94,7 +94,7 @@ pub async fn list_tokens(
 pub async fn delete_token(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &CredentialId,
 ) -> Result<(), ApiError> {
     let handle = principal.session_person()?;
     let mut tx = state.db.begin().await?;
@@ -104,7 +104,7 @@ pub async fn delete_token(
     audit::record(
         &mut *tx,
         None,
-        handle,
+        handle.as_str(),
         &format!("Revoked credential {label}"),
     )
     .await?;
@@ -116,7 +116,7 @@ pub async fn delete_token(
 pub async fn create_device(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     label: &str,
 ) -> Result<IssuedCredential, ApiError> {
     require(state, principal, project, Role::Owner).await?;
@@ -136,7 +136,7 @@ pub async fn create_device(
 pub async fn list_devices(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Credential>, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     credentials::devices(&state.db, project).await
@@ -145,8 +145,8 @@ pub async fn list_devices(
 pub async fn delete_device(
     state: &AppState,
     principal: &Principal,
-    project: &str,
-    device: &str,
+    project: &ProjectId,
+    device: &CredentialId,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.session_person()?;
@@ -156,8 +156,8 @@ pub async fn delete_device(
         .ok_or(ApiError::NotFound)?;
     audit::record(
         &mut *tx,
-        Some(project),
-        actor,
+        Some(project.as_str()),
+        actor.as_str(),
         &format!("Revoked device {label}"),
     )
     .await?;
@@ -169,26 +169,26 @@ pub async fn delete_device(
 pub async fn create_invite(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: NewInvite,
 ) -> Result<IssuedInvite, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.session_person()?;
     let hours = i64::from(form.hours.unwrap_or(DEFAULT_INVITE_HOURS));
     check_invite_hours(hours)?;
-    let code = secret::token();
+    let code = secret::invite_code();
     let invite = Invite {
-        id: secret::digest(&code),
+        id: TokenDigest::of(code.as_str()).credential_id(),
         role: form.role,
         created_by: Some(actor.to_owned()),
-        expires_at: now_ms() + hours * HOUR_MS,
+        expires_at: now_ms().after_ms(hours * HOUR_MS),
     };
     let mut tx = state.db.begin().await?;
     credentials::insert_invite(&mut *tx, &invite, project).await?;
     audit::record(
         &mut *tx,
-        Some(project),
-        actor,
+        Some(project.as_str()),
+        actor.as_str(),
         &format!("Invited a {}", invite.role.as_str()),
     )
     .await?;
@@ -200,7 +200,7 @@ pub async fn create_invite(
 pub async fn list_invites(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Invite>, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     credentials::invites(&state.db, project, now_ms()).await
@@ -209,8 +209,8 @@ pub async fn list_invites(
 pub async fn delete_invite(
     state: &AppState,
     principal: &Principal,
-    project: &str,
-    invite: &str,
+    project: &ProjectId,
+    invite: &CredentialId,
 ) -> Result<(), ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.session_person()?;
@@ -218,7 +218,13 @@ pub async fn delete_invite(
     if !credentials::delete_invite(&mut *tx, invite, project).await? {
         return Err(ApiError::NotFound);
     }
-    audit::record(&mut *tx, Some(project), actor, "Withdrew an invitation").await?;
+    audit::record(
+        &mut *tx,
+        Some(project.as_str()),
+        actor.as_str(),
+        "Withdrew an invitation",
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -227,10 +233,10 @@ pub async fn delete_invite(
 async fn take_invite(
     state: &AppState,
     db: &mut SqliteConnection,
-    code: &str,
+    code: &InviteCode,
 ) -> Result<InviteGrant, ApiError> {
     if let Some(grant) =
-        credentials::take_invite(db, &secret::digest(code.trim()), now_ms()).await?
+        credentials::take_invite(db, &TokenDigest::of(code.as_str().trim()), now_ms()).await?
     {
         return Ok(grant);
     }
@@ -241,8 +247,8 @@ async fn take_invite(
 /// Creates an account with an invitation code and signs it in.
 pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, ApiError> {
     state.lockout.check(INVITE_LOCKOUT_KEY).await?;
-    let handle = normal_handle(&form.handle);
-    if !valid_handle(&handle) || !PASSWORD_LEN.contains(&form.password.len()) {
+    let handle = normal_handle(form.handle.as_str());
+    if !valid_handle(handle.as_str()) || !PASSWORD_LEN.contains(&form.password.len()) {
         return Err(account_rules());
     }
     let password = state.passwords.hash(form.password).await?;
@@ -259,8 +265,8 @@ pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, 
     projects::put_member(&mut *tx, &grant.project_id, &handle, role).await?;
     audit::record(
         &mut *tx,
-        Some(&grant.project_id),
-        &handle,
+        Some(grant.project_id.as_str()),
+        handle.as_str(),
         &format!("Joined as {}", grant.role),
     )
     .await?;
@@ -273,7 +279,7 @@ pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, 
 pub async fn redeem(
     state: &AppState,
     principal: &Principal,
-    code: &str,
+    code: &InviteCode,
 ) -> Result<Project, ApiError> {
     let handle = principal.session_person()?;
     state.lockout.check(INVITE_LOCKOUT_KEY).await?;
@@ -291,8 +297,8 @@ pub async fn redeem(
     projects::put_member(&mut *tx, &grant.project_id, handle, kept).await?;
     audit::record(
         &mut *tx,
-        Some(&grant.project_id),
-        handle,
+        Some(grant.project_id.as_str()),
+        handle.as_str(),
         &format!("Joined as {}", kept.as_str()),
     )
     .await?;

@@ -2,7 +2,7 @@
 //! must say, and what changed between two captures.
 
 use super::ApiError;
-use rupicola_api::{CaptureDiff, ChangedFile, FacetChange, ParentsEdit};
+use rupicola_api::{CaptureDiff, CaptureId, ChangedFile, FacetChange, ParentsEdit};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// Longest reason an edit may give, in characters.
@@ -74,7 +74,7 @@ pub struct Contents {
 }
 
 /// What changed from `before` to `after`: files matched by path, and facets.
-pub fn diff(before: (String, Contents), after: (String, Contents)) -> CaptureDiff {
+pub fn diff(before: (CaptureId, Contents), after: (CaptureId, Contents)) -> CaptureDiff {
     let (before, old) = before;
     let (after, new) = after;
     let mut diff = CaptureDiff {

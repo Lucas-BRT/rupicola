@@ -1,16 +1,16 @@
 //! `/projects/{id}/selections` and `/selections/{id}` handlers.
 
 use crate::services::selections;
-use rupicola_api::{NewSelection, Selection};
+use rupicola_api::{NewSelection, ProjectId, Selection, SelectionId};
 
 handler!(
     /// `POST /v1/projects/{id}/selections`: keeps a selection to cite later.
-    created create(project; form: NewSelection) -> Selection => selections::create
+    created create(project: ProjectId; form: NewSelection) -> Selection => selections::create
 );
 
 handler!(
     /// `GET /v1/selections/{id}`
-    get(id) -> Selection => selections::get
+    get(id: SelectionId) -> Selection => selections::get
 );
 
 #[cfg(test)]
@@ -54,11 +54,11 @@ mod tests {
         .await;
         let sha = stream_blob(port, &ana, "demo", b"pixels").await;
         for id in [A, B] {
-            publish_record(port, &ana, &capture_record(id, &sha, 6, Vec::new())).await;
+            publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, Vec::new())).await;
         }
         let capture: Capture =
             json(&call(port, "GET", &format!("/v1/captures/{A}"), Some(&ana), None).await);
-        let artifact = capture.checkpoints[0].artifact.id.clone();
+        let artifact = capture.checkpoints[0].artifact.id.as_str().to_owned();
         (port, [ana, bruno, carla], artifact)
     }
 

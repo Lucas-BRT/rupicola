@@ -1,5 +1,6 @@
 //! The `server_settings` and `project_settings` tables.
 
+use rupicola_api::{Handle, ProjectId, TimestampMs};
 use sqlx::SqliteExecutor;
 
 /// A stored setting, as text.
@@ -15,7 +16,10 @@ pub async fn server(db: impl SqliteExecutor<'_>) -> sqlx::Result<Vec<SettingRow>
         .await
 }
 
-pub async fn project(db: impl SqliteExecutor<'_>, project: &str) -> sqlx::Result<Vec<SettingRow>> {
+pub async fn project(
+    db: impl SqliteExecutor<'_>,
+    project: &ProjectId,
+) -> sqlx::Result<Vec<SettingRow>> {
     sqlx::query_as("SELECT key, value FROM project_settings WHERE project_id = ?1")
         .bind(project)
         .fetch_all(db)
@@ -26,8 +30,8 @@ pub async fn set_server(
     db: impl SqliteExecutor<'_>,
     key: &str,
     value: &str,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO server_settings (key, value, generation, updated_by, updated_at)
@@ -54,11 +58,11 @@ pub async fn reset_server(db: impl SqliteExecutor<'_>, key: &str) -> sqlx::Resul
 
 pub async fn set_project(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     key: &str,
     value: &str,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO project_settings (project_id, key, value, generation, updated_by, updated_at)
@@ -79,7 +83,7 @@ pub async fn set_project(
 
 pub async fn reset_project(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     key: &str,
 ) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM project_settings WHERE project_id = ?1 AND key = ?2")

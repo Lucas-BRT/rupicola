@@ -1,6 +1,7 @@
 //! `/tokens`, `/projects/{id}/devices`, `/projects/{id}/invites`, `/register` and
 //! `/invites/redeem`.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::credentials,
@@ -12,15 +13,15 @@ use axum::{
     http::StatusCode,
 };
 use rupicola_api::{
-    Credential, Invite, IssuedCredential, IssuedInvite, NewCredential, NewInvite, Project, Redeem,
-    Register, SessionToken,
+    Credential, CredentialId, Invite, IssuedCredential, IssuedInvite, NewCredential, NewInvite,
+    Project, ProjectId, Redeem, Register, SessionToken,
 };
 
 /// `POST /v1/tokens`
 pub async fn create_token(
     State(state): State<Shared>,
     principal: Principal,
-    Json(form): Json<NewCredential>,
+    ApiJson(form): ApiJson<NewCredential>,
 ) -> Result<(StatusCode, Json<IssuedCredential>), ApiError> {
     let issued = credentials::create_token(&state, &principal, &form.label).await?;
     Ok((StatusCode::CREATED, Json(issued)))
@@ -33,7 +34,7 @@ handler!(
 
 handler!(
     /// `DELETE /v1/tokens/{id}`
-    no_content delete_token(id) => credentials::delete_token
+    no_content delete_token(id: CredentialId) => credentials::delete_token
 );
 
 /// `POST /v1/projects/{id}/devices`
@@ -41,35 +42,36 @@ pub async fn create_device(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(form): Json<NewCredential>,
+    ApiJson(form): ApiJson<NewCredential>,
 ) -> Result<(StatusCode, Json<IssuedCredential>), ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     let issued = credentials::create_device(&state, &principal, &project, &form.label).await?;
     Ok((StatusCode::CREATED, Json(issued)))
 }
 
 handler!(
     /// `GET /v1/projects/{id}/devices`
-    list_devices(project) -> Vec<Credential> => credentials::list_devices
+    list_devices(project: ProjectId) -> Vec<Credential> => credentials::list_devices
 );
 
 handler!(
     /// `DELETE /v1/projects/{id}/devices/{device}`
-    no_content delete_device(project, device) => credentials::delete_device
+    no_content delete_device(project: ProjectId, device: CredentialId) => credentials::delete_device
 );
 
 handler!(
     /// `POST /v1/projects/{id}/invites`
-    created create_invite(project; form: NewInvite) -> IssuedInvite => move credentials::create_invite
+    created create_invite(project: ProjectId; form: NewInvite) -> IssuedInvite => move credentials::create_invite
 );
 
 handler!(
     /// `GET /v1/projects/{id}/invites`
-    list_invites(project) -> Vec<Invite> => credentials::list_invites
+    list_invites(project: ProjectId) -> Vec<Invite> => credentials::list_invites
 );
 
 handler!(
     /// `DELETE /v1/projects/{id}/invites/{invite}`
-    no_content delete_invite(project, invite) => credentials::delete_invite
+    no_content delete_invite(project: ProjectId, invite: CredentialId) => credentials::delete_invite
 );
 
 handler!(
@@ -81,7 +83,7 @@ handler!(
 pub async fn redeem(
     State(state): State<Shared>,
     principal: Principal,
-    Json(form): Json<Redeem>,
+    ApiJson(form): ApiJson<Redeem>,
 ) -> Result<Json<Project>, ApiError> {
     credentials::redeem(&state, &principal, &form.code)
         .await
@@ -122,7 +124,7 @@ mod tests {
         )
         .await;
         assert_eq!(status(&issued), StatusCode::CREATED, "{issued}");
-        json::<IssuedInvite>(&issued).code
+        json::<IssuedInvite>(&issued).code.into_inner()
     }
 
     fn registration(code: &str, handle: &str) -> String {
@@ -256,11 +258,14 @@ mod tests {
             )
             .await,
         );
-        let machine = issued.token;
+        let machine = issued.token.into_inner();
 
         let me: Me = json(&call(port, "GET", "/v1/me", Some(&machine), None).await);
         assert_eq!(
-            (me.kind, me.handle.as_deref()),
+            (
+                me.kind,
+                me.handle.as_ref().map(rupicola_api::Handle::as_str)
+            ),
             (TokenKind::Machine, Some("ana"))
         );
         let project: Project =
@@ -318,15 +323,18 @@ mod tests {
             )
             .await,
         );
-        let device = issued.token;
+        let device = issued.token.into_inner();
 
         let me: Me = json(&call(port, "GET", "/v1/me", Some(&device), None).await);
         assert_eq!(
-            (me.kind, me.project.as_deref()),
+            (
+                me.kind,
+                me.project.as_ref().map(rupicola_api::ProjectId::as_str)
+            ),
             (TokenKind::Device, Some("demo"))
         );
         let sha = stream_blob(port, &device, "demo", b"png-bytes").await;
-        let mut record = capture_record("cap-device-1", &sha, 9, vec![]);
+        let mut record = capture_record("cap-device-1", sha.as_str(), 9, vec![]);
         record.scenario.name = "ci".to_owned();
         let published = publish_record(port, &device, &record).await;
         assert_eq!(status(&published), StatusCode::CREATED, "{published}");
@@ -348,7 +356,7 @@ mod tests {
         )
         .await;
         assert_eq!(status(&owner_only), StatusCode::FORBIDDEN, "{owner_only}");
-        let mut foreign = capture_record("cap-device-2", &sha, 9, vec![]);
+        let mut foreign = capture_record("cap-device-2", sha.as_str(), 9, vec![]);
         foreign.project = "other".to_owned();
         let elsewhere = call(
             port,

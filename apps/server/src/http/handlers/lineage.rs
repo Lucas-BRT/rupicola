@@ -1,5 +1,6 @@
 //! `/captures/{id}/parents`, `/captures/{id}/lineage` and `/captures/{a}/compare/{b}`.
 
+use crate::http::extract::ApiQuery;
 use crate::{
     domain::{ApiError, Principal},
     services::lineage,
@@ -7,9 +8,9 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
 };
-use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit};
+use rupicola_api::{CaptureDiff, CaptureId, Lineage, LineageGraph, ParentsEdit};
 
 /// How far a lineage graph should reach.
 #[derive(serde::Deserialize)]
@@ -22,8 +23,9 @@ pub async fn graph(
     State(state): State<Shared>,
     principal: Principal,
     Path(capture): Path<String>,
-    Query(reach): Query<Reach>,
+    ApiQuery(reach): ApiQuery<Reach>,
 ) -> Result<Json<LineageGraph>, ApiError> {
+    let capture = crate::http::extract::segment(&capture)?;
     lineage::graph(&state, &principal, &capture, reach.depth)
         .await
         .map(Json)
@@ -31,17 +33,17 @@ pub async fn graph(
 
 handler!(
     /// `GET /v1/captures/{a}/compare/{b}`
-    compare(before, after) -> CaptureDiff => lineage::compare
+    compare(before: CaptureId, after: CaptureId) -> CaptureDiff => lineage::compare
 );
 
 handler!(
     /// `GET /v1/captures/{id}/parents`
-    get(capture) -> Lineage => lineage::get
+    get(capture: CaptureId) -> Lineage => lineage::get
 );
 
 handler!(
     /// `PUT /v1/captures/{id}/parents`
-    edit(capture; form: ParentsEdit) -> Lineage => lineage::edit
+    edit(capture: CaptureId; form: ParentsEdit) -> Lineage => lineage::edit
 );
 
 #[cfg(test)]
@@ -98,7 +100,8 @@ mod tests {
             (B, vec![parent(A, ParentKind::Previous)]),
             (C, Vec::new()),
         ] {
-            let published = publish_record(port, &ana, &capture_record(id, &sha, 6, parents)).await;
+            let published =
+                publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, parents)).await;
             assert_eq!(status(&published), StatusCode::CREATED, "{published}");
         }
         (port, [ana, bruno, carla])
@@ -271,7 +274,7 @@ mod tests {
         assert!(same.changed.is_empty() && same.added.is_empty() && same.removed.is_empty());
         assert_eq!(same.facets, Vec::new());
         let menu = stream_blob(port, &ana, "demo", b"other pixels").await;
-        let mut other = capture_record(D, &menu, 12, Vec::new());
+        let mut other = capture_record(D, menu.as_str(), 12, Vec::new());
         other.members[0].path = "checkpoints/menu.png".to_owned();
         other.environment.appearance = Some(rupicola_api::record::Appearance {
             color_scheme: Some("light".to_owned()),

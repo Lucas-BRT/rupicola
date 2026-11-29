@@ -3,6 +3,7 @@
 //! missing reveals nothing about other projects.
 
 use crate::domain::{ApiError, secret::now_ms};
+use rupicola_api::{ProjectId, Sha256Hex};
 
 /// Records that `project` holds the blob `sha256` of `bytes` bytes.
 ///
@@ -11,8 +12,8 @@ use crate::domain::{ApiError, secret::now_ms};
 /// When the database refuses the rows.
 pub async fn record(
     tx: &mut sqlx::SqliteConnection,
-    project: &str,
-    sha256: &str,
+    project: &ProjectId,
+    sha256: &Sha256Hex,
     bytes: u64,
 ) -> Result<(), ApiError> {
     let now = now_ms();
@@ -41,9 +42,9 @@ pub async fn record(
 /// When the database cannot be read.
 pub async fn missing(
     db: &sqlx::SqlitePool,
-    project: &str,
-    hashes: &[String],
-) -> Result<Vec<String>, ApiError> {
+    project: &ProjectId,
+    hashes: &[Sha256Hex],
+) -> Result<Vec<Sha256Hex>, ApiError> {
     let asked = serde_json::to_string(hashes).map_err(anyhow::Error::from)?;
     let known: std::collections::HashSet<String> = sqlx::query_scalar(
         "SELECT sha256 FROM project_blobs
@@ -58,7 +59,7 @@ pub async fn missing(
     let mut seen = std::collections::HashSet::new();
     Ok(hashes
         .iter()
-        .filter(|hash| !known.contains(*hash) && seen.insert(hash.as_str()))
+        .filter(|hash| !known.contains(hash.as_str()) && seen.insert(hash.as_str()))
         .cloned()
         .collect())
 }

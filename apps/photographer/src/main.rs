@@ -66,6 +66,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     let project_cfg = config::load_project_config()?;
     let project = config::resolve_project(args.project.as_deref(), project_cfg.as_ref())?;
+    let project = rupicola_api::ProjectId::parse(project)?;
     let server_url = config::resolve_server_url(args.server_url.as_deref())?;
     let token = config::resolve_token(args.token.as_deref())?;
     let repo_root = config::repo_root()?;

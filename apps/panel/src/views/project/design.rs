@@ -131,15 +131,15 @@ async fn record_item(cx: &Cx, entry: &DesignEntry) -> Result<impl View> {
             <h3>(&entry.entry.title)</h3>
             <p class="muted">(entry.entry.status.label())
                 if let Some(surface) = &entry.entry.surface { " · " (surface) }
-                if let Some(author) = &entry.author { " · " (author) }
-                " · " moment(epoch_ms: records::millis(entry.created_at))
+                if let Some(author) = &entry.author { " · " (author.as_str()) }
+                " · " moment(epoch_ms: entry.created_at)
             </p>
             <p class="whitespace-pre-wrap">(&entry.entry.note)</p>
             if let Some(url) = entry.entry.reference.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://")) {
                 <a href=(url) rel="noreferrer">"Design reference"</a>
             }
-            if let Some(artifact) = entry.entry.evidence.as_deref() {
-                " " <a href=(media::url(artifact))>"Capture evidence"</a>
+            if let Some(artifact) = entry.entry.evidence.as_ref() {
+                " " <a href=(media::url(artifact.as_str()))>"Capture evidence"</a>
             }
         </li>
     })

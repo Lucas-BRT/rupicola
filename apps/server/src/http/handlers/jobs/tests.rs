@@ -41,7 +41,7 @@ async fn device(port: u16, owner: &str) -> String {
     )
     .await;
     assert_eq!(status(&issued), StatusCode::CREATED, "{issued}");
-    json::<IssuedCredential>(&issued).token
+    json::<IssuedCredential>(&issued).token.into_inner()
 }
 
 async fn claim(port: u16, token: &str) -> String {
@@ -270,14 +270,14 @@ async fn upload_png_capture(port: u16, token: &str, revision: &str, rgba: [u8; 4
     let bytes = make_solid_png(rgba);
     let sha = stream_blob(port, token, "demo", &bytes).await;
     let id = uuid::Uuid::now_v7().to_string();
-    let mut record = capture_record(&id, &sha, bytes.len() as u64, vec![]);
+    let mut record = capture_record(&id, sha.as_str(), bytes.len() as u64, vec![]);
     record.scenario.name = "home".to_owned();
     record.revision = Some(revision.to_owned());
     record.members[0].path = "checkpoints/full.png".to_owned();
     record.members[0].owner = "full".to_owned();
     let created = publish_record(port, token, &record).await;
     assert_eq!(status(&created), StatusCode::CREATED, "{created}");
-    json::<rupicola_api::Capture>(&created).id
+    json::<rupicola_api::Capture>(&created).id.into_inner()
 }
 
 #[tokio::test]
@@ -451,7 +451,7 @@ async fn fix_job_pairs_isolated_and_integrated_diffs_and_approval_triggers_recap
     );
     assert_eq!(open_jobs.len(), 1);
     let recapture = &open_jobs[0];
-    assert_eq!(recapture.fix.as_deref(), Some(fix_b.id.as_str()));
+    assert_eq!(recapture.fix.as_ref(), Some(&fix_b.id));
     assert_eq!(recapture.trees.len(), 2);
     assert_eq!(recapture.trees[0].fixes, vec![fix_a.id.clone()]);
 

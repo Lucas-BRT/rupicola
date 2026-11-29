@@ -42,7 +42,10 @@ async fn artifact_read_parses_content_range_and_encodes_base64() {
         });
 
     let client = WorkspaceClient::new(mock, "tok");
-    let chunk = client.artifact_read("art-1", 6, 5).await.unwrap();
+    let chunk = client
+        .artifact_read(&rupicola_api::ArtifactId::parse("art-1").unwrap(), 6, 5)
+        .await
+        .unwrap();
     assert_eq!(chunk.bytes, 11);
     assert_eq!(chunk.length, 5);
     assert_eq!(
@@ -72,7 +75,10 @@ async fn mcp_tool_error_maps_to_client_invalid() {
     });
 
     let client = WorkspaceClient::new(mock, "tok");
-    let err = client.media_probe("art-9").await.unwrap_err();
+    let err = client
+        .media_probe(&rupicola_api::ArtifactId::parse("art-9").unwrap())
+        .await
+        .unwrap_err();
     assert!(matches!(err, ClientError::Invalid(ref m) if m.contains("ffprobe")));
 }
 
@@ -93,11 +99,11 @@ async fn project_admin_device_ops_forward_requests() {
         .withf(|tok, proj| tok == "tok" && proj == "demo")
         .returning(|_, _| {
             Ok(vec![Credential {
-                id: "dev-1".to_owned(),
+                id: rupicola_api::TokenDigest::of("dev-1").credential_id(),
                 kind: TokenKind::Device,
-                project_id: Some("demo".to_owned()),
+                project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                 label: "ci-runner".to_owned(),
-                created_at: 10,
+                created_at: rupicola_api::TimestampMs::new(10),
                 last_used_at: None,
                 expires_at: None,
             }])
@@ -108,27 +114,38 @@ async fn project_admin_device_ops_forward_requests() {
         .returning(|_, _, form| {
             Ok(IssuedCredential {
                 credential: Credential {
-                    id: "dev-2".to_owned(),
+                    id: rupicola_api::TokenDigest::of("dev-2").credential_id(),
                     kind: TokenKind::Device,
-                    project_id: Some("demo".to_owned()),
+                    project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                     label: form.label.clone(),
-                    created_at: 20,
+                    created_at: rupicola_api::TimestampMs::new(20),
                     last_used_at: None,
                     expires_at: None,
                 },
-                token: "rpk_dev_secret".to_owned(),
+                token: rupicola_api::SecretToken::from("rpk_dev_secret"),
             })
         });
     mock.expect_delete_device()
         .times(1)
-        .withf(|tok, proj, dev| tok == "tok" && proj == "demo" && dev == "dev-1")
+        .withf(|tok, proj, dev| {
+            tok == "tok"
+                && proj == "demo"
+                && *dev == rupicola_api::TokenDigest::of("dev-1").credential_id()
+        })
         .returning(|_, _, _| Ok(()));
 
     let client = WorkspaceClient::new(mock, "tok");
-    assert_eq!(client.device_list("demo").await.unwrap().len(), 1);
+    assert_eq!(
+        client
+            .device_list(&rupicola_api::ProjectId::parse("demo").unwrap())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     let issued = client
         .device_create(
-            "demo",
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
             &NewCredential {
                 label: "mac-mini".to_owned(),
             },
@@ -136,7 +153,13 @@ async fn project_admin_device_ops_forward_requests() {
         .await
         .unwrap();
     assert_eq!(issued.token, "rpk_dev_secret");
-    client.device_delete("demo", "dev-1").await.unwrap();
+    client
+        .device_delete(
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            &rupicola_api::TokenDigest::of("dev-1").credential_id(),
+        )
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -191,12 +214,16 @@ async fn project_admin_policy_and_limit_ops_forward_requests() {
 
     let client = WorkspaceClient::new(mock, "tok");
     assert_eq!(
-        client.deletion_policy_get("demo").await.unwrap().policy,
+        client
+            .deletion_policy_get(&rupicola_api::ProjectId::parse("demo").unwrap())
+            .await
+            .unwrap()
+            .policy,
         DeletionPolicy::Confirm
     );
     let updated = client
         .deletion_policy_set(
-            "demo",
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
             &PolicyView {
                 policy: DeletionPolicy::Forbid,
                 server_allows: true,
@@ -207,7 +234,7 @@ async fn project_admin_policy_and_limit_ops_forward_requests() {
     assert_eq!(updated.policy, DeletionPolicy::Forbid);
     assert_eq!(
         client
-            .project_settings_get("demo")
+            .project_settings_get(&rupicola_api::ProjectId::parse("demo").unwrap())
             .await
             .unwrap()
             .effective
@@ -215,12 +242,19 @@ async fn project_admin_policy_and_limit_ops_forward_requests() {
         1024
     );
     let set_res = client
-        .project_settings_set("demo", "max_blob_bytes", &LimitValue { value: 4096 })
+        .project_settings_set(
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            "max_blob_bytes",
+            &LimitValue { value: 4096 },
+        )
         .await
         .unwrap();
     assert_eq!(set_res.effective.max_blob_bytes, 4096);
     let reset_res = client
-        .project_settings_reset("demo", "max_blob_bytes")
+        .project_settings_reset(
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            "max_blob_bytes",
+        )
         .await
         .unwrap();
     assert!(reset_res.set.is_empty());

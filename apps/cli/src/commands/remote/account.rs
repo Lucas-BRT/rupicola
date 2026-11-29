@@ -45,23 +45,23 @@ impl LoginArgs {
             let api = HttpApi::new(&url)?;
             let session = api
                 .sign_in(&Credentials {
-                    handle: handle.clone(),
+                    handle: handle.as_str().into(),
                     password,
                 })
                 .await?;
             let issued = api
                 .create_token(
-                    &session.token,
+                    session.token.as_str(),
                     &NewCredential {
                         label: self.label.clone(),
                     },
                 )
                 .await;
             // The session was only a way to obtain the token, so it ends either way.
-            let _ = api.sign_out(&session.token).await;
+            let _ = api.sign_out(session.token.as_str()).await;
             let issued = issued?;
             let store = Store::open()?;
-            store.save_token(&issued.token)?;
+            store.save_token(issued.token.as_str())?;
             store.save_server_url(&url)?;
             println!(
                 "Signed in to {url} as {handle}; token saved to {}",
@@ -117,7 +117,10 @@ impl WhoamiArgs {
             if self.json {
                 json(&me)?;
             } else {
-                let name = me.handle.as_deref().unwrap_or("(no account)");
+                let name = me
+                    .handle
+                    .as_ref()
+                    .map_or("(no account)", rupicola_api::Handle::as_str);
                 let admin = if me.admin { ", administrator" } else { "" };
                 println!("{name} on {url} ({}{admin})", me.kind);
             }

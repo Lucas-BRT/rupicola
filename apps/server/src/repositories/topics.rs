@@ -1,7 +1,8 @@
 //! The `topics` and `capture_topics` tables.
 
+use crate::domain::ApiError;
 use crate::domain::topic::Change;
-use rupicola_api::Topic;
+use rupicola_api::{CaptureId, Handle, ProjectId, TimestampMs, Topic};
 use sqlx::SqliteExecutor;
 
 /// What the database says when a name is already taken among siblings.
@@ -57,15 +58,22 @@ fn change(result: sqlx::Result<sqlx::sqlite::SqliteQueryResult>) -> sqlx::Result
     }
 }
 
-pub async fn project_of(db: impl SqliteExecutor<'_>, topic: &str) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT project_id FROM topics WHERE id = ?1")
+pub async fn project_of(
+    db: impl SqliteExecutor<'_>,
+    topic: &str,
+) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> = sqlx::query_scalar("SELECT project_id FROM topics WHERE id = ?1")
         .bind(topic)
         .fetch_optional(db)
-        .await
+        .await?;
+    super::stored(project)
 }
 
 /// A project's topics, with empty paths.
-pub async fn of_project(db: impl SqliteExecutor<'_>, project: &str) -> sqlx::Result<Vec<Topic>> {
+pub async fn of_project(
+    db: impl SqliteExecutor<'_>,
+    project: &ProjectId,
+) -> sqlx::Result<Vec<Topic>> {
     let rows: Vec<TopicRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM topics t WHERE t.project_id = ?1"
     )))
@@ -105,7 +113,7 @@ pub async fn one(db: &sqlx::SqlitePool, topic: &str) -> sqlx::Result<Option<Topi
 /// The child of `parent` (or a root topic) called `name`, without regard to case.
 pub async fn child(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     parent: Option<&str>,
     name: &str,
 ) -> sqlx::Result<Option<String>> {
@@ -124,10 +132,10 @@ pub async fn child(
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     parent: Option<&str>,
     name: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> sqlx::Result<bool> {
     let inserted = sqlx::query(
         "INSERT INTO topics (id, project_id, parent_id, name, created_at)
@@ -230,11 +238,11 @@ pub async fn all_captures(db: impl SqliteExecutor<'_>, topic: &str) -> sqlx::Res
 
 pub async fn file(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     topic: &str,
-    capture: &str,
-    by: Option<&str>,
-    now: i64,
+    capture: &CaptureId,
+    by: Option<&Handle>,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT OR IGNORE INTO capture_topics (project_id, topic_id, capture_id, added_by, added_at)
@@ -250,7 +258,11 @@ pub async fn file(
     .map(drop)
 }
 
-pub async fn unfile(db: impl SqliteExecutor<'_>, topic: &str, capture: &str) -> sqlx::Result<()> {
+pub async fn unfile(
+    db: impl SqliteExecutor<'_>,
+    topic: &str,
+    capture: &CaptureId,
+) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM capture_topics WHERE topic_id = ?1 AND capture_id = ?2")
         .bind(topic)
         .bind(capture)

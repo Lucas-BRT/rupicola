@@ -13,7 +13,8 @@ use axum::{
     response::Response,
 };
 use rupicola_api::{
-    Capture, CaptureCapabilities, CaptureSummary, Finding, Missing, MissingQuery, NewFinding,
+    Capture, CaptureCapabilities, CaptureId, CaptureSummary, Finding, Missing, MissingQuery,
+    NewFinding, ProjectId,
 };
 
 /// 201 for a file stored now, 200 for one already kept.
@@ -39,6 +40,8 @@ pub async fn upload(
     mut body: Body,
 ) -> Result<StatusCode, ApiError> {
     use http_body_util::BodyExt as _;
+    let project = crate::http::extract::segment(&project)?;
+    let sha256 = crate::http::extract::segment(&sha256)?;
     let mut receiving = Receiving::begin(&state, &principal, &project, &sha256).await?;
     let deadline = tokio::time::Instant::now() + receiving.timeout();
     let idle = receiving.idle();
@@ -60,22 +63,22 @@ pub async fn upload(
 
 handler!(
     /// `POST /v1/projects/{id}/blobs/missing`
-    missing(project; query: MissingQuery) -> Missing => captures::missing
+    missing(project: ProjectId; query: MissingQuery) -> Missing => captures::missing
 );
 
 handler!(
     /// `GET /v1/projects/{id}/captures`
-    list(project) -> Vec<CaptureSummary> => captures::list
+    list(project: ProjectId) -> Vec<CaptureSummary> => captures::list
 );
 
 handler!(
     /// `GET /v1/captures/{id}`
-    get(id) -> Capture => captures::get
+    get(id: CaptureId) -> Capture => captures::get
 );
 
 handler!(
     /// `POST /v1/captures/{id}/findings`
-    created add_finding(id; form: NewFinding) -> Finding => move captures::add_finding
+    created add_finding(id: CaptureId; form: NewFinding) -> Finding => move captures::add_finding
 );
 
 handler!(
@@ -90,6 +93,7 @@ pub async fn artifact(
     Path(id): Path<String>,
     request: Request,
 ) -> Result<Response, ApiError> {
+    let id = crate::http::extract::segment(&id)?;
     let blob = captures::artifact(&state, &principal, &id).await?;
     crate::http::blob::respond(&state, blob.sha256, &blob.mime, request).await
 }

@@ -1,16 +1,17 @@
 //! The `audit_events` table.
 
 use crate::domain::secret::now_ms;
-use rupicola_api::AuditEvent;
+use rupicola_api::{AuditEvent, AuditEventId, Handle, ProjectId, TimestampMs};
 use sqlx::SqliteExecutor;
 
 /// An `audit_events` row.
 #[derive(sqlx::FromRow)]
 struct AuditRow {
-    id: String,
-    actor: String,
+    #[sqlx(try_from = "String")]
+    id: AuditEventId,
+    actor: Handle,
     event: String,
-    occurred_at: i64,
+    occurred_at: TimestampMs,
     detail: Option<String>,
 }
 
@@ -65,7 +66,7 @@ pub async fn record_with_detail(
 /// The latest `limit` events of a project, newest first.
 pub async fn latest(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     limit: i64,
 ) -> sqlx::Result<Vec<AuditEvent>> {
     let rows: Vec<AuditRow> = sqlx::query_as(

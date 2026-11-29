@@ -2,7 +2,7 @@
 
 use crate::domain::ApiError;
 use rupicola_api::{
-    NewProblem, Problem, ProblemOrigin, ProblemPatch, ProblemStatus, Rule, Severity,
+    ArtifactId, NewProblem, Problem, ProblemOrigin, ProblemPatch, ProblemStatus, Rule, Severity,
 };
 
 /// Longest problem title, in characters.
@@ -232,8 +232,8 @@ pub fn infer_from_finding(note: &str, evidence_artifact_id: Option<&str>) -> New
             title: rule_title.into(),
         }],
         evidence: evidence_artifact_id
-            .filter(|id| !id.is_empty())
-            .map(|id| vec![id.to_owned()])
+            .and_then(|id| ArtifactId::parse(id).ok())
+            .map(|id| vec![id])
             .unwrap_or_default(),
         selections: Vec::new(),
     }

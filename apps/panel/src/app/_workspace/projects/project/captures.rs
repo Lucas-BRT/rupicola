@@ -8,7 +8,7 @@ use crate::{
     PageResult, StatusCode, auth, auth::Role, project::Filter, records, redirect,
     views::project::captures_tab,
 };
-use rupicola_api::{NewTopic, TopicMove, TopicRename};
+use rupicola_api::{NewTopic, ProjectId, TopicMove, TopicRename};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use topcoat::{
@@ -51,17 +51,17 @@ async fn post(cx: &Cx, Form(form): Form<TopicForm>) -> Result<Response> {
 }
 
 async fn handle_topic_action(cx: &Cx, form: TopicForm) -> PageResult<Response> {
-    let project_id = project(cx);
+    let project_id: ProjectId = project(cx).parse().map_err(|_| StatusCode::NOT_FOUND)?;
     let (p, acc) = (panel(cx), account(cx));
-    let role = auth::role_of(cx, project_id).await?;
-    execute_topic_action(&p, &acc, role, project_id, form).await
+    let role = auth::role_of(cx, &project_id).await?;
+    execute_topic_action(&p, &acc, role, &project_id, form).await
 }
 
 async fn execute_topic_action(
     p: &crate::Panel,
     acc: &crate::Account,
     role: Role,
-    project_id: &str,
+    project_id: &ProjectId,
     form: TopicForm,
 ) -> PageResult<Response> {
     auth::check_csrf(acc, &form.csrf)?;
@@ -187,12 +187,7 @@ async fn loaded_captures(cx: &Cx, filter: Filter) -> Result<impl View> {
             .topic_captures(&acc.session, tid, false)
             .await
             .unwrap_or_default();
-        Some(
-            captures
-                .into_iter()
-                .map(|c| c.id)
-                .collect::<BTreeSet<String>>(),
-        )
+        Some(captures.into_iter().map(|c| c.id).collect::<BTreeSet<_>>())
     } else {
         None
     };
@@ -260,22 +255,35 @@ mod tests {
         let mut bad_csrf = base_form("create");
         bad_csrf.csrf = "bad".to_owned();
         assert_eq!(
-            execute_topic_action(&panel, &acc, Role::Reviewer, "demo", bad_csrf)
-                .await
-                .unwrap_err(),
+            execute_topic_action(
+                &panel,
+                &acc,
+                Role::Reviewer,
+                &rupicola_api::ProjectId::parse("demo").unwrap(),
+                bad_csrf
+            )
+            .await
+            .unwrap_err(),
             StatusCode::FORBIDDEN
         );
 
         let mut as_reader = base_form("create");
         as_reader.path = "auth/login".to_owned();
         assert_eq!(
-            execute_topic_action(&panel, &acc, Role::Reader, "demo", as_reader)
-                .await
-                .unwrap_err(),
+            execute_topic_action(
+                &panel,
+                &acc,
+                Role::Reader,
+                &rupicola_api::ProjectId::parse("demo").unwrap(),
+                as_reader
+            )
+            .await
+            .unwrap_err(),
             StatusCode::FORBIDDEN
         );
     }
 
+    #[expect(clippy::too_many_lines, reason = "one flat sequence of steps")]
     #[tokio::test]
     async fn topic_crud_and_unfile_forward_expected_payloads() {
         let mut api = MockApi::new();
@@ -305,49 +313,85 @@ mod tests {
 
         let mut create = base_form("");
         create.path = "  auth/login  ".to_owned();
-        let r = execute_topic_action(&panel, &acc, Role::Reviewer, "demo", create)
-            .await
-            .unwrap();
+        let r = execute_topic_action(
+            &panel,
+            &acc,
+            Role::Reviewer,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            create,
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status(), StatusCode::SEE_OTHER);
 
         let mut rename = base_form("rename");
         rename.topic_id = "t1".to_owned();
         rename.name = "signin".to_owned();
         rename.generation = 2;
-        let r = execute_topic_action(&panel, &acc, Role::Reviewer, "demo", rename)
-            .await
-            .unwrap();
+        let r = execute_topic_action(
+            &panel,
+            &acc,
+            Role::Reviewer,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            rename,
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status(), StatusCode::SEE_OTHER);
 
         let mut mv = base_form("move");
         mv.topic_id = "t1".to_owned();
         mv.parent_id = "  ".to_owned();
         mv.generation = 3;
-        let r = execute_topic_action(&panel, &acc, Role::Reviewer, "demo", mv)
-            .await
-            .unwrap();
+        let r = execute_topic_action(
+            &panel,
+            &acc,
+            Role::Reviewer,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            mv,
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status(), StatusCode::SEE_OTHER);
 
         let mut del = base_form("delete");
         del.topic_id = "t1".to_owned();
         del.recursive = Some("true".to_owned());
-        let r = execute_topic_action(&panel, &acc, Role::Reviewer, "demo", del)
-            .await
-            .unwrap();
+        let r = execute_topic_action(
+            &panel,
+            &acc,
+            Role::Reviewer,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            del,
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status(), StatusCode::SEE_OTHER);
 
         let mut unfile = base_form("unfile");
         unfile.topic_id = "t1".to_owned();
         unfile.capture_id = "cap-7".to_owned();
-        let r = execute_topic_action(&panel, &acc, Role::Reviewer, "demo", unfile)
-            .await
-            .unwrap();
+        let r = execute_topic_action(
+            &panel,
+            &acc,
+            Role::Reviewer,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            unfile,
+        )
+        .await
+        .unwrap();
         assert_eq!(r.status(), StatusCode::SEE_OTHER);
 
         assert_eq!(
-            execute_topic_action(&panel, &acc, Role::Reviewer, "demo", base_form("rename"))
-                .await
-                .unwrap_err(),
+            execute_topic_action(
+                &panel,
+                &acc,
+                Role::Reviewer,
+                &rupicola_api::ProjectId::parse("demo").unwrap(),
+                base_form("rename")
+            )
+            .await
+            .unwrap_err(),
             StatusCode::BAD_REQUEST
         );
     }

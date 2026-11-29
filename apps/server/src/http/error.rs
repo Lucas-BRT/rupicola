@@ -23,6 +23,8 @@ fn status(error: &ApiError) -> StatusCode {
         ApiError::Timeout => StatusCode::REQUEST_TIMEOUT,
         ApiError::Overloaded => StatusCode::SERVICE_UNAVAILABLE,
         ApiError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        ApiError::Malformed(_) => StatusCode::BAD_REQUEST,
+        ApiError::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -38,6 +40,8 @@ fn code(error: &ApiError) -> &'static str {
         ApiError::Timeout => "timeout",
         ApiError::Overloaded => "overloaded",
         ApiError::PayloadTooLarge => "payload-too-large",
+        ApiError::Malformed(_) => "malformed",
+        ApiError::UnsupportedMediaType => "unsupported-media-type",
         ApiError::Internal(_) => "internal",
     }
 }

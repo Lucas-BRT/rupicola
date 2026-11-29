@@ -1,57 +1,59 @@
 //! `/projects/{id}/problems` and `/problems/{id}` handlers.
 
 use crate::services::problems;
-use rupicola_api::{Comment, NewComment, NewProblem, Problem, ProblemPatch, ProblemSummary};
+use rupicola_api::{
+    Comment, NewComment, NewProblem, Problem, ProblemId, ProblemPatch, ProblemSummary, ProjectId,
+};
 
 handler!(
     /// `POST /v1/projects/{id}/problems`
-    created create(project; form: NewProblem) -> Problem => problems::create
+    created create(project: ProjectId; form: NewProblem) -> Problem => problems::create
 );
 
 handler!(
     /// `GET /v1/projects/{id}/problems`
-    list(project) -> Vec<ProblemSummary> => problems::list
+    list(project: ProjectId) -> Vec<ProblemSummary> => problems::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/problems/details`
-    list_details(project) -> Vec<Problem> => problems::list_details
+    list_details(project: ProjectId) -> Vec<Problem> => problems::list_details
 );
 
 handler!(
     /// `POST /v1/projects/{id}/captures/{capture}/analyze`
-    analyze_capture(project, capture) -> Vec<Problem> => problems::analyze_capture
+    analyze_capture(project: ProjectId, capture) -> Vec<Problem> => problems::analyze_capture
 );
 
 handler!(
     /// `GET /v1/problems/{id}`
-    get(id) -> Problem => problems::get
+    get(id: ProblemId) -> Problem => problems::get
 );
 
 handler!(
     /// `PATCH /v1/problems/{id}`
-    update(id; patch: ProblemPatch) -> Problem => problems::update
+    update(id: ProblemId; patch: ProblemPatch) -> Problem => problems::update
 );
 
 handler!(
     /// `DELETE /v1/problems/{id}`
-    no_content delete(id) => problems::delete
+    no_content delete(id: ProblemId) => problems::delete
 );
 
 handler!(
     /// `POST /v1/problems/{id}/comments`
-    created comment(id; form: NewComment) -> Comment => problems::comment
+    created comment(id: ProblemId; form: NewComment) -> Comment => problems::comment
 );
 
 handler!(
     /// `PUT /v1/problems/{id}/selections/{selection}`: the problem cites one more selection.
-    cite_selection(id, selection) -> Problem => problems::cite_selection
+    cite_selection(id: ProblemId, selection) -> Problem => problems::cite_selection
 );
 
 handler!(
     /// `DELETE /v1/problems/{id}/selections/{selection}`: the problem stops citing a selection,
     /// which stays.
-    uncite_selection(id, selection) -> Problem => problems::uncite_selection
+    uncite_selection(id: ProblemId, selection) -> Problem => problems::uncite_selection
 );
 
 #[cfg(test)]
@@ -110,7 +112,13 @@ mod tests {
         )
         .await;
         assert_eq!(status(&comment), StatusCode::CREATED, "{comment}");
-        assert_eq!(json::<Comment>(&comment).author.as_deref(), Some("ana"));
+        assert_eq!(
+            json::<Comment>(&comment)
+                .author
+                .as_ref()
+                .map(rupicola_api::Handle::as_str),
+            Some("ana")
+        );
 
         let listed: Vec<ProblemSummary> = json(
             &call(

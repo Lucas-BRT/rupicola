@@ -2,7 +2,8 @@
 
 use crate::app::_workspace::projects::project::project as project_param;
 use crate::app::{account, panel, respond};
-use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect, safe_name};
+use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect};
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -44,9 +45,7 @@ pub async fn create_fix_action(
     form: CreateFixForm,
 ) -> PageResult<Response> {
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id: ProjectId = project_id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     let title = form.title.trim();
     let summary = form.summary.trim();
     if title.is_empty() || summary.is_empty() {
@@ -96,18 +95,30 @@ pub async fn create_fix_action(
             route,
             viewport,
             theme,
-            before: crate::records::artifact_of(before).to_owned(),
-            after: crate::records::artifact_of(after).to_owned(),
+            before: crate::records::artifact_of(before)
+                .parse()
+                .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
+            after: crate::records::artifact_of(after)
+                .parse()
+                .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
             diff: None,
             changed_ratio: None,
-            ..rupicola_api::Comparison::default()
+            view: rupicola_api::ComparisonView::default(),
+            base_revision: String::new(),
+            revision: String::new(),
+            applied_fixes: Vec::new(),
+            stale: false,
         }]
     };
     let new = rupicola_api::NewFix {
         title: title.into(),
         summary: summary.into(),
         git_ref: None,
-        problems,
+        problems: problems
+            .into_iter()
+            .map(rupicola_api::ProblemId::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
         tactics: list(&form.tactics),
         files: list(&form.files),
         comparisons,

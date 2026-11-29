@@ -10,6 +10,7 @@
 ///   takes `BodyTy` by value instead of `&BodyTy`
 /// - `created ...`: returns `(StatusCode::CREATED, Json<Ret>)`
 /// - `no_content ... => svc`: returns `StatusCode::NO_CONTENT`
+/// - `p1: Type`: parses that path segment into `Type`; a segment that does not parse is not found
 /// - `anon created ...`: omits `Principal` (for unauthenticated endpoints like `sign_in`)
 macro_rules! handler {
     // GET/POST/etc. returning Json<Ret> (no body)
@@ -22,58 +23,67 @@ macro_rules! handler {
             $svc(&state, &principal).await.map(axum::Json)
         }
     };
-    ($(#[$meta:meta])* $name:ident($p1:ident) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1).await.map(axum::Json)
         }
     };
-    ($(#[$meta:meta])* $name:ident($p1:ident, $p2:ident) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?, $p2:ident $(: $t2:ty)?) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
+            $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
             $svc(&state, &principal, &$p1, &$p2).await.map(axum::Json)
         }
     };
 
-    ($(#[$meta:meta])* $name:ident($p1:ident, $p2:ident, $p3:ident) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?, $p2:ident $(: $t2:ty)?, $p3:ident $(: $t3:ty)?) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2, $p3)): axum::extract::Path<(String, String, String)>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
+            $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
+            $(let $p3: $t3 = crate::http::extract::segment(&$p3)?;)?
             $svc(&state, &principal, &$p1, &$p2, &$p3).await.map(axum::Json)
         }
     };
 
     // With Json body (by value: `move`) -> Json<Ret>
-    ($(#[$meta:meta])* $name:ident($p1:ident; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, $b).await.map(axum::Json)
         }
     };
-    ($(#[$meta:meta])* $name:ident($p1:ident, $p2:ident; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?, $p2:ident $(: $t2:ty)?; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
+            $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
             $svc(&state, &principal, &$p1, &$p2, $b).await.map(axum::Json)
         }
     };
@@ -84,42 +94,46 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
             $svc(&state, &principal, &$b).await.map(axum::Json)
         }
     };
-    ($(#[$meta:meta])* $name:ident($p1:ident; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b).await.map(axum::Json)
         }
     };
-    ($(#[$meta:meta])* $name:ident($p1:ident, $p2:ident; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* $name:ident($p1:ident $(: $t1:ty)?, $p2:ident $(: $t2:ty)?; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::Json<$ret>, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
+            $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
             $svc(&state, &principal, &$p1, &$p2, &$b).await.map(axum::Json)
         }
     };
 
     // Returning (StatusCode::CREATED, Json<Ret>)
-    ($(#[$meta:meta])* created $name:ident($p1:ident) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* created $name:ident($p1:ident $(: $t1:ty)?) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1)
                 .await
                 .map(|v| (axum::http::StatusCode::CREATED, axum::Json(v)))
@@ -130,34 +144,36 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $svc(&state, &principal, $b)
                 .await
                 .map(|v| (axum::http::StatusCode::CREATED, axum::Json(v)))
         }
     };
-    ($(#[$meta:meta])* created $name:ident($p1:ident; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
+    ($(#[$meta:meta])* created $name:ident($p1:ident $(: $t1:ty)?; $b:ident : $bt:ty) -> $ret:ty => move $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, $b)
                 .await
                 .map(|v| (axum::http::StatusCode::CREATED, axum::Json(v)))
         }
     };
-    ($(#[$meta:meta])* created $name:ident($p1:ident; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
+    ($(#[$meta:meta])* created $name:ident($p1:ident $(: $t1:ty)?; $b:ident : $bt:ty) -> $ret:ty => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b)
                 .await
                 .map(|v| (axum::http::StatusCode::CREATED, axum::Json(v)))
@@ -180,42 +196,46 @@ macro_rules! handler {
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
             $svc(&state, &principal, $b).await?;
             Ok(axum::http::StatusCode::NO_CONTENT)
         }
     };
-    ($(#[$meta:meta])* no_content $name:ident($p1:ident; $b:ident : $bt:ty) => $svc:path) => {
+    ($(#[$meta:meta])* no_content $name:ident($p1:ident $(: $t1:ty)?; $b:ident : $bt:ty) => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1, &$b).await?;
             Ok(axum::http::StatusCode::NO_CONTENT)
         }
     };
-    ($(#[$meta:meta])* no_content $name:ident($p1:ident) => $svc:path) => {
+    ($(#[$meta:meta])* no_content $name:ident($p1:ident $(: $t1:ty)?) => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path($p1): axum::extract::Path<String>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
             $svc(&state, &principal, &$p1).await?;
             Ok(axum::http::StatusCode::NO_CONTENT)
         }
     };
-    ($(#[$meta:meta])* no_content $name:ident($p1:ident, $p2:ident) => $svc:path) => {
+    ($(#[$meta:meta])* no_content $name:ident($p1:ident $(: $t1:ty)?, $p2:ident $(: $t2:ty)?) => $svc:path) => {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
             principal: crate::domain::Principal,
             axum::extract::Path(($p1, $p2)): axum::extract::Path<(String, String)>,
         ) -> Result<axum::http::StatusCode, crate::domain::ApiError> {
+            $(let $p1: $t1 = crate::http::extract::segment(&$p1)?;)?
+            $(let $p2: $t2 = crate::http::extract::segment(&$p2)?;)?
             $svc(&state, &principal, &$p1, &$p2).await?;
             Ok(axum::http::StatusCode::NO_CONTENT)
         }
@@ -226,7 +246,7 @@ macro_rules! handler {
         $(#[$meta])*
         pub async fn $name(
             axum::extract::State(state): axum::extract::State<crate::state::Shared>,
-            axum::Json($b): axum::Json<$bt>,
+            crate::http::extract::ApiJson($b): crate::http::extract::ApiJson<$bt>,
         ) -> Result<(axum::http::StatusCode, axum::Json<$ret>), crate::domain::ApiError> {
             $svc(&state, $b)
                 .await

@@ -50,7 +50,7 @@ async fn loaded_fix(cx: &Cx) -> Result<impl View> {
         .unwrap_or_default();
     let job = open_jobs
         .into_iter()
-        .find(|j| j.fix.as_deref() == Some(item.id.as_str()));
+        .find(|j| j.fix.as_ref().map(rupicola_api::FixId::as_str) == Some(item.id.as_str()));
     let (linked_problems, baseline) = if item.problem_ids.is_empty() {
         (Vec::new(), Vec::new())
     } else {

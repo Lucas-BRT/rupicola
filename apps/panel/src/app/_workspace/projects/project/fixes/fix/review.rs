@@ -1,11 +1,12 @@
 //! `POST /projects/{project}/fixes/{fix}/review`
 
 use crate::app::{account, panel, respond};
-use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect, safe_name};
+use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect};
 use crate::{
     app::_workspace::projects::project::fixes::fix::fix as fix_param,
     app::_workspace::projects::project::project as project_param,
 };
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -42,9 +43,7 @@ pub async fn review_fix_action(
     form: ReviewFixForm,
 ) -> PageResult<Response> {
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id = ProjectId::parse(project_id).map_err(|_| StatusCode::NOT_FOUND)?;
     let outcome = form
         .status
         .trim()

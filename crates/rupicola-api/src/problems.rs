@@ -1,5 +1,11 @@
 //! Problems: defects found in a project's interface.
 
+use crate::ArtifactId;
+use crate::CommentId;
+use crate::Handle;
+use crate::ProblemId;
+use crate::ProjectId;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -100,7 +106,7 @@ pub struct NewProblem {
     pub rules: Vec<Rule>,
     /// Files that show the problem, by artifact id; they become one selection of proof.
     #[serde(default)]
-    pub evidence: Vec<String>,
+    pub evidence: Vec<ArtifactId>,
     /// Selections that show the problem, made with it.
     #[serde(default)]
     pub selections: Vec<crate::NewSelection>,
@@ -125,16 +131,16 @@ pub struct NewComment {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Comment {
-    pub id: String,
-    pub author: Option<String>,
+    pub id: CommentId,
+    pub author: Option<Handle>,
     pub text: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Problem {
-    pub id: String,
-    pub project_id: String,
+    pub id: ProblemId,
+    pub project_id: ProjectId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,
@@ -146,23 +152,23 @@ pub struct Problem {
     pub proposed_solution: String,
     pub rules: Vec<Rule>,
     /// The artifact ids every selection holds up as proof, each once.
-    pub evidence: Vec<String>,
+    pub evidence: Vec<ArtifactId>,
     /// The selections the problem cites.
     pub selections: Vec<crate::Selection>,
     pub comments: Vec<Comment>,
-    pub author: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub updated_at: TimestampMs,
 }
 
 /// One row of `GET /v1/projects/{id}/problems`, most recently updated first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ProblemSummary {
-    pub id: String,
+    pub id: ProblemId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,
     pub origin: ProblemOrigin,
     pub route: String,
-    pub updated_at: i64,
+    pub updated_at: TimestampMs,
 }

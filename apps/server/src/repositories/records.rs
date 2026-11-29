@@ -1,14 +1,18 @@
 //! Writing a capture record: the capture, its files, its parents, its screens and its facets.
 
 use crate::domain::ApiError;
-use rupicola_api::record::{CaptureRecord, Member};
+use rupicola_api::{
+    CaptureId, ProjectId, TimestampMs,
+    record::{CaptureRecord, Member},
+};
 use sqlx::{SqliteConnection, SqliteExecutor};
 use std::collections::HashMap;
 
 /// The project and digest of the capture kept under `id`, if any.
 #[derive(sqlx::FromRow)]
 pub struct Kept {
-    pub project_id: String,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
     pub digest: Option<String>,
 }
 
@@ -22,7 +26,7 @@ pub async fn kept(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<Option<
 /// Of `hashes`, the files `project` holds, with their sizes.
 pub async fn held(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     hashes: &[&str],
 ) -> Result<HashMap<String, i64>, ApiError> {
     Ok(sqlx::query_as(
@@ -40,7 +44,7 @@ pub async fn held(
 /// Of `ids`, the live captures of `project`.
 pub async fn live(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     ids: &[&str],
 ) -> Result<Vec<String>, ApiError> {
     Ok(sqlx::query_scalar(
@@ -55,10 +59,10 @@ pub async fn live(
 
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
     record: &CaptureRecord,
     digest: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     let (plan_json, plan_digest) = match &record.plan_spec {
         Some(spec) => {
@@ -96,7 +100,7 @@ pub async fn insert(
 
 pub async fn insert_member(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     position: usize,
     member: &Member,
     surface: Option<&str>,
@@ -132,8 +136,8 @@ pub async fn insert_member(
 /// Records a parent the record itself names.
 pub async fn insert_parent(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    capture: &str,
+    project: &ProjectId,
+    capture: &CaptureId,
     parent: &str,
     kind: &str,
     position: usize,
@@ -154,8 +158,8 @@ pub async fn insert_parent(
 
 pub async fn insert_facet(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    capture: &str,
+    project: &ProjectId,
+    capture: &CaptureId,
     key: &str,
     value: &str,
 ) -> sqlx::Result<()> {
@@ -174,7 +178,7 @@ pub async fn insert_facet(
 /// The id of the project's screen called `key`, made the first time it is named.
 pub async fn surface_id(
     db: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     key: &str,
 ) -> sqlx::Result<String> {
     sqlx::query("INSERT OR IGNORE INTO surfaces (id, project_id, key) VALUES (?1, ?2, ?3)")

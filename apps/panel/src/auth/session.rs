@@ -14,7 +14,9 @@ use crate::{
     redirect, render_error, status, view,
 };
 use http::{HeaderMap, Method, header};
-use rupicola_api::{Credentials as SignIn, Me, PasswordChange, Register, Setup, TokenKind};
+use rupicola_api::{
+    Credentials as SignIn, Me, PasswordChange, ProjectId, Register, Setup, TokenKind,
+};
 use rupicola_client::{Api, ClientError};
 
 const MS_PER_SEC: i64 = 1000;
@@ -32,7 +34,7 @@ pub async fn identify(api: &dyn Api, session: &str) -> PageResult<Account> {
 fn account_of(me: Me, session: &str) -> PageResult<Account> {
     match (me.kind, me.handle) {
         (TokenKind::Session, Some(handle)) => Ok(Account {
-            handle,
+            handle: handle.into_inner(),
             owner: me.admin,
             session: session.to_owned(),
             csrf: csrf_for(session),
@@ -80,14 +82,14 @@ pub fn unauthenticated(path: &str) -> Response {
 pub fn role_in(
     projects: &[rupicola_api::Project],
     account: &Account,
-    project: &str,
+    project: &ProjectId,
 ) -> PageResult<Role> {
     if account.owner {
         return Ok(Role::Owner);
     }
     projects
         .iter()
-        .find(|candidate| candidate.id == project)
+        .find(|candidate| &candidate.id == project)
         .and_then(|candidate| candidate.role)
         .ok_or(StatusCode::NOT_FOUND)
 }
@@ -98,7 +100,7 @@ pub fn role_in(
 /// # Errors
 ///
 /// 404 when the account is not a member.
-pub async fn role_of(cx: &Cx, project: &str) -> PageResult<Role> {
+pub async fn role_of(cx: &Cx, project: &ProjectId) -> PageResult<Role> {
     let account = topcoat::context::context::<Account>(cx);
     if account.owner {
         return Ok(Role::Owner);
@@ -151,7 +153,7 @@ pub async fn login(
     check_form(&panel, &headers, &form)?;
     let handle = form.handle.trim().to_ascii_lowercase();
     let attempt = SignIn {
-        handle: handle.clone(),
+        handle: handle.as_str().into(),
         password: form.password,
     };
     match panel.api.sign_in(&attempt).await {
@@ -201,7 +203,7 @@ pub async fn register(
         panel
             .api
             .setup(&Setup {
-                handle: handle.clone(),
+                handle: handle.as_str().into(),
                 password: form.password,
                 code: (!code.is_empty()).then_some(code),
             })
@@ -210,8 +212,8 @@ pub async fn register(
         panel
             .api
             .register(&Register {
-                code,
-                handle: handle.clone(),
+                code: code.into(),
+                handle: handle.as_str().into(),
                 password: form.password,
             })
             .await
@@ -239,11 +241,11 @@ pub async fn register(
 
 /// Keeps the backend's session token in a cookie and goes to the dashboard.
 fn start_session(panel: &Panel, session: &rupicola_api::SessionToken) -> Response {
-    let age = ((session.expires_at / MS_PER_SEC) - now()).max(1);
+    let age = ((session.expires_at.get() / MS_PER_SEC) - now()).max(1);
     let mut response = redirect("/dashboard");
     response.headers_mut().append(
         header::SET_COOKIE,
-        cookie_header(panel, SESSION_COOKIE, &session.token, age),
+        cookie_header(panel, SESSION_COOKIE, session.token.as_str(), age),
     );
     response
         .headers_mut()

@@ -8,7 +8,7 @@ use crate::components::{
 };
 use crate::project::Filter;
 use crate::records::EvidenceAsset;
-use rupicola_api::{Job, JobStatus};
+use rupicola_api::{Job, JobStatus, ProblemId};
 use stage::{baseline_stage, comparator, effective_after_url, is_video_url};
 use topcoat::{
     Result,
@@ -84,7 +84,10 @@ pub async fn fixes_tab(
                         for fix in &filtered {
                             let fix_job = open_jobs
                                 .iter()
-                                .find(|j| j.fix.as_deref() == Some(fix.id.as_str()));
+                                .find(|j| {
+                                    j.fix.as_ref().map(rupicola_api::FixId::as_str)
+                                        == Some(fix.id.as_str())
+                                });
                             let baseline = if fix.comparisons.is_empty() {
                                 linked_baseline_first(fix, &problems)
                             } else {
@@ -165,7 +168,7 @@ async fn record_form(
                 select_field(id: "fix-problem", name: "problem_id", label: "Resolves Problem",
                     <option value="">"Standalone fix"</option>
                     for p in problems {
-                        <option value=(&p.id)>(&p.title) " (" (&p.route) " · " (p.status.label()) ")"</option>
+                        <option value=(p.id.as_str())>(&p.title) " (" (&p.route) " · " (p.status.label()) ")"</option>
                     }
                 )
                 <div class="form-row-3">
@@ -238,12 +241,12 @@ async fn fix_card(
     });
     let summary_meta = format!("{} steps · {} reviews", fix.steps.len(), fix.reviews.len());
     Ok(view! {
-        <article class="surface fix-card problem-card-compact" id=(format!("fix-{}", fix.id)) data-fix-card=(&fix.id)>
+        <article class="surface fix-card problem-card-compact" id=(format!("fix-{}", fix.id)) data-fix-card=(fix.id.as_str())>
             <header class="propose-head">
                 <div>
                     <div class="propose-badges">
                         badge(variant: fix_status_badge(fix.status), (fix.status.label()))
-                        <span class="fix-job-badge" data-fix-job-badge=(&fix.id) if job_text.is_none() { hidden="" }>(job_text.as_deref().unwrap_or(""))</span>
+                        <span class="fix-job-badge" data-fix-job-badge=(fix.id.as_str()) if job_text.is_none() { hidden="" }>(job_text.as_deref().unwrap_or(""))</span>
                     </div>
                     <h2>
                         <a class="problem-title-link" href=(&detail_href) data-nav-partial="">(&fix.title)</a>
@@ -306,7 +309,7 @@ pub async fn fix_detail(
     base: &str,
     fix: FixRecord,
     job: Option<Job>,
-    linked_problems: Vec<(String, String)>,
+    linked_problems: Vec<(ProblemId, String)>,
     baseline: Vec<EvidenceAsset>,
 ) -> Result<impl View> {
     let account = context::<Account>(cx);
@@ -330,12 +333,12 @@ pub async fn fix_detail(
             <a class="button button-ghost" href=(format!("{base}/fixes")) data-nav-partial="">"← All fixes"</a>
             moment(epoch_ms: fix.created_at_ms)
         </div>
-        <article class="surface fix-card" id=(format!("fix-{}", fix.id)) data-fix-card=(&fix.id)>
+        <article class="surface fix-card" id=(format!("fix-{}", fix.id)) data-fix-card=(fix.id.as_str())>
             <header class="fix-header">
                 <div class="fix-header-top">
                     <div class="propose-badges">
                         badge(variant: fix_status_badge(fix.status), (fix.status.label()))
-                        <span class="fix-job-badge" data-fix-job-badge=(&fix.id) if job_text.is_none() { hidden="" }>(job_text.as_deref().unwrap_or(""))</span>
+                        <span class="fix-job-badge" data-fix-job-badge=(fix.id.as_str()) if job_text.is_none() { hidden="" }>(job_text.as_deref().unwrap_or(""))</span>
                     </div>
                     if has_details {
                         <button
@@ -383,7 +386,7 @@ async fn fix_details_drawer(
     drawer_id: &str,
     base: &str,
     fix: &FixRecord,
-    linked_problems: &[(String, String)],
+    linked_problems: &[(ProblemId, String)],
 ) -> Result<impl View> {
     Ok(view! {
         <dialog class="fix-details-drawer" id=(drawer_id) data-details-drawer="" aria-label="Fix details">
@@ -409,7 +412,7 @@ async fn fix_details_drawer(
                         <ul class="fix-meta-list">
                             for pid in &fix.problem_ids {
                                 <li>
-                                    <a class="mono" href=(format!("{base}/problems/{pid}")) data-nav-partial="">(pid)</a>
+                                    <a class="mono" href=(format!("{base}/problems/{pid}")) data-nav-partial="">(pid.as_str())</a>
                                 </li>
                             }
                         </ul>

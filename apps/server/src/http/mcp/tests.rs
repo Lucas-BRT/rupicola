@@ -797,7 +797,7 @@ const READ_BACK: &str = "world";
 async fn artifacts_are_read_in_pages() {
     let (port, [ana, ..]) = demo_with_artifacts().await;
     let sha = stream_blob(port, &ana, "demo", CONTENT.as_bytes()).await;
-    let record = capture_record("cap-mcp-read", &sha, CONTENT.len() as u64, vec![]);
+    let record = capture_record("cap-mcp-read", sha.as_str(), CONTENT.len() as u64, vec![]);
     let capture = publish_record(port, &ana, &record).await;
     let capture: rupicola_api::Capture = json(&capture);
     let artifact = &capture.checkpoints[0].artifact.id;

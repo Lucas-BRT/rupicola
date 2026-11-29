@@ -11,10 +11,12 @@ const TOKEN: &str = "mock-token";
 
 async fn sign_in_through(api: &dyn Api) -> Result<String, ClientError> {
     let form = Credentials {
-        handle: HANDLE.to_owned(),
+        handle: rupicola_api::Handle::from(HANDLE),
         password: PASSWORD.to_owned(),
     };
-    api.sign_in(&form).await.map(|session| session.token)
+    api.sign_in(&form)
+        .await
+        .map(|session| session.token.into_inner())
 }
 
 #[tokio::test]
@@ -25,8 +27,8 @@ async fn a_test_scripts_the_answer_and_the_call_is_checked() {
         .times(1)
         .returning(|_| {
             Ok(SessionToken {
-                token: TOKEN.to_owned(),
-                expires_at: 0,
+                token: rupicola_api::SecretToken::from(TOKEN),
+                expires_at: rupicola_api::TimestampMs::new(0),
             })
         });
     assert_eq!(sign_in_through(&api).await.unwrap(), TOKEN);

@@ -9,7 +9,7 @@ use crate::{
     services::access::require_publisher,
     state::AppState,
 };
-use rupicola_api::{LimitSetting, Limits, Role};
+use rupicola_api::{LimitSetting, Limits, ProjectId, Role};
 
 fn limits(rows: &[SettingRow]) -> Vec<(LimitSetting, u64)> {
     rows.iter()
@@ -20,7 +20,7 @@ fn limits(rows: &[SettingRow]) -> Vec<(LimitSetting, u64)> {
 /// The limits stored for the server, or for `project`.
 pub async fn stored(
     state: &AppState,
-    project: Option<&str>,
+    project: Option<&ProjectId>,
 ) -> Result<Vec<(LimitSetting, u64)>, ApiError> {
     let rows = match project {
         None => settings::server(&state.db).await?,
@@ -35,7 +35,7 @@ pub async fn server(state: &AppState) -> Result<Limits, ApiError> {
 }
 
 /// The limits that hold for `project`.
-pub async fn effective(state: &AppState, project: &str) -> Result<Limits, ApiError> {
+pub async fn effective(state: &AppState, project: &ProjectId) -> Result<Limits, ApiError> {
     Ok(tighten(
         server(state).await?,
         &stored(state, Some(project)).await?,
@@ -47,7 +47,7 @@ pub async fn effective(state: &AppState, project: &str) -> Result<Limits, ApiErr
 pub async fn of_project(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Limits, ApiError> {
     require_publisher(state, principal, project, Role::Reader).await?;
     effective(state, project).await

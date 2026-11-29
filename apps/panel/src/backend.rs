@@ -5,7 +5,7 @@ use crate::{Account, Panel, auth};
 use http::StatusCode;
 use rupicola_api::{
     Capture, CaptureSummary, DesignEntry, Fix, FixSummary, Job, Problem, ProblemSummary, Project,
-    RecaptureSettings, SystemList, SystemVersion,
+    ProjectId, RecaptureSettings, SystemList, SystemVersion,
 };
 use std::sync::Arc;
 use topcoat::context::{Cx, context, memoize};
@@ -30,7 +30,7 @@ pub async fn projects(cx: &Cx) -> Result<Vec<Project>, Failure> {
 
 /// The captures of `project`, newest first, without their files.
 #[memoize]
-pub async fn captures(cx: &Cx, project: &str) -> Result<Vec<CaptureSummary>, Failure> {
+pub async fn captures(cx: &Cx, project: &ProjectId) -> Result<Vec<CaptureSummary>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -52,7 +52,7 @@ pub async fn capture(cx: &Cx, id: &str) -> Result<Capture, Failure> {
 
 /// The problems of `project`, most recently updated first.
 #[memoize]
-pub async fn problems(cx: &Cx, project: &str) -> Result<Vec<ProblemSummary>, Failure> {
+pub async fn problems(cx: &Cx, project: &ProjectId) -> Result<Vec<ProblemSummary>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -63,7 +63,7 @@ pub async fn problems(cx: &Cx, project: &str) -> Result<Vec<ProblemSummary>, Fai
 
 /// Every problem of `project` in full, most recently updated first.
 #[memoize]
-pub async fn problems_detailed(cx: &Cx, project: &str) -> Result<Vec<Problem>, Failure> {
+pub async fn problems_detailed(cx: &Cx, project: &ProjectId) -> Result<Vec<Problem>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -74,7 +74,7 @@ pub async fn problems_detailed(cx: &Cx, project: &str) -> Result<Vec<Problem>, F
 
 /// The fixes of `project`, most recently updated first.
 #[memoize]
-pub async fn fixes(cx: &Cx, project: &str) -> Result<Vec<FixSummary>, Failure> {
+pub async fn fixes(cx: &Cx, project: &ProjectId) -> Result<Vec<FixSummary>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -85,7 +85,7 @@ pub async fn fixes(cx: &Cx, project: &str) -> Result<Vec<FixSummary>, Failure> {
 
 /// Queued or running capture jobs of `project`.
 #[memoize]
-pub async fn open_jobs(cx: &Cx, project: &str) -> Result<Vec<Job>, Failure> {
+pub async fn open_jobs(cx: &Cx, project: &ProjectId) -> Result<Vec<Job>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -96,7 +96,7 @@ pub async fn open_jobs(cx: &Cx, project: &str) -> Result<Vec<Job>, Failure> {
 
 /// Capture and automatic-recapture settings of `project`.
 #[memoize]
-pub async fn capture_settings(cx: &Cx, project: &str) -> Result<RecaptureSettings, Failure> {
+pub async fn capture_settings(cx: &Cx, project: &ProjectId) -> Result<RecaptureSettings, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -107,7 +107,7 @@ pub async fn capture_settings(cx: &Cx, project: &str) -> Result<RecaptureSetting
 
 /// Every fix of `project` in full, most recently updated first.
 #[memoize]
-pub async fn fixes_detailed(cx: &Cx, project: &str) -> Result<Vec<Fix>, Failure> {
+pub async fn fixes_detailed(cx: &Cx, project: &ProjectId) -> Result<Vec<Fix>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -118,7 +118,7 @@ pub async fn fixes_detailed(cx: &Cx, project: &str) -> Result<Vec<Fix>, Failure>
 
 /// The design records of `project`, newest first.
 #[memoize]
-pub async fn design(cx: &Cx, project: &str) -> Result<Vec<DesignEntry>, Failure> {
+pub async fn design(cx: &Cx, project: &ProjectId) -> Result<Vec<DesignEntry>, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -129,7 +129,7 @@ pub async fn design(cx: &Cx, project: &str) -> Result<Vec<DesignEntry>, Failure>
 
 /// The design-system versions of `project`, and which is adopted.
 #[memoize]
-pub async fn design_systems(cx: &Cx, project: &str) -> Result<SystemList, Failure> {
+pub async fn design_systems(cx: &Cx, project: &ProjectId) -> Result<SystemList, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -140,7 +140,11 @@ pub async fn design_systems(cx: &Cx, project: &str) -> Result<SystemList, Failur
 
 /// One design-system version.
 #[memoize]
-pub async fn design_system(cx: &Cx, project: &str, id: &str) -> Result<SystemVersion, Failure> {
+pub async fn design_system(
+    cx: &Cx,
+    project: &ProjectId,
+    id: &str,
+) -> Result<SystemVersion, Failure> {
     let (panel, account) = api(cx);
     panel
         .api
@@ -181,8 +185,17 @@ mod tests {
         assert_eq!(projects(&cx).await, &Ok(vec![]));
         assert_eq!(projects(&cx).await, &Ok(vec![]));
         // Another argument is another read; the same one is shared.
-        captures(&cx, "a").await.as_ref().unwrap();
-        captures(&cx, "b").await.as_ref().unwrap();
-        captures(&cx, "a").await.as_ref().unwrap();
+        captures(&cx, &rupicola_api::ProjectId::parse("a").unwrap())
+            .await
+            .as_ref()
+            .unwrap();
+        captures(&cx, &rupicola_api::ProjectId::parse("b").unwrap())
+            .await
+            .as_ref()
+            .unwrap();
+        captures(&cx, &rupicola_api::ProjectId::parse("a").unwrap())
+            .await
+            .as_ref()
+            .unwrap();
     }
 }

@@ -1,5 +1,11 @@
 //! Fixes: changes that answer problems, with before/after proof and review.
 
+use crate::ArtifactId;
+use crate::FixId;
+use crate::Handle;
+use crate::ProblemId;
+use crate::ProjectId;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -63,7 +69,7 @@ text_enum! {
 
 /// Before/after proof for one route, viewport and theme. The artifacts are files of
 /// captures in the same project.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Comparison {
     pub label: String,
     #[serde(default)]
@@ -76,7 +82,7 @@ pub struct Comparison {
     pub revision: String,
     /// Fixes the before tree already had applied; empty for an isolated comparison.
     #[serde(default)]
-    pub applied_fixes: Vec<String>,
+    pub applied_fixes: Vec<FixId>,
     /// An integrated comparison is stale once the approved fixes are not the ones it was taken
     /// with. Set when a fix is read; whatever a client sends is ignored.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -87,10 +93,10 @@ pub struct Comparison {
     pub viewport: String,
     #[serde(default)]
     pub theme: String,
-    pub before: String,
-    pub after: String,
+    pub before: ArtifactId,
+    pub after: ArtifactId,
     #[serde(default)]
-    pub diff: Option<String>,
+    pub diff: Option<ArtifactId>,
     #[serde(default)]
     pub changed_ratio: Option<f64>,
 }
@@ -100,17 +106,13 @@ impl Comparison {
     /// `applied_fixes` differ from `approved`, the approved fixes other than `own`. An
     /// isolated comparison does not depend on other fixes.
     #[must_use]
-    pub fn is_stale(&self, own: &str, approved: &std::collections::BTreeSet<String>) -> bool {
+    pub fn is_stale(&self, own: &FixId, approved: &std::collections::BTreeSet<FixId>) -> bool {
         if self.view != ComparisonView::Integrated {
             return false;
         }
-        let applied: std::collections::BTreeSet<&str> =
-            self.applied_fixes.iter().map(String::as_str).collect();
-        let current: std::collections::BTreeSet<&str> = approved
-            .iter()
-            .map(String::as_str)
-            .filter(|id| *id != own)
-            .collect();
+        let applied: std::collections::BTreeSet<&FixId> = self.applied_fixes.iter().collect();
+        let current: std::collections::BTreeSet<&FixId> =
+            approved.iter().filter(|id| *id != own).collect();
         applied != current
     }
 }
@@ -124,14 +126,14 @@ pub struct NewStep {
     #[serde(default)]
     pub verification: String,
     #[serde(default)]
-    pub evidence: Option<String>,
+    pub evidence: Option<ArtifactId>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Step {
     #[serde(flatten)]
     pub step: NewStep,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 /// `POST /v1/projects/{id}/fixes`
@@ -144,7 +146,7 @@ pub struct NewFix {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git_ref: Option<String>,
     /// Problems this fix answers; at least one, all of the same project.
-    pub problems: Vec<String>,
+    pub problems: Vec<ProblemId>,
     #[serde(default)]
     pub tactics: Vec<String>,
     #[serde(default)]
@@ -175,22 +177,22 @@ pub struct NewReview {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Review {
-    pub author: Option<String>,
+    pub author: Option<Handle>,
     pub outcome: FixStatus,
     pub comment: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Fix {
-    pub id: String,
-    pub project_id: String,
+    pub id: FixId,
+    pub project_id: ProjectId,
     pub title: String,
     pub summary: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git_ref: Option<String>,
     pub status: FixStatus,
-    pub problems: Vec<String>,
+    pub problems: Vec<ProblemId>,
     pub tactics: Vec<String>,
     pub files: Vec<String>,
     pub comparisons: Vec<Comparison>,
@@ -200,17 +202,17 @@ pub struct Fix {
     pub reviews: Vec<Review>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mismatch_override_reason: Option<String>,
-    pub author: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub updated_at: TimestampMs,
 }
 
 /// One row of `GET /v1/projects/{id}/fixes`, most recently updated first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct FixSummary {
-    pub id: String,
+    pub id: FixId,
     pub title: String,
     pub status: FixStatus,
     pub problems: usize,
-    pub updated_at: i64,
+    pub updated_at: TimestampMs,
 }

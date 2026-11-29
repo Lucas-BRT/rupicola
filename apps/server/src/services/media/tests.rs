@@ -70,7 +70,12 @@ fn ffmpeg_probe_and_extract_work_on_synthetic_clip() {
         .unwrap();
     assert!(status.success());
 
-    let info = probe_video_path(&mp4_path, "art-mp4", "video/mp4").unwrap();
+    let info = probe_video_path(
+        &mp4_path,
+        &rupicola_api::ArtifactId::parse("art-mp4").unwrap(),
+        "video/mp4",
+    )
+    .unwrap();
     assert_eq!((info.width, info.height), (64, 64));
     assert!(info.frame_count.unwrap_or(0) >= 10);
 
@@ -78,7 +83,7 @@ fn ffmpeg_probe_and_extract_work_on_synthetic_clip() {
     let extracted = extract_frame_pngs(
         &bytes,
         "video/mp4",
-        "art-mp4",
+        &rupicola_api::ArtifactId::parse("art-mp4").unwrap(),
         &FrameSampleStrategy::Coarse { count: 4 },
     )
     .unwrap();

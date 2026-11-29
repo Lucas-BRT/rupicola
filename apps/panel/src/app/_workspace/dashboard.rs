@@ -51,7 +51,8 @@ async fn load(cx: &Cx, filter: Filter) -> PageResult<Dashboard> {
     let projects = project::catalog(cx, &runs).await?;
     let mut activity: Vec<Activity> = Vec::new();
     for (id, label) in &projects {
-        let records = records::design(cx, id).await?;
+        let records =
+            records::design(cx, &id.parse().map_err(|_| crate::StatusCode::NOT_FOUND)?).await?;
         let superseded = records::superseded_design(&records);
         activity.extend(
             records
@@ -61,7 +62,7 @@ async fn load(cx: &Cx, filter: Filter) -> PageResult<Dashboard> {
                 .map(|entry| Activity {
                     project: id.clone(),
                     label: label.clone(),
-                    timestamp_ms: records::millis(entry.created_at),
+                    timestamp_ms: entry.created_at,
                     title: entry.entry.title.clone(),
                     kind: entry.entry.kind,
                     status: entry.entry.status,

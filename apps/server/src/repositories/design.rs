@@ -1,7 +1,7 @@
 //! The `design_entries` table.
 
 use crate::domain::ApiError;
-use rupicola_api::{DesignEntry, NewDesignEntry};
+use rupicola_api::{DesignEntry, Handle, NewDesignEntry, ProjectId, TimestampMs};
 use sqlx::SqliteExecutor;
 
 macro_rules! select_design {
@@ -32,16 +32,16 @@ struct Row {
     supersedes: Option<String>,
     #[row(group = entry)]
     reference: Option<String>,
-    #[row(group = entry)]
+    #[row(group = entry, opt_parse)]
     evidence: Option<String>,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// A project's records, newest first.
 pub async fn list(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<DesignEntry>, ApiError> {
     let rows: Vec<Row> = sqlx::query_as(select_design!(
         "WHERE project_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2"
@@ -62,7 +62,11 @@ pub async fn get(db: impl SqliteExecutor<'_>, id: &str) -> Result<DesignEntry, A
 }
 
 /// Whether `id` is a record of `project`.
-pub async fn belongs(db: impl SqliteExecutor<'_>, id: &str, project: &str) -> sqlx::Result<bool> {
+pub async fn belongs(
+    db: impl SqliteExecutor<'_>,
+    id: &str,
+    project: &ProjectId,
+) -> sqlx::Result<bool> {
     let known: Option<String> =
         sqlx::query_scalar("SELECT id FROM design_entries WHERE id = ?1 AND project_id = ?2")
             .bind(id)
@@ -75,10 +79,10 @@ pub async fn belongs(db: impl SqliteExecutor<'_>, id: &str, project: &str) -> sq
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     form: &NewDesignEntry,
-    author: Option<&str>,
-    now: i64,
+    author: Option<&Handle>,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO design_entries (id, project_id, kind, status, title, note, surface,

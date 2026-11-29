@@ -1,29 +1,29 @@
 //! `/captures/{id}` removal, `/captures/{id}/citations` and `/projects/{id}/deletion-policy`.
 
 use crate::services::removal;
-use rupicola_api::{CaptureRemoval, Citations, PolicyView};
+use rupicola_api::{CaptureId, CaptureRemoval, Citations, PolicyView, ProjectId};
 
 handler!(
     /// `GET /v1/captures/{id}/citations`: what cites the capture, the captures that descend from it,
     /// and what removing it would take.
-    citations(capture) -> Citations => removal::citations
+    citations(capture: CaptureId) -> Citations => removal::citations
 );
 
 handler!(
     /// `DELETE /v1/captures/{id}`: removes the capture, leaving a tombstone. A cited capture needs
     /// an owner, a policy that allows it and the confirmation the citations returned. An open
     /// problem left with no live proof goes back to needs-reprocess.
-    no_content remove(capture; form: CaptureRemoval) => removal::remove
+    no_content remove(capture: CaptureId; form: CaptureRemoval) => removal::remove
 );
 
 handler!(
     /// `GET /v1/projects/{id}/deletion-policy`
-    policy(project) -> PolicyView => removal::policy
+    policy(project: ProjectId) -> PolicyView => removal::policy
 );
 
 handler!(
     /// `PUT /v1/projects/{id}/deletion-policy`: owners choose whether a cited capture may go.
-    set_policy(project; form: PolicyView) -> PolicyView => removal::set_policy
+    set_policy(project: ProjectId; form: PolicyView) -> PolicyView => removal::set_policy
 );
 
 #[cfg(test)]
@@ -77,7 +77,7 @@ mod tests {
             kind: ParentKind::Previous,
         }];
         for (id, parents) in [(A, Vec::new()), (B, child_of_a), (C, Vec::new())] {
-            publish_record(port, &ana, &capture_record(id, &sha, 6, parents)).await;
+            publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, parents)).await;
         }
         let capture: Capture =
             json(&call(port, "GET", &format!("/v1/captures/{A}"), Some(&ana), None).await);
@@ -95,7 +95,7 @@ mod tests {
             )
             .await,
         );
-        (port, state, [ana, bruno, dani], problem.id)
+        (port, state, [ana, bruno, dani], problem.id.into_inner())
     }
 
     async fn citations(port: u16, token: &str, capture: &str) -> Citations {

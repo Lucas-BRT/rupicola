@@ -1,16 +1,16 @@
 //! `/projects/{id}/design`: a project's design records.
 
 use crate::services::design;
-use rupicola_api::{DesignEntry, NewDesignEntry};
+use rupicola_api::{DesignEntry, NewDesignEntry, ProjectId};
 
 handler!(
     /// `GET /v1/projects/{id}/design`, newest first.
-    list(project) -> Vec<DesignEntry> => design::list
+    list(project: ProjectId) -> Vec<DesignEntry> => design::list
 );
 
 handler!(
     /// `POST /v1/projects/{id}/design`
-    created create(project; form: NewDesignEntry) -> DesignEntry => move design::create
+    created create(project: ProjectId; form: NewDesignEntry) -> DesignEntry => move design::create
 );
 
 #[cfg(test)]
@@ -33,7 +33,10 @@ mod tests {
         let first: DesignEntry = json(&first);
         assert_eq!(first.entry.kind, DesignKind::Tactic);
         assert_eq!(first.entry.status, DesignStatus::Adopted);
-        assert_eq!(first.author.as_deref(), Some("ana"));
+        assert_eq!(
+            first.author.as_ref().map(rupicola_api::Handle::as_str),
+            Some("ana")
+        );
 
         let extra = format!(
             r#","supersedes":"{}","evidence":"{PROJECT_ARTIFACT}""#,
@@ -48,7 +51,14 @@ mod tests {
             listed[0].entry.supersedes.as_deref(),
             Some(first.id.as_str())
         );
-        assert_eq!(listed[0].entry.evidence.as_deref(), Some(PROJECT_ARTIFACT));
+        assert_eq!(
+            listed[0]
+                .entry
+                .evidence
+                .as_ref()
+                .map(rupicola_api::ArtifactId::as_str),
+            Some(PROJECT_ARTIFACT)
+        );
 
         assert_eq!(
             status(&call(port, "POST", PATH, Some(&bruno), Some(&form(""))).await),

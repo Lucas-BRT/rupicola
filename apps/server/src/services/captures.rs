@@ -13,8 +13,8 @@ use crate::{
     state::{AppState, Shared},
 };
 use rupicola_api::{
-    Capture, CaptureBackendStatus, CaptureCapabilities, CaptureSummary, Finding, Missing,
-    MissingQuery, NewFinding, Role,
+    ArtifactId, Capture, CaptureBackendStatus, CaptureCapabilities, CaptureId, CaptureSummary,
+    Finding, Missing, MissingQuery, NewFinding, ProjectId, Role, Sha256Hex,
 };
 use rupicola_capture::asynchronous::probe_environment;
 
@@ -42,7 +42,7 @@ pub async fn capabilities() -> CaptureCapabilities {
     }
 }
 
-async fn put_blob(state: Shared, sha256: String, data: Vec<u8>) -> Result<bool, ApiError> {
+async fn put_blob(state: Shared, sha256: Sha256Hex, data: Vec<u8>) -> Result<bool, ApiError> {
     tokio::task::spawn_blocking(move || state.blobs.put(&sha256, &data))
         .await
         .map_err(anyhow::Error::from)?
@@ -51,8 +51,8 @@ async fn put_blob(state: Shared, sha256: String, data: Vec<u8>) -> Result<bool, 
 /// Stores a file under its digest and records it as belonging to `project`.
 pub async fn put_project_blob(
     state: &Shared,
-    project: &str,
-    sha256: String,
+    project: &ProjectId,
+    sha256: Sha256Hex,
     data: Vec<u8>,
 ) -> Result<bool, ApiError> {
     let bytes = u64::try_from(data.len()).map_err(anyhow::Error::from)?;
@@ -67,7 +67,7 @@ pub async fn put_project_blob(
 pub async fn missing(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     query: &MissingQuery,
 ) -> Result<Missing, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
@@ -82,7 +82,7 @@ pub async fn missing(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<CaptureSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     captures::of_project(&state.db, project).await
@@ -92,7 +92,7 @@ pub async fn list(
 pub async fn require_capture(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     role: Role,
 ) -> Result<(), ApiError> {
     let project = captures::project_of(&state.db, capture)
@@ -104,8 +104,8 @@ pub async fn require_capture(
 /// Fails unless `artifact` is a file of one of `project`'s captures.
 pub async fn require_project_artifact(
     state: &AppState,
-    project: &str,
-    artifact: &str,
+    project: &ProjectId,
+    artifact: &ArtifactId,
 ) -> Result<(), ApiError> {
     if captures::artifact_in_project(&state.db, artifact, project).await? {
         Ok(())
@@ -116,16 +116,20 @@ pub async fn require_project_artifact(
     }
 }
 
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Capture, ApiError> {
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &CaptureId,
+) -> Result<Capture, ApiError> {
     require_capture(state, principal, id, Role::Reader).await?;
-    captures::load(&state.db, id).await
+    captures::load(&state.db, id.as_str()).await
 }
 
 /// Reviewers note what they saw; the capture becomes reviewed.
 pub async fn add_finding(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &CaptureId,
     form: NewFinding,
 ) -> Result<Finding, ApiError> {
     require_capture(state, principal, id, Role::Reviewer).await?;
@@ -138,7 +142,10 @@ pub async fn add_finding(
         ));
     }
     let finding = Finding {
-        id: uuid::Uuid::now_v7().to_string(),
+        id: uuid::Uuid::now_v7()
+            .to_string()
+            .try_into()
+            .map_err(anyhow::Error::from)?,
         note: note.to_owned(),
         evidence_artifact_id: form.evidence_artifact_id,
         author: principal.handle.clone(),
@@ -155,7 +162,7 @@ pub async fn add_finding(
 pub async fn artifact(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &ArtifactId,
 ) -> Result<ArtifactBlob, ApiError> {
     let blob = captures::artifact_blob(&state.db, id)
         .await?
@@ -168,7 +175,7 @@ pub async fn artifact(
 pub async fn read_artifact_range(
     state: &Shared,
     principal: &Principal,
-    id: &str,
+    id: &ArtifactId,
     offset: u64,
     length: usize,
 ) -> Result<(ArtifactBlob, Vec<u8>), ApiError> {

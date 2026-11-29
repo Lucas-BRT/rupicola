@@ -119,10 +119,10 @@ async fn comparison_control(
             <select id="before" name="before">
                 <option value="">"Current run only"</option>
                 for candidate in candidates {
-                    <option value=(&candidate.id) data-epoch-ms=(candidate.created_at.to_string())
-                        data-time-suffix=(candidate.id.chars().take(16).collect::<String>())
+                    <option value=(candidate.id.as_str()) data-epoch-ms=(candidate.created_at.to_string())
+                        data-time-suffix=(candidate.id.as_str().chars().take(16).collect::<String>())
                         if requested == Some(candidate.id.as_str()) { selected="" }>
-                        (&candidate.id)
+                        (candidate.id.as_str())
                     </option>
                 }
             </select>
@@ -143,7 +143,7 @@ async fn findings(cx: &Cx, items: &[Finding]) -> Result<impl View> {
                     <li>
                         (&finding.note)
                         if let Some(evidence) = &finding.evidence_artifact_id {
-                            " " <a href=(url(evidence))>"Evidence"</a>
+                            " " <a href=(url(evidence.as_str()))>"Evidence"</a>
                         }
                     </li>
                 }
@@ -171,7 +171,7 @@ async fn review_form(
                     <select id="evidence" name="evidence">
                         <option value="">"No checkpoint"</option>
                         for checkpoint in checkpoints {
-                            <option value=(&checkpoint.artifact.id)>(&checkpoint.id)</option>
+                            <option value=(checkpoint.artifact.id.as_str())>(&checkpoint.id)</option>
                         }
                     </select>
                 }
@@ -233,7 +233,7 @@ async fn lineage_section(cx: &Cx, graph: &LineageGraph) -> Result<impl View> {
                 for node in &graph.nodes {
                     if node.id != graph.root {
                         <li>
-                            <a href=(format!("/run/{}", node.id)) class="mono">(&node.scenario) " · " (node.id.chars().take(12).collect::<String>())</a>
+                            <a href=(format!("/run/{}", node.id)) class="mono">(&node.scenario) " · " (node.id.as_str().chars().take(12).collect::<String>())</a>
                             if node.deleted { <span class="muted">" (removed)"</span> }
                         </li>
                     }
@@ -260,7 +260,7 @@ async fn capture_diff_section(
     let first_pair = checkpoints.iter().find_map(|cp| {
         before_artifact_ids
             .get(cp.id.as_str())
-            .map(|before_id| (before_id.clone(), cp.artifact.id.clone()))
+            .map(|before_id| (before_id.clone(), cp.artifact.id.as_str().to_owned()))
     });
     Ok(view! {
         <section class="surface review" id="visual-diff">
@@ -380,7 +380,7 @@ async fn organize_section(
                     <label for="sel-art">"Artifact"</label>
                     <select id="sel-art" name="artifact_id">
                         for cp in checkpoints {
-                            <option value=(&cp.artifact.id)>(&cp.id)</option>
+                            <option value=(cp.artifact.id.as_str())>(&cp.id)</option>
                         }
                     </select>
                     if !problems.is_empty() {
@@ -388,7 +388,7 @@ async fn organize_section(
                         <select id="sel-prob" name="problem_id">
                             <option value="">"Standalone selection"</option>
                             for p in problems {
-                                <option value=(&p.id)>(&p.title)</option>
+                                <option value=(p.id.as_str())>(&p.title)</option>
                             }
                         </select>
                     }

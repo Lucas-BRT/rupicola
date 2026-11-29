@@ -1,5 +1,6 @@
 //! `/projects/{id}/topics` and `/topics/{id}`: a project's topic tree and what is filed in it.
 
+use crate::http::extract::{ApiJson, ApiQuery};
 use crate::{
     domain::{ApiError, Principal},
     services::topics,
@@ -7,15 +8,17 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::StatusCode,
 };
-use rupicola_api::{CaptureSummary, NewTopic, Topic, TopicMove, TopicRename, TopicTree};
+use rupicola_api::{
+    CaptureId, CaptureSummary, NewTopic, ProjectId, Topic, TopicMove, TopicRename, TopicTree,
+};
 use serde::Deserialize;
 
 handler!(
     /// `GET /v1/projects/{id}/topics`
-    tree(project) -> TopicTree => topics::tree
+    tree(project: ProjectId) -> TopicTree => topics::tree
 );
 
 /// `POST /v1/projects/{id}/topics`: 201 when something was made, 200 when it all existed.
@@ -23,8 +26,9 @@ pub async fn create(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(form): Json<NewTopic>,
+    ApiJson(form): ApiJson<NewTopic>,
 ) -> Result<(StatusCode, Json<Topic>), ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     let (topic, made) = topics::create(&state, &principal, &project, &form).await?;
     let status = if made {
         StatusCode::CREATED
@@ -39,7 +43,7 @@ pub async fn rename(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Json(form): Json<TopicRename>,
+    ApiJson(form): ApiJson<TopicRename>,
 ) -> Result<Json<Topic>, ApiError> {
     topics::rename(&state, &principal, &topic, &form.name, form.generation)
         .await
@@ -62,7 +66,7 @@ pub async fn remove(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Query(removal): Query<Removal>,
+    ApiQuery(removal): ApiQuery<Removal>,
 ) -> Result<StatusCode, ApiError> {
     topics::remove(&state, &principal, &topic, removal.recursive).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -79,7 +83,7 @@ pub async fn captures(
     State(state): State<Shared>,
     principal: Principal,
     Path(topic): Path<String>,
-    Query(listing): Query<Listing>,
+    ApiQuery(listing): ApiQuery<Listing>,
 ) -> Result<Json<Vec<CaptureSummary>>, ApiError> {
     topics::captures(&state, &principal, &topic, listing.direct)
         .await
@@ -88,12 +92,12 @@ pub async fn captures(
 
 handler!(
     /// `PUT /v1/topics/{id}/captures/{capture}`
-    no_content file(topic, capture) => topics::file
+    no_content file(topic, capture: CaptureId) => topics::file
 );
 
 handler!(
     /// `DELETE /v1/topics/{id}/captures/{capture}`
-    no_content unfile(topic, capture) => topics::unfile
+    no_content unfile(topic, capture: CaptureId) => topics::unfile
 );
 
 #[cfg(test)]
@@ -136,7 +140,7 @@ mod tests {
         .await;
         let sha = stream_blob(port, &ana, "demo", b"pixels").await;
         for id in [A, B] {
-            publish_record(port, &ana, &capture_record(id, &sha, 6, Vec::new())).await;
+            publish_record(port, &ana, &capture_record(id, sha.as_str(), 6, Vec::new())).await;
         }
         (port, [ana, bruno, carla])
     }
@@ -168,7 +172,7 @@ mod tests {
         .await;
         let mut ids: Vec<String> = json::<Vec<CaptureSummary>>(&response)
             .into_iter()
-            .map(|capture| capture.id)
+            .map(|capture| capture.id.into_inner())
             .collect();
         ids.sort();
         ids

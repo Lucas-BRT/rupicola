@@ -1,6 +1,7 @@
 //! What a username and a password must look like, and how long a sign-in lasts.
 
 use super::ApiError;
+use rupicola_api::Handle;
 use std::ops::RangeInclusive;
 
 /// How long a sign-in stays valid, in milliseconds (7 days).
@@ -29,6 +30,6 @@ pub fn valid_handle(handle: &str) -> bool {
 }
 
 /// A username as it is stored: trimmed and lowercase.
-pub fn normal_handle(handle: &str) -> String {
-    handle.trim().to_ascii_lowercase()
+pub fn normal_handle(handle: &str) -> Handle {
+    Handle::from(handle.trim().to_ascii_lowercase())
 }

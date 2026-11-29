@@ -4,12 +4,13 @@ use crate::{
     state::Shared,
 };
 use rupicola_api::{
-    CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect, DocumentEdit,
-    FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult, NewComment,
-    NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview, NewSelection,
-    NewStep, NewTopic, ParentsEdit, ProblemPatch, ProjectUpdate, PublishCaptureRequest,
-    RecaptureSettingsPatch, RecordClipRequest, Scenario, SnapshotCheckpointRequest,
-    SystemActionForm, TopicMove, TopicRename, VisualDiffMode, WorkspaceOps,
+    ArtifactId, CaptureId, CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect,
+    DocumentEdit, FixId, FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult,
+    NewComment, NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview,
+    NewSelection, NewStep, NewTopic, ParentsEdit, ProblemId, ProblemPatch, ProjectId,
+    ProjectUpdate, PublishCaptureRequest, RecaptureSettingsPatch, RecordClipRequest, Scenario,
+    SelectionId, SnapshotCheckpointRequest, SystemActionForm, TopicMove, TopicRename,
+    VisualDiffMode, WorkspaceOps,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -33,188 +34,188 @@ pub(super) enum Call {
     Me {},
     ProjectList {},
     ProjectGet {
-        id: String,
+        id: ProjectId,
     },
     ProjectCreate(NewProject),
     ProjectUpdate {
-        id: String,
+        id: ProjectId,
         #[serde(flatten)]
         form: ProjectUpdate,
     },
     ProjectDelete {
-        id: String,
+        id: ProjectId,
     },
     ProjectLimits {
-        project: String,
+        project: ProjectId,
     },
     CaptureSettingsGet {
-        project: String,
+        project: ProjectId,
     },
     CaptureSettingsUpdate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         patch: RecaptureSettingsPatch,
     },
     CaptureList {
-        project: String,
+        project: ProjectId,
     },
     CaptureSearch {
-        project: String,
+        project: ProjectId,
         #[serde(default)]
         query: Option<String>,
     },
     CaptureGet {
-        id: String,
+        id: CaptureId,
     },
     CaptureCapabilities {},
     CapturePublish(PublishCaptureRequest),
     CaptureReview {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         finding: NewFinding,
     },
     CaptureCitations {
-        id: String,
+        id: CaptureId,
     },
     CaptureDelete {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: CaptureRemoval,
     },
     CaptureRecapture {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: rupicola_api::RecaptureRequest,
     },
     CaptureLineage {
-        id: String,
+        id: CaptureId,
         #[serde(default)]
         depth: Option<u32>,
     },
     CaptureParentsGet {
-        id: String,
+        id: CaptureId,
     },
     CaptureParentsEdit {
-        id: String,
+        id: CaptureId,
         #[serde(flatten)]
         form: ParentsEdit,
     },
     CaptureCompare {
-        before: String,
-        after: String,
+        before: CaptureId,
+        after: CaptureId,
     },
     ArtifactRead {
-        id: String,
+        id: ArtifactId,
         #[serde(default)]
         offset: u64,
         #[serde(default = "default_read_bytes")]
         length: usize,
     },
     ProblemList {
-        project: String,
+        project: ProjectId,
     },
     ProblemListDetailed {
-        project: String,
+        project: ProjectId,
     },
     ProblemGet {
-        id: String,
+        id: ProblemId,
     },
     ProblemCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         problem: NewProblem,
     },
     ProblemDelete {
-        id: String,
+        id: ProblemId,
     },
     ProblemTriage {
-        id: String,
+        id: ProblemId,
         #[serde(flatten)]
         patch: ProblemPatch,
     },
     ProblemComment {
-        id: String,
+        id: ProblemId,
         #[serde(flatten)]
         comment: NewComment,
     },
     ProblemAnalyze {
-        project: String,
-        capture: String,
+        project: ProjectId,
+        capture: CaptureId,
     },
     ProblemCiteSelection {
-        id: String,
-        selection: String,
+        id: ProblemId,
+        selection: SelectionId,
     },
     ProblemUnciteSelection {
-        id: String,
-        selection: String,
+        id: ProblemId,
+        selection: SelectionId,
     },
     FixList {
-        project: String,
+        project: ProjectId,
     },
     FixListDetailed {
-        project: String,
+        project: ProjectId,
     },
     FixGet {
-        id: String,
+        id: FixId,
     },
     FixCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         fix: NewFix,
     },
     FixStep {
-        id: String,
+        id: FixId,
         #[serde(flatten)]
         step: NewStep,
     },
     FixReview {
-        id: String,
+        id: FixId,
         #[serde(flatten)]
         review: NewReview,
     },
     FixCiteSelection {
-        id: String,
-        selection: String,
+        id: FixId,
+        selection: SelectionId,
         #[serde(flatten)]
         link: FixSelectionLink,
     },
     FixUnciteSelection {
-        id: String,
-        selection: String,
+        id: FixId,
+        selection: SelectionId,
     },
     DesignList {
-        project: String,
+        project: ProjectId,
     },
     DesignRecord {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         entry: NewDesignEntry,
     },
     DesignSystemList {
-        project: String,
+        project: ProjectId,
     },
     DesignSystemGet {
-        project: String,
+        project: ProjectId,
         version: String,
     },
     DesignSystemCreate {
-        project: String,
+        project: ProjectId,
     },
     DesignSystemEdit {
-        project: String,
+        project: ProjectId,
         version: String,
         #[serde(flatten)]
         edit: Box<DocumentEdit>,
     },
     DesignSystemAct {
-        project: String,
+        project: ProjectId,
         version: String,
         #[serde(flatten)]
         form: SystemActionForm,
     },
     JobList {
-        project: String,
+        project: ProjectId,
         #[serde(default)]
         open: bool,
     },
@@ -222,12 +223,12 @@ pub(super) enum Call {
         id: String,
     },
     JobCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         job: NewJob,
     },
     JobClaim {
-        project: String,
+        project: ProjectId,
     },
     JobProgress {
         id: String,
@@ -248,31 +249,31 @@ pub(super) enum Call {
         id: String,
     },
     ScenarioList {
-        project: String,
+        project: ProjectId,
     },
     ScenarioGet {
-        project: String,
+        project: ProjectId,
         name: String,
         #[serde(default)]
         hash: Option<String>,
     },
     ScenarioPut {
-        project: String,
+        project: ProjectId,
         scenario: Scenario,
     },
     SelectionCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         form: NewSelection,
     },
     SelectionGet {
-        id: String,
+        id: SelectionId,
     },
     TopicTree {
-        project: String,
+        project: ProjectId,
     },
     TopicCreate {
-        project: String,
+        project: ProjectId,
         #[serde(flatten)]
         form: NewTopic,
     },
@@ -298,11 +299,11 @@ pub(super) enum Call {
     },
     TopicFileCapture {
         id: String,
-        capture: String,
+        capture: CaptureId,
     },
     TopicUnfileCapture {
         id: String,
-        capture: String,
+        capture: CaptureId,
     },
     OfflineDiscover {
         #[serde(default = "default_dot")]
@@ -326,31 +327,31 @@ pub(super) enum Call {
     CaptureRecordClip(RecordClipRequest),
     CaptureSnapshotCheckpoint(SnapshotCheckpointRequest),
     MediaProbe {
-        artifact_id: String,
+        artifact_id: ArtifactId,
     },
     MediaMotionDiff {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(default = "default_motion_threshold")]
         threshold: f64,
     },
     MediaContactSheet {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         req: ContactSheetRequest,
     },
     MediaSampleFrames {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         strategy: FrameSampleStrategy,
     },
     VisualDiffImages {
-        before_artifact_id: String,
-        after_artifact_id: String,
+        before_artifact_id: ArtifactId,
+        after_artifact_id: ArtifactId,
         #[serde(default = "default_diff_mode")]
         mode: VisualDiffMode,
     },
     VisualCropRegion {
-        artifact_id: String,
+        artifact_id: ArtifactId,
         #[serde(flatten)]
         rect: CropRect,
     },

@@ -7,13 +7,15 @@ use crate::{
     },
     repositories::corrupt,
 };
-use rupicola_api::{Citation, CitationKind, DeletionPolicy};
+use rupicola_api::{
+    CaptureId, Citation, CitationKind, DeletionPolicy, Handle, ProjectId, TimestampMs,
+};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 /// The project's policy as it stands, before the server's ceiling.
 pub async fn project_policy(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<DeletionPolicy, ApiError> {
     let stored: Option<String> =
         sqlx::query_scalar("SELECT value FROM project_settings WHERE project_id = ?1 AND key = ?2")
@@ -33,10 +35,10 @@ pub async fn project_policy(
 /// Persists the project's cited-deletion policy inside `tx`.
 pub async fn set_project_policy(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     policy: DeletionPolicy,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO project_settings (project_id, key, value, generation, updated_by, updated_at)
@@ -58,20 +60,20 @@ pub async fn set_project_policy(
 /// The project of a live capture, if it exists and has not been removed.
 pub async fn live_capture_project(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
-) -> Result<Option<String>, ApiError> {
+    capture: &CaptureId,
+) -> Result<Option<ProjectId>, ApiError> {
     let project =
         sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
             .bind(capture)
             .fetch_optional(db)
             .await?;
-    Ok(project)
+    super::stored(project)
 }
 
 /// Everything that cites `capture`, each once, in a stable order.
 pub async fn cited_by(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<Citation>, ApiError> {
     let rows: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
         "WITH files AS (SELECT id FROM artifacts WHERE capture_id = ?1),
@@ -118,7 +120,7 @@ pub async fn cited_by(
 }
 
 /// Captures that descend directly from `capture`.
-pub async fn children(db: &SqlitePool, capture: &str) -> Result<Vec<String>, ApiError> {
+pub async fn children(db: &SqlitePool, capture: &CaptureId) -> Result<Vec<String>, ApiError> {
     let rows = sqlx::query_scalar(
         "SELECT capture_id FROM capture_parents WHERE parent_id = ?1 ORDER BY capture_id",
     )
@@ -131,10 +133,10 @@ pub async fn children(db: &SqlitePool, capture: &str) -> Result<Vec<String>, Api
 /// Marks `capture` as removed with a tombstone inside `tx`.
 pub async fn tombstone(
     tx: &mut SqliteConnection,
-    capture: &str,
-    actor: &str,
+    capture: &CaptureId,
+    actor: &Handle,
     reason: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE captures SET deleted_at = ?2, deleted_by = ?3, delete_reason = ?4
@@ -152,8 +154,8 @@ pub async fn tombstone(
 /// Moves open problems back to `needs-reprocess` when `capture` was their last live proof.
 pub async fn reopen_uncited_problems(
     tx: &mut SqliteConnection,
-    capture: &str,
-    now: i64,
+    capture: &CaptureId,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE problems SET status = 'needs-reprocess', updated_at = ?2

@@ -27,6 +27,7 @@ mod scenarios;
 pub mod schema;
 mod selections;
 mod topics;
+mod types;
 pub use design::*;
 pub use design_system::*;
 pub use fixes::*;
@@ -38,15 +39,13 @@ pub use plan_spec::*;
 pub use problems::*;
 pub use project_config::*;
 pub use removal::*;
-pub use rupicola_macros::JsonSchema;
+pub use rupicola_macros::{JsonSchema, NewType};
 pub use scenarios::*;
 pub use schema::JsonSchema;
 pub use selections::*;
 pub use text_enum::UnknownValue;
 pub use topics::*;
-
-/// Placeholder used when formatting secret fields in `Debug` output.
-const REDACTED: &str = "[redacted]";
+pub use types::*;
 
 /// Path prefix of every versioned API route.
 pub const PREFIX: &str = "/v1";
@@ -68,7 +67,7 @@ pub enum HealthStatus {
 /// `POST /v1/sessions`: sign in with a username and password.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Credentials {
-    pub handle: String,
+    pub handle: Handle,
     pub password: String,
 }
 
@@ -76,7 +75,7 @@ pub struct Credentials {
 /// code, required unless the backend only listens on loopback.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Setup {
-    pub handle: String,
+    pub handle: Handle,
     pub password: String,
     #[serde(default)]
     pub code: Option<String>,
@@ -99,8 +98,8 @@ pub struct SetupStatus {
 /// A bearer token and when it stops working (Unix milliseconds).
 #[derive(Clone, Deserialize, Serialize)]
 pub struct SessionToken {
-    pub token: String,
-    pub expires_at: i64,
+    pub token: SecretToken,
+    pub expires_at: TimestampMs,
 }
 
 text_enum! {
@@ -119,10 +118,10 @@ text_enum! {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Me {
     pub kind: TokenKind,
-    pub handle: Option<String>,
+    pub handle: Option<Handle>,
     /// Administers the whole server.
     pub admin: bool,
-    pub project: Option<String>,
+    pub project: Option<ProjectId>,
 }
 
 text_enum! {
@@ -140,9 +139,9 @@ text_enum! {
 /// A project as seen by the caller.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Project {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// The caller's role; `None` for a capture device, which may only publish.
     pub role: Option<Role>,
 }
@@ -151,7 +150,7 @@ pub struct Project {
 /// derived from the repository.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct NewProject {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
 }
 
@@ -163,7 +162,7 @@ pub struct ProjectUpdate {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Member {
-    pub handle: String,
+    pub handle: Handle,
     pub role: Role,
 }
 
@@ -175,10 +174,10 @@ pub struct MemberRole {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct AuditEvent {
-    pub id: String,
-    pub actor: String,
+    pub id: AuditEventId,
+    pub actor: Handle,
     pub event: String,
-    pub occurred_at: i64,
+    pub occurred_at: TimestampMs,
 }
 
 /// A file already uploaded with `PUT /v1/blobs/{sha256}`, placed at `path` inside
@@ -186,7 +185,7 @@ pub struct AuditEvent {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct BlobRef {
     pub path: String,
-    pub sha256: String,
+    pub sha256: Sha256Hex,
 }
 
 /// Where and how a capture was taken. Every field is optional because backends
@@ -366,11 +365,11 @@ pub enum CaptureStep {
 /// A stored media file; fetch its bytes from `GET /v1/artifacts/{id}`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Artifact {
-    pub id: String,
+    pub id: ArtifactId,
     pub path: String,
     pub mime: String,
     pub bytes: u64,
-    pub sha256: String,
+    pub sha256: Sha256Hex,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -397,11 +396,11 @@ pub struct Clip {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    pub id: String,
+    pub id: FindingId,
     pub note: String,
-    pub evidence_artifact_id: Option<String>,
-    pub author: Option<String>,
-    pub created_at: i64,
+    pub evidence_artifact_id: Option<ArtifactId>,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
 }
 
 /// `POST /v1/captures/{id}/findings`: a review note, optionally pointing at one of
@@ -410,20 +409,20 @@ pub struct Finding {
 pub struct NewFinding {
     pub note: String,
     #[serde(default)]
-    pub evidence_artifact_id: Option<String>,
+    pub evidence_artifact_id: Option<ArtifactId>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Capture {
-    pub id: String,
-    pub project_id: String,
+    pub id: CaptureId,
+    pub project_id: ProjectId,
     pub scenario: String,
     pub revision: Option<String>,
     pub status: CaptureStatus,
     pub blocker: Option<String>,
     pub inspection: Inspection,
     pub environment: Environment,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     pub checkpoints: Vec<Checkpoint>,
     pub clips: Vec<Clip>,
     pub findings: Vec<Finding>,
@@ -435,7 +434,7 @@ pub struct Capture {
     pub plan_spec: Option<CapturePlanSpec>,
     /// Deterministic SHA-256 digest of `plan_spec`, used to verify before/after proof parity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub plan_digest: Option<String>,
+    pub plan_digest: Option<Sha256Hex>,
 }
 
 /// `GET /v1/projects/{id}/captures/search`: one page of captures, newest first.
@@ -452,13 +451,13 @@ pub struct CapturePage {
 /// One row of `GET /v1/projects/{id}/captures`, newest first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct CaptureSummary {
-    pub id: String,
+    pub id: CaptureId,
     pub scenario: String,
     pub status: CaptureStatus,
     pub inspection: Inspection,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// Artifact id of the first checkpoint, for a thumbnail.
-    pub preview: Option<String>,
+    pub preview: Option<ArtifactId>,
 }
 
 /// `POST /v1/projects/{id}/invites`. The code is valid for `hours` (default 24,
@@ -473,40 +472,31 @@ pub struct NewInvite {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Invite {
     /// SHA-256 of the code; the code itself is shown only once.
-    pub id: String,
+    pub id: CredentialId,
     pub role: Role,
-    pub created_by: Option<String>,
-    pub expires_at: i64,
+    pub created_by: Option<Handle>,
+    pub expires_at: TimestampMs,
 }
 
 /// A new invitation: give `code` to the invitee.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct IssuedInvite {
-    pub code: String,
+    pub code: InviteCode,
     pub invite: Invite,
-}
-
-impl std::fmt::Debug for IssuedInvite {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IssuedInvite")
-            .field("code", &REDACTED)
-            .field("invite", &self.invite)
-            .finish()
-    }
 }
 
 /// `POST /v1/register`: create an account with an invitation code.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Register {
-    pub code: String,
-    pub handle: String,
+    pub code: InviteCode,
+    pub handle: Handle,
     pub password: String,
 }
 
 /// `POST /v1/invites/redeem`: a signed-in person joins the inviting project.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Redeem {
-    pub code: String,
+    pub code: InviteCode,
 }
 
 /// `POST /v1/tokens` and `POST /v1/projects/{id}/devices`.
@@ -519,29 +509,20 @@ pub struct NewCredential {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Credential {
     /// SHA-256 of the secret; use it to revoke the credential.
-    pub id: String,
+    pub id: CredentialId,
     pub kind: TokenKind,
     pub label: String,
-    pub project_id: Option<String>,
-    pub created_at: i64,
-    pub expires_at: Option<i64>,
-    pub last_used_at: Option<i64>,
+    pub project_id: Option<ProjectId>,
+    pub created_at: TimestampMs,
+    pub expires_at: Option<TimestampMs>,
+    pub last_used_at: Option<TimestampMs>,
 }
 
 /// A new credential: `token` is the bearer secret, shown only this once.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct IssuedCredential {
-    pub token: String,
+    pub token: SecretToken,
     pub credential: Credential,
-}
-
-impl std::fmt::Debug for IssuedCredential {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IssuedCredential")
-            .field("token", &REDACTED)
-            .field("credential", &self.credential)
-            .finish()
-    }
 }
 
 /// Availability and OS install guidance for one capture backend on the host.
@@ -598,15 +579,15 @@ mod tests {
         let issued = IssuedInvite {
             code: SECRET_CODE.into(),
             invite: Invite {
-                id: "inv-id".into(),
+                id: TokenDigest::of("invite").credential_id(),
                 role: Role::Reviewer,
                 created_by: Some("owner".into()),
-                expires_at: SAMPLE_EXPIRY_MS,
+                expires_at: TimestampMs::new(SAMPLE_EXPIRY_MS),
             },
         };
         let debug = format!("{issued:?}");
         assert!(!debug.contains(SECRET_CODE));
-        assert!(debug.contains(REDACTED));
+        assert!(debug.contains("[redacted]"));
     }
 
     #[test]
@@ -617,17 +598,17 @@ mod tests {
         let issued = IssuedCredential {
             token: SECRET_TOKEN.into(),
             credential: Credential {
-                id: "cred-id".into(),
+                id: TokenDigest::of("credential").credential_id(),
                 kind: TokenKind::Machine,
                 label: "ci".into(),
                 project_id: None,
-                created_at: SAMPLE_CREATED_MS,
+                created_at: TimestampMs::new(SAMPLE_CREATED_MS),
                 expires_at: None,
                 last_used_at: None,
             },
         };
         let debug = format!("{issued:?}");
         assert!(!debug.contains(SECRET_TOKEN));
-        assert!(debug.contains(REDACTED));
+        assert!(debug.contains("[redacted]"));
     }
 }

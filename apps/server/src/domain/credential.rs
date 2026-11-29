@@ -1,7 +1,7 @@
 //! What a machine token, device or invitation must look like.
 
 use super::{ApiError, Principal};
-use rupicola_api::TokenKind;
+use rupicola_api::{Handle, TokenKind};
 use std::ops::RangeInclusive;
 
 pub const HOUR_MS: i64 = 60 * 60 * 1000;
@@ -39,7 +39,7 @@ pub fn check_invite_hours(hours: i64) -> Result<(), ApiError> {
 impl Principal {
     /// Only a signed-in person may manage credentials: a machine token or device
     /// cannot mint or list others.
-    pub fn session_person(&self) -> Result<&str, ApiError> {
+    pub fn session_person(&self) -> Result<&Handle, ApiError> {
         if self.kind == TokenKind::Session {
             self.person()
         } else {

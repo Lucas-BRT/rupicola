@@ -3,14 +3,6 @@
 
 use std::path::Path;
 
-/// Whether `sha256` is a lowercase hex SHA-256 digest, safe as a file name.
-pub fn valid_digest(sha256: &str) -> bool {
-    sha256.len() == super::secret::HEX_SECRET_LEN
-        && sha256
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
 /// Media type served for an artifact path.
 pub fn mime(path: &str) -> &'static str {
     match Path::new(path).extension().and_then(|ext| ext.to_str()) {

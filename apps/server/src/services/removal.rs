@@ -11,15 +11,15 @@ use crate::{
     services::access::{access, require_reader},
     state::AppState,
 };
-use rupicola_api::{CaptureRemoval, Citations, PolicyView, Role};
+use rupicola_api::{CaptureId, CaptureRemoval, Citations, PolicyView, ProjectId, Role};
 use std::sync::atomic::Ordering;
 
 /// The project of a live capture, after checking the caller may at least read it.
 async fn live_capture(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
-) -> Result<(String, Access), ApiError> {
+    capture: &CaptureId,
+) -> Result<(ProjectId, Access), ApiError> {
     let project = removal::live_capture_project(&state.db, capture)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -34,7 +34,7 @@ async fn live_capture(
 pub async fn citations(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Citations, ApiError> {
     let (project, seen) = live_capture(state, principal, capture).await?;
     let citations = removal::cited_by(&state.db, capture).await?;
@@ -43,7 +43,7 @@ pub async fn citations(
     let server_allows = state.cited_deletion.load(Ordering::Relaxed);
     Ok(Citations {
         allowed: is_allowed(server_allows, seen, &citations, policy),
-        confirm: (!citations.is_empty()).then(|| confirmation_token(capture, &citations)),
+        confirm: (!citations.is_empty()).then(|| confirmation_token(capture.as_str(), &citations)),
         citations,
         children,
         policy,
@@ -54,7 +54,7 @@ pub async fn citations(
 pub async fn remove(
     state: &AppState,
     principal: &Principal,
-    capture: &str,
+    capture: &CaptureId,
     form: &CaptureRemoval,
 ) -> Result<(), ApiError> {
     let (project, seen) = live_capture(state, principal, capture).await?;
@@ -68,7 +68,8 @@ pub async fn remove(
         return Err(ApiError::Forbidden);
     }
     if !citations.is_empty()
-        && form.confirm.as_deref() != Some(confirmation_token(capture, &citations).as_str())
+        && form.confirm.as_deref()
+            != Some(confirmation_token(capture.as_str(), &citations).as_str())
     {
         return Err(ApiError::Conflict(
             "confirm the citations first: read them again and send back their confirmation",
@@ -81,8 +82,8 @@ pub async fn remove(
         serde_json::json!({ "capture": capture, "reason": reason, "citations": citations });
     audit::record_with_detail(
         &mut *tx,
-        Some(&project),
-        &actor,
+        Some(project.as_str()),
+        actor.as_str(),
         &format!("Removed capture {capture}"),
         Some(&detail.to_string()),
     )
@@ -95,7 +96,7 @@ pub async fn remove(
 pub async fn policy(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<PolicyView, ApiError> {
     require_reader(state, principal, project).await?;
     Ok(PolicyView {
@@ -108,7 +109,7 @@ pub async fn policy(
 pub async fn set_policy(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &PolicyView,
 ) -> Result<PolicyView, ApiError> {
     access(state, principal, project)
@@ -119,8 +120,8 @@ pub async fn set_policy(
     removal::set_project_policy(&mut tx, project, form.policy, &actor, now_ms()).await?;
     audit::record(
         &mut *tx,
-        Some(project),
-        &actor,
+        Some(project.as_str()),
+        actor.as_str(),
         &format!("Set the removal of cited captures to {}", form.policy),
     )
     .await?;

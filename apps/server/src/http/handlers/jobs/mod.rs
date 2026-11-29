@@ -1,5 +1,6 @@
 //! `/projects/{id}/jobs` and `/jobs/{id}` handlers.
 
+use crate::http::extract::ApiQuery;
 use crate::{
     domain::{ApiError, Principal},
     services::jobs,
@@ -7,11 +8,11 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rupicola_api::{Job, JobFailure, JobProgress, JobResult, NewJob};
+use rupicola_api::{Job, JobFailure, JobProgress, JobResult, NewJob, ProjectId};
 use serde::Deserialize;
 
 /// `GET /v1/projects/{id}/jobs?open=true`
@@ -24,7 +25,7 @@ pub struct ListQuery {
 
 handler!(
     /// `POST /v1/projects/{id}/jobs`
-    created create(project; form: NewJob) -> Job => jobs::create
+    created create(project: ProjectId; form: NewJob) -> Job => jobs::create
 );
 
 /// `GET /v1/projects/{id}/jobs`
@@ -32,8 +33,9 @@ pub async fn list(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Query(query): Query<ListQuery>,
+    ApiQuery(query): ApiQuery<ListQuery>,
 ) -> Result<Json<Vec<Job>>, ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     jobs::list(&state, &principal, &project, query.open)
         .await
         .map(Json)
@@ -46,6 +48,7 @@ pub async fn claim(
     principal: Principal,
     Path(project): Path<String>,
 ) -> Result<Response, ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     Ok(match jobs::claim(&state, &principal, &project).await? {
         Some(job) => Json(job).into_response(),
         None => StatusCode::NO_CONTENT.into_response(),

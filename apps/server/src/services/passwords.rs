@@ -31,7 +31,7 @@ impl Passwords {
     pub fn new() -> anyhow::Result<Self> {
         Ok(Self {
             work: Arc::new(Semaphore::new(PASSWORD_WORKERS)),
-            dummy: hash(&secret::token())?,
+            dummy: hash(secret::token().as_str())?,
         })
     }
 
@@ -88,7 +88,7 @@ pub struct Lockout(Mutex<HashMap<String, (u32, i64)>>);
 
 impl Lockout {
     pub async fn retry_after(&self, handle: &str) -> Option<u64> {
-        self.retry_after_at(handle, secret::now_ms()).await
+        self.retry_after_at(handle, secret::now_ms().get()).await
     }
 
     async fn retry_after_at(&self, handle: &str, current: i64) -> Option<u64> {
@@ -112,7 +112,7 @@ impl Lockout {
     }
 
     pub async fn fail(&self, handle: &str) {
-        self.fail_at(handle, secret::now_ms()).await;
+        self.fail_at(handle, secret::now_ms().get()).await;
     }
 
     async fn fail_at(&self, handle: &str, current: i64) {

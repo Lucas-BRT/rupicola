@@ -7,14 +7,14 @@ use crate::{
 };
 use base64::Engine as _;
 use rupicola_api::{
-    ArtifactChunk, CaptureStatus, CropRect, VisualDiffMode, VisualDiffReport,
+    ArtifactChunk, ArtifactId, CaptureStatus, CropRect, Sha256Hex, VisualDiffMode,
+    VisualDiffReport,
     record::{
         CaptureRecord, Environment as RecordEnvironment, Host, Member, MemberRole, ParentKind,
         ParentRef, Platform, PlatformFamily, RECORD_FORMAT, RecordKind, ScenarioRef, Software,
     },
 };
-use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fmt::Write as _, io::Cursor};
+use std::{collections::BTreeMap, io::Cursor};
 use uuid::Uuid;
 
 const PIXEL_DIFF_THRESHOLD: u8 = 8;
@@ -27,15 +27,6 @@ struct RgbaImage {
     width: u32,
     height: u32,
     data: Vec<u8>,
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        })
 }
 
 fn decode_rgba(bytes: &[u8]) -> Result<RgbaImage, ApiError> {
@@ -256,8 +247,8 @@ fn collect_regions(
 pub async fn diff_images(
     state: &Shared,
     principal: &Principal,
-    before_id: &str,
-    after_id: &str,
+    before_id: &ArtifactId,
+    after_id: &ArtifactId,
     mode: VisualDiffMode,
 ) -> Result<VisualDiffReport, ApiError> {
     let (before_blob, before_bytes) =
@@ -281,7 +272,7 @@ pub async fn diff_images(
     .map_err(anyhow::Error::from)??;
 
     let project = before_blob.project_id;
-    let sha = sha256_hex(&diff_png);
+    let sha = Sha256Hex::of(&diff_png);
     let len = u64::try_from(diff_png.len()).map_err(anyhow::Error::from)?;
     captures::put_project_blob(state, &project, sha.clone(), diff_png).await?;
 
@@ -289,7 +280,7 @@ pub async fn diff_images(
     let record = CaptureRecord {
         format: RECORD_FORMAT,
         id: cap_id.clone(),
-        project: project.clone(),
+        project: project.as_str().to_owned(),
         kind: RecordKind::Derived,
         scenario: ScenarioRef {
             name: "visual-diff".to_owned(),
@@ -299,15 +290,15 @@ pub async fn diff_images(
         series: "visual-diff@default@default".to_owned(),
         parents: vec![
             ParentRef {
-                id: before_blob.capture_id,
+                id: before_blob.capture_id.into_inner(),
                 kind: ParentKind::Baseline,
             },
             ParentRef {
-                id: after_blob.capture_id,
+                id: after_blob.capture_id.into_inner(),
                 kind: ParentKind::Input,
             },
         ],
-        captured_at: now_ms(),
+        captured_at: now_ms().get(),
         status: CaptureStatus::Complete,
         blocker: None,
         environment: RecordEnvironment {
@@ -334,7 +325,7 @@ pub async fn diff_images(
             path: "checkpoints/diff.png".to_owned(),
             role: MemberRole::Checkpoint,
             mime: "image/png".to_owned(),
-            sha256: sha,
+            sha256: sha.into_inner(),
             bytes: len,
             owner: "diff".to_owned(),
             target_ms: None,
@@ -366,7 +357,7 @@ pub async fn diff_images(
 pub async fn crop_region(
     state: &Shared,
     principal: &Principal,
-    artifact_id: &str,
+    artifact_id: &ArtifactId,
     rect: &CropRect,
 ) -> Result<ArtifactChunk, ApiError> {
     if rect.width == 0 || rect.height == 0 {

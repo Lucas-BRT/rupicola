@@ -13,7 +13,6 @@ use rupicola_api::{
     Project, Redeem, Role, SessionToken, SetupStatus, TokenKind,
 };
 use rupicola_client::{Api, ClientError, HttpApi, McpReply};
-use sha2::{Digest, Sha256};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -53,11 +52,11 @@ fn error(status: StatusCode, code: &str, message: &str) -> (StatusCode, Json<Err
 
 fn credential() -> Credential {
     Credential {
-        id: TOKEN_ID.to_owned(),
+        id: id_of(TOKEN_ID),
         kind: TokenKind::Machine,
         label: TOKEN_LABEL.to_owned(),
         project_id: None,
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         expires_at: None,
         last_used_at: None,
     }
@@ -65,35 +64,40 @@ fn credential() -> Credential {
 
 fn project() -> Project {
     Project {
-        id: PROJECT.to_owned(),
+        id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         label: LABEL.to_owned(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         role: Some(Role::Owner),
     }
 }
 
 fn new_project() -> NewProject {
     NewProject {
-        id: PROJECT.to_owned(),
+        id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         label: LABEL.to_owned(),
     }
 }
 
 fn credentials(password: &str) -> Credentials {
     Credentials {
-        handle: HANDLE.to_owned(),
+        handle: rupicola_api::Handle::from(HANDLE),
         password: password.to_owned(),
     }
 }
 
-fn sha256(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+fn sha256(data: &[u8]) -> rupicola_api::Sha256Hex {
+    rupicola_api::Sha256Hex::of(data)
 }
 
 const INVITE_CODE: &str = "invite-code";
 const MACHINE_TOKEN: &str = "machine-secret";
 const TOKEN_LABEL: &str = "laptop";
 const TOKEN_ID: &str = "digest-1";
+
+/// The id of the fixture credential named `name`.
+fn id_of(name: &str) -> rupicola_api::CredentialId {
+    rupicola_api::TokenDigest::of(name).credential_id()
+}
 const AUDIT_EVENT: &str = "member-added";
 const WRONG_PASSWORD_MESSAGE: &str = "the current password is incorrect";
 
@@ -108,11 +112,11 @@ fn capture_routes() -> Router {
             "/v1/projects/{id}/captures",
             get(|Path(id): Path<String>| async move {
                 Json(vec![CaptureSummary {
-                    id,
+                    id: rupicola_api::CaptureId::parse(id).unwrap(),
                     scenario: SCENARIO.to_owned(),
                     status: CaptureStatus::Complete,
                     inspection: Inspection::Pending,
-                    created_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
                     preview: None,
                 }])
             }),
@@ -131,11 +135,11 @@ fn capture_routes() -> Router {
             "/v1/captures/{id}/findings",
             post(|Json(form): Json<NewFinding>| async move {
                 Json(Finding {
-                    id: "f1".to_owned(),
+                    id: rupicola_api::FindingId::parse("f1").unwrap(),
                     note: form.note,
                     evidence_artifact_id: form.evidence_artifact_id,
-                    author: Some(HANDLE.to_owned()),
-                    created_at: 0,
+                    author: Some(rupicola_api::Handle::from(HANDLE)),
+                    created_at: rupicola_api::TimestampMs::new(0),
                 })
             }),
         )
@@ -160,15 +164,15 @@ fn capture_routes() -> Router {
 
 fn capture(id: &str) -> Capture {
     Capture {
-        id: id.to_owned(),
-        project_id: PROJECT.to_owned(),
+        id: rupicola_api::CaptureId::parse(id).unwrap(),
+        project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         scenario: SCENARIO.to_owned(),
         revision: None,
         status: CaptureStatus::Complete,
         blocker: None,
         inspection: Inspection::Pending,
         environment: Environment::default(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         checkpoints: vec![],
         clips: vec![],
         findings: vec![],
@@ -186,7 +190,7 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/members",
             get(|Path(id): Path<String>| async move {
                 Json(vec![Member {
-                    handle: id,
+                    handle: rupicola_api::Handle::from(id),
                     role: Role::Reader,
                 }])
             }),
@@ -205,10 +209,10 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/audit",
             get(|Path(id): Path<String>| async move {
                 Json(vec![AuditEvent {
-                    id: "1".to_owned(),
-                    actor: id,
+                    id: rupicola_api::AuditEventId::parse("1").unwrap(),
+                    actor: rupicola_api::Handle::from(id),
                     event: AUDIT_EVENT.to_owned(),
-                    occurred_at: 0,
+                    occurred_at: rupicola_api::TimestampMs::new(0),
                 }])
             }),
         )
@@ -216,12 +220,12 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/invites",
             post(|Json(form): Json<NewInvite>| async move {
                 Json(IssuedInvite {
-                    code: INVITE_CODE.to_owned(),
+                    code: rupicola_api::InviteCode::from(INVITE_CODE),
                     invite: Invite {
-                        id: "digest".to_owned(),
+                        id: id_of("digest"),
                         role: form.role,
                         created_by: None,
-                        expires_at: 0,
+                        expires_at: rupicola_api::TimestampMs::new(0),
                     },
                 })
             }),
@@ -249,7 +253,7 @@ fn access_routes() -> Router {
             get(|| async { Json(vec![credential()]) }).post(
                 |Json(form): Json<NewCredential>| async move {
                     Json(IssuedCredential {
-                        token: MACHINE_TOKEN.to_owned(),
+                        token: rupicola_api::SecretToken::from(MACHINE_TOKEN),
                         credential: Credential {
                             label: form.label,
                             ..credential()
@@ -261,7 +265,7 @@ fn access_routes() -> Router {
         .route(
             "/v1/tokens/{id}",
             delete(|Path(id): Path<String>| async move {
-                if id == TOKEN_ID {
+                if id == id_of(TOKEN_ID).as_str() {
                     StatusCode::NO_CONTENT
                 } else {
                     StatusCode::NOT_FOUND
@@ -330,8 +334,8 @@ async fn serve() -> (HttpApi, Arc<AtomicUsize>) {
             post(|Json(form): Json<Credentials>| async move {
                 if form.password == PASSWORD {
                     Ok(Json(SessionToken {
-                        token: TOKEN.to_owned(),
-                        expires_at: 0,
+                        token: rupicola_api::SecretToken::from(TOKEN),
+                        expires_at: rupicola_api::TimestampMs::new(0),
                     }))
                 } else {
                     Err((
@@ -351,7 +355,7 @@ async fn serve() -> (HttpApi, Arc<AtomicUsize>) {
                 if bearer(&headers) == Some(TOKEN) {
                     Ok(Json(Me {
                         kind: TokenKind::Session,
-                        handle: Some(HANDLE.to_owned()),
+                        handle: Some(rupicola_api::Handle::from(HANDLE)),
                         admin: false,
                         project: None,
                     }))
@@ -384,7 +388,10 @@ async fn calls_reach_their_routes_with_the_bearer_token() {
     let (api, _) = serve().await;
     let session = api.sign_in(&credentials(PASSWORD)).await.unwrap();
     assert_eq!(session.token, TOKEN);
-    assert_eq!(api.me(TOKEN).await.unwrap().handle.as_deref(), Some(HANDLE));
+    assert_eq!(
+        api.me(TOKEN).await.unwrap().handle,
+        Some(rupicola_api::Handle::from(HANDLE))
+    );
     assert_eq!(api.projects(TOKEN).await.unwrap(), vec![project()]);
     assert!(api.setup_required().await.unwrap());
     api.sign_out(TOKEN).await.unwrap();
@@ -421,7 +428,7 @@ async fn a_blob_the_backend_has_is_not_uploaded_again() {
     let missing = api
         .missing_blobs(
             TOKEN,
-            PROJECT,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             &MissingQuery {
                 sha256: vec![sha256(KNOWN_BLOB), sha256(NEW_BLOB)],
             },
@@ -430,9 +437,14 @@ async fn a_blob_the_backend_has_is_not_uploaded_again() {
         .unwrap();
     assert_eq!(missing.missing, vec![sha256(NEW_BLOB)]);
     assert_eq!(uploads.load(Ordering::SeqCst), 0);
-    api.upload_project_blob(TOKEN, PROJECT, &sha256(NEW_BLOB), NEW_BLOB.to_vec())
-        .await
-        .unwrap();
+    api.upload_project_blob(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        &sha256(NEW_BLOB),
+        NEW_BLOB.to_vec(),
+    )
+    .await
+    .unwrap();
     assert_eq!(uploads.load(Ordering::SeqCst), 1);
 }
 
@@ -451,15 +463,33 @@ async fn an_mcp_answer_is_relayed_whatever_its_status() {
 #[tokio::test]
 async fn project_access_is_read_and_changed_through_its_routes() {
     let (api, _) = serve().await;
-    let members = api.members(TOKEN, PROJECT).await.unwrap();
+    let members = api
+        .members(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+        .await
+        .unwrap();
     assert_eq!(members[0].handle, PROJECT);
     assert_eq!(
-        api.audit(TOKEN, PROJECT).await.unwrap()[0].event,
+        api.audit(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+            .await
+            .unwrap()[0]
+            .event,
         AUDIT_EVENT
     );
-    api.remove_member(TOKEN, PROJECT, HANDLE).await.unwrap();
+    api.remove_member(
+        TOKEN,
+        &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+        HANDLE,
+    )
+    .await
+    .unwrap();
     assert_eq!(
-        api.remove_member(TOKEN, PROJECT, "nobody").await.err(),
+        api.remove_member(
+            TOKEN,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
+            "nobody"
+        )
+        .await
+        .err(),
         Some(ClientError::NotFound)
     );
 }
@@ -479,9 +509,9 @@ async fn machine_tokens_are_issued_listed_and_revoked() {
     assert_eq!(issued.token, MACHINE_TOKEN);
     assert_eq!(issued.credential.label, "ci");
     assert_eq!(api.tokens(TOKEN).await.unwrap(), vec![credential()]);
-    api.delete_token(TOKEN, TOKEN_ID).await.unwrap();
+    api.delete_token(TOKEN, &id_of(TOKEN_ID)).await.unwrap();
     assert_eq!(
-        api.delete_token(TOKEN, "missing").await.err(),
+        api.delete_token(TOKEN, &id_of("missing")).await.err(),
         Some(ClientError::NotFound)
     );
 }
@@ -492,7 +522,7 @@ async fn an_invitation_is_issued_and_redeemed() {
     let issued = api
         .create_invite(
             TOKEN,
-            PROJECT,
+            &rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             &NewInvite {
                 role: Role::Reviewer,
                 hours: None,
@@ -516,7 +546,7 @@ async fn an_invitation_is_issued_and_redeemed() {
         api.redeem_invite(
             TOKEN,
             &Redeem {
-                code: "wrong".to_owned()
+                code: rupicola_api::InviteCode::from("wrong")
             }
         )
         .await
@@ -543,7 +573,10 @@ async fn the_password_is_changed_and_other_sessions_can_be_ended() {
 #[tokio::test]
 async fn captures_are_listed_read_and_annotated() {
     let (api, _) = serve().await;
-    let listed = api.captures(TOKEN, PROJECT).await.unwrap();
+    let listed = api
+        .captures(TOKEN, &rupicola_api::ProjectId::parse(PROJECT).unwrap())
+        .await
+        .unwrap();
     assert_eq!(listed[0].scenario, SCENARIO);
     assert_eq!(api.capture(TOKEN, CAPTURE_ID).await.unwrap().id, CAPTURE_ID);
     assert_eq!(

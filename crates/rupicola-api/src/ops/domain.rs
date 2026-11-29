@@ -6,15 +6,20 @@ use super::{
     MediaProbe, MotionDiffReport, OpsBase, PublishCaptureRequest, RecordClipRequest, SampledFrames,
     SnapshotCheckpointRequest, VisualDiffMode, VisualDiffReport,
 };
+use crate::ArtifactId;
+use crate::CaptureId;
+use crate::FixId;
+use crate::ProblemId;
+use crate::SelectionId;
 use crate::{
     Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval, CaptureSummary,
     Citations, Comment, DesignEntry, DocumentEdit, Finding, Fix, FixSelectionLink, FixSummary, Job,
     JobFailure, JobProgress, JobResult, Limits, Lineage, LineageGraph, Me, NewComment,
     NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview, NewSelection,
-    NewStep, NewTopic, ParentsEdit, Problem, ProblemPatch, ProblemSummary, Project, ProjectUpdate,
-    RecaptureSettings, RecaptureSettingsPatch, Scenario, ScenarioSummary, ScenarioVersion,
-    Selection, Step, SystemActionForm, SystemList, SystemVersion, Topic, TopicMove, TopicRename,
-    TopicTree,
+    NewStep, NewTopic, ParentsEdit, Problem, ProblemPatch, ProblemSummary, Project, ProjectId,
+    ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Scenario, ScenarioSummary,
+    ScenarioVersion, Selection, Step, SystemActionForm, SystemList, SystemVersion, Topic,
+    TopicMove, TopicRename, TopicTree,
 };
 use async_trait::async_trait;
 use serde_json::Value;
@@ -29,19 +34,26 @@ pub trait IdentityOps: OpsBase {
 #[async_trait]
 pub trait ProjectCrudOps: OpsBase {
     async fn project_list(&self) -> Result<Vec<Project>, Self::Error>;
-    async fn project_get(&self, id: &str) -> Result<Project, Self::Error>;
+    async fn project_get(&self, id: &ProjectId) -> Result<Project, Self::Error>;
     async fn project_create(&self, form: &NewProject) -> Result<Project, Self::Error>;
-    async fn project_update(&self, id: &str, form: &ProjectUpdate) -> Result<Project, Self::Error>;
-    async fn project_delete(&self, id: &str) -> Result<(), Self::Error>;
+    async fn project_update(
+        &self,
+        id: &ProjectId,
+        form: &ProjectUpdate,
+    ) -> Result<Project, Self::Error>;
+    async fn project_delete(&self, id: &ProjectId) -> Result<(), Self::Error>;
 }
 
 #[async_trait]
 pub trait ProjectPolicyOps: OpsBase {
-    async fn project_limits(&self, project: &str) -> Result<Limits, Self::Error>;
-    async fn capture_settings_get(&self, project: &str) -> Result<RecaptureSettings, Self::Error>;
+    async fn project_limits(&self, project: &ProjectId) -> Result<Limits, Self::Error>;
+    async fn capture_settings_get(
+        &self,
+        project: &ProjectId,
+    ) -> Result<RecaptureSettings, Self::Error>;
     async fn capture_settings_update(
         &self,
-        project: &str,
+        project: &ProjectId,
         patch: &RecaptureSettingsPatch,
     ) -> Result<RecaptureSettings, Self::Error>;
 }
@@ -50,29 +62,37 @@ pub trait ProjectPolicyOps: OpsBase {
 
 #[async_trait]
 pub trait CaptureCatalogOps: OpsBase {
-    async fn capture_list(&self, project: &str) -> Result<Vec<CaptureSummary>, Self::Error>;
+    async fn capture_list(&self, project: &ProjectId) -> Result<Vec<CaptureSummary>, Self::Error>;
     async fn capture_search(
         &self,
-        project: &str,
+        project: &ProjectId,
         query: Option<&str>,
     ) -> Result<CapturePage, Self::Error>;
-    async fn capture_get(&self, id: &str) -> Result<Capture, Self::Error>;
+    async fn capture_get(&self, id: &CaptureId) -> Result<Capture, Self::Error>;
     async fn capture_capabilities(&self) -> Result<CaptureCapabilities, Self::Error>;
 }
 
 #[async_trait]
 pub trait CapturePublishOps: OpsBase {
     async fn capture_publish(&self, req: &PublishCaptureRequest) -> Result<Capture, Self::Error>;
-    async fn capture_review(&self, id: &str, finding: &NewFinding) -> Result<Finding, Self::Error>;
+    async fn capture_review(
+        &self,
+        id: &CaptureId,
+        finding: &NewFinding,
+    ) -> Result<Finding, Self::Error>;
 }
 
 #[async_trait]
 pub trait CaptureLifecycleOps: OpsBase {
-    async fn capture_citations(&self, id: &str) -> Result<Citations, Self::Error>;
-    async fn capture_delete(&self, id: &str, form: &CaptureRemoval) -> Result<(), Self::Error>;
+    async fn capture_citations(&self, id: &CaptureId) -> Result<Citations, Self::Error>;
+    async fn capture_delete(
+        &self,
+        id: &CaptureId,
+        form: &CaptureRemoval,
+    ) -> Result<(), Self::Error>;
     async fn capture_recapture(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &crate::RecaptureRequest,
     ) -> Result<crate::Job, Self::Error>;
 }
@@ -81,23 +101,27 @@ pub trait CaptureLifecycleOps: OpsBase {
 pub trait CaptureLineageOps: OpsBase {
     async fn capture_lineage(
         &self,
-        id: &str,
+        id: &CaptureId,
         depth: Option<u32>,
     ) -> Result<LineageGraph, Self::Error>;
-    async fn capture_parents_get(&self, id: &str) -> Result<Lineage, Self::Error>;
+    async fn capture_parents_get(&self, id: &CaptureId) -> Result<Lineage, Self::Error>;
     async fn capture_parents_edit(
         &self,
-        id: &str,
+        id: &CaptureId,
         form: &ParentsEdit,
     ) -> Result<Lineage, Self::Error>;
-    async fn capture_compare(&self, before: &str, after: &str) -> Result<CaptureDiff, Self::Error>;
+    async fn capture_compare(
+        &self,
+        before: &CaptureId,
+        after: &CaptureId,
+    ) -> Result<CaptureDiff, Self::Error>;
 }
 
 #[async_trait]
 pub trait ArtifactReadOps: OpsBase {
     async fn artifact_read(
         &self,
-        id: &str,
+        id: &ArtifactId,
         offset: u64,
         length: usize,
     ) -> Result<ArtifactChunk, Self::Error>;
@@ -120,20 +144,20 @@ pub trait CaptureExecutionOps: OpsBase {
 /// contact sheet → progressive frame sampling without re-reading frames).
 #[async_trait]
 pub trait MediaInspectOps: OpsBase {
-    async fn media_probe(&self, artifact_id: &str) -> Result<MediaProbe, Self::Error>;
+    async fn media_probe(&self, artifact_id: &ArtifactId) -> Result<MediaProbe, Self::Error>;
     async fn media_motion_diff(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         threshold: f64,
     ) -> Result<MotionDiffReport, Self::Error>;
     async fn media_contact_sheet(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         req: &ContactSheetRequest,
     ) -> Result<ArtifactChunk, Self::Error>;
     async fn media_sample_frames(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         strategy: &FrameSampleStrategy,
     ) -> Result<SampledFrames, Self::Error>;
 }
@@ -143,13 +167,13 @@ pub trait MediaInspectOps: OpsBase {
 pub trait VisualDiffOps: OpsBase {
     async fn visual_diff_images(
         &self,
-        before_artifact_id: &str,
-        after_artifact_id: &str,
+        before_artifact_id: &ArtifactId,
+        after_artifact_id: &ArtifactId,
         mode: VisualDiffMode,
     ) -> Result<VisualDiffReport, Self::Error>;
     async fn visual_crop_region(
         &self,
-        artifact_id: &str,
+        artifact_id: &ArtifactId,
         rect: &CropRect,
     ) -> Result<ArtifactChunk, Self::Error>;
 }
@@ -158,25 +182,34 @@ pub trait VisualDiffOps: OpsBase {
 
 #[async_trait]
 pub trait ProblemReadOps: OpsBase {
-    async fn problem_list(&self, project: &str) -> Result<Vec<ProblemSummary>, Self::Error>;
-    async fn problem_list_detailed(&self, project: &str) -> Result<Vec<Problem>, Self::Error>;
-    async fn problem_get(&self, id: &str) -> Result<Problem, Self::Error>;
+    async fn problem_list(&self, project: &ProjectId) -> Result<Vec<ProblemSummary>, Self::Error>;
+    async fn problem_list_detailed(&self, project: &ProjectId)
+    -> Result<Vec<Problem>, Self::Error>;
+    async fn problem_get(&self, id: &ProblemId) -> Result<Problem, Self::Error>;
 }
 
 #[async_trait]
 pub trait ProblemWriteOps: OpsBase {
     async fn problem_create(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewProblem,
     ) -> Result<Problem, Self::Error>;
-    async fn problem_delete(&self, id: &str) -> Result<(), Self::Error>;
-    async fn problem_triage(&self, id: &str, patch: &ProblemPatch) -> Result<Problem, Self::Error>;
-    async fn problem_comment(&self, id: &str, form: &NewComment) -> Result<Comment, Self::Error>;
+    async fn problem_delete(&self, id: &ProblemId) -> Result<(), Self::Error>;
+    async fn problem_triage(
+        &self,
+        id: &ProblemId,
+        patch: &ProblemPatch,
+    ) -> Result<Problem, Self::Error>;
+    async fn problem_comment(
+        &self,
+        id: &ProblemId,
+        form: &NewComment,
+    ) -> Result<Comment, Self::Error>;
     async fn problem_analyze(
         &self,
-        project: &str,
-        capture: &str,
+        project: &ProjectId,
+        capture: &CaptureId,
     ) -> Result<Vec<Problem>, Self::Error>;
 }
 
@@ -184,13 +217,13 @@ pub trait ProblemWriteOps: OpsBase {
 pub trait ProblemSelectionOps: OpsBase {
     async fn problem_cite_selection(
         &self,
-        id: &str,
-        selection: &str,
+        id: &ProblemId,
+        selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
     async fn problem_uncite_selection(
         &self,
-        id: &str,
-        selection: &str,
+        id: &ProblemId,
+        selection: &SelectionId,
     ) -> Result<Problem, Self::Error>;
 }
 
@@ -198,73 +231,78 @@ pub trait ProblemSelectionOps: OpsBase {
 
 #[async_trait]
 pub trait FixReadOps: OpsBase {
-    async fn fix_list(&self, project: &str) -> Result<Vec<FixSummary>, Self::Error>;
-    async fn fix_list_detailed(&self, project: &str) -> Result<Vec<Fix>, Self::Error>;
-    async fn fix_get(&self, id: &str) -> Result<Fix, Self::Error>;
+    async fn fix_list(&self, project: &ProjectId) -> Result<Vec<FixSummary>, Self::Error>;
+    async fn fix_list_detailed(&self, project: &ProjectId) -> Result<Vec<Fix>, Self::Error>;
+    async fn fix_get(&self, id: &FixId) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
 pub trait FixWriteOps: OpsBase {
-    async fn fix_create(&self, project: &str, form: &NewFix) -> Result<Fix, Self::Error>;
-    async fn fix_step(&self, id: &str, form: &NewStep) -> Result<Step, Self::Error>;
-    async fn fix_review(&self, id: &str, form: &NewReview) -> Result<Fix, Self::Error>;
+    async fn fix_create(&self, project: &ProjectId, form: &NewFix) -> Result<Fix, Self::Error>;
+    async fn fix_step(&self, id: &FixId, form: &NewStep) -> Result<Step, Self::Error>;
+    async fn fix_review(&self, id: &FixId, form: &NewReview) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
 pub trait FixSelectionOps: OpsBase {
     async fn fix_cite_selection(
         &self,
-        id: &str,
-        selection: &str,
+        id: &FixId,
+        selection: &SelectionId,
         link: &FixSelectionLink,
     ) -> Result<Fix, Self::Error>;
-    async fn fix_uncite_selection(&self, id: &str, selection: &str) -> Result<Fix, Self::Error>;
+    async fn fix_uncite_selection(
+        &self,
+        id: &FixId,
+        selection: &SelectionId,
+    ) -> Result<Fix, Self::Error>;
 }
 
 #[async_trait]
 pub trait SelectionOps: OpsBase {
     async fn selection_create(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewSelection,
     ) -> Result<Selection, Self::Error>;
-    async fn selection_get(&self, id: &str) -> Result<Selection, Self::Error>;
+    async fn selection_get(&self, id: &SelectionId) -> Result<Selection, Self::Error>;
 }
 
 // ── Design & design systems ───────────────────────────────────────────────────
 
 #[async_trait]
 pub trait DesignLogOps: OpsBase {
-    async fn design_list(&self, project: &str) -> Result<Vec<DesignEntry>, Self::Error>;
+    async fn design_list(&self, project: &ProjectId) -> Result<Vec<DesignEntry>, Self::Error>;
     async fn design_record(
         &self,
-        project: &str,
+        project: &ProjectId,
         form: &NewDesignEntry,
     ) -> Result<DesignEntry, Self::Error>;
 }
 
 #[async_trait]
 pub trait DesignSystemReadOps: OpsBase {
-    async fn design_system_list(&self, project: &str) -> Result<SystemList, Self::Error>;
+    async fn design_system_list(&self, project: &ProjectId) -> Result<SystemList, Self::Error>;
     async fn design_system_get(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
     ) -> Result<SystemVersion, Self::Error>;
 }
 
 #[async_trait]
 pub trait DesignSystemWriteOps: OpsBase {
-    async fn design_system_create(&self, project: &str) -> Result<SystemVersion, Self::Error>;
+    async fn design_system_create(&self, project: &ProjectId)
+    -> Result<SystemVersion, Self::Error>;
     async fn design_system_edit(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         edit: &DocumentEdit,
     ) -> Result<SystemVersion, Self::Error>;
     async fn design_system_act(
         &self,
-        project: &str,
+        project: &ProjectId,
         version: &str,
         form: &SystemActionForm,
     ) -> Result<SystemVersion, Self::Error>;
@@ -274,15 +312,15 @@ pub trait DesignSystemWriteOps: OpsBase {
 
 #[async_trait]
 pub trait JobQueueOps: OpsBase {
-    async fn job_list(&self, project: &str, open: bool) -> Result<Vec<Job>, Self::Error>;
+    async fn job_list(&self, project: &ProjectId, open: bool) -> Result<Vec<Job>, Self::Error>;
     async fn job_get(&self, id: &str) -> Result<Job, Self::Error>;
-    async fn job_create(&self, project: &str, form: &NewJob) -> Result<Job, Self::Error>;
+    async fn job_create(&self, project: &ProjectId, form: &NewJob) -> Result<Job, Self::Error>;
     async fn job_cancel(&self, id: &str) -> Result<Job, Self::Error>;
 }
 
 #[async_trait]
 pub trait JobWorkerOps: OpsBase {
-    async fn job_claim(&self, project: &str) -> Result<Option<Job>, Self::Error>;
+    async fn job_claim(&self, project: &ProjectId) -> Result<Option<Job>, Self::Error>;
     async fn job_progress(&self, id: &str, progress: &JobProgress) -> Result<Job, Self::Error>;
     async fn job_complete(&self, id: &str, result: &JobResult) -> Result<Job, Self::Error>;
     async fn job_fail(&self, id: &str, failure: &JobFailure) -> Result<Job, Self::Error>;
@@ -290,23 +328,24 @@ pub trait JobWorkerOps: OpsBase {
 
 #[async_trait]
 pub trait ScenarioOps: OpsBase {
-    async fn scenario_list(&self, project: &str) -> Result<Vec<ScenarioSummary>, Self::Error>;
+    async fn scenario_list(&self, project: &ProjectId)
+    -> Result<Vec<ScenarioSummary>, Self::Error>;
     async fn scenario_get(
         &self,
-        project: &str,
+        project: &ProjectId,
         name: &str,
         hash: Option<&str>,
     ) -> Result<ScenarioVersion, Self::Error>;
     async fn scenario_put(
         &self,
-        project: &str,
+        project: &ProjectId,
         scenario: &Scenario,
     ) -> Result<ScenarioVersion, Self::Error>;
 }
 
 #[async_trait]
 pub trait TopicReadOps: OpsBase {
-    async fn topic_tree(&self, project: &str) -> Result<TopicTree, Self::Error>;
+    async fn topic_tree(&self, project: &ProjectId) -> Result<TopicTree, Self::Error>;
     async fn topic_captures(
         &self,
         id: &str,
@@ -316,12 +355,16 @@ pub trait TopicReadOps: OpsBase {
 
 #[async_trait]
 pub trait TopicWriteOps: OpsBase {
-    async fn topic_create(&self, project: &str, form: &NewTopic) -> Result<Topic, Self::Error>;
+    async fn topic_create(
+        &self,
+        project: &ProjectId,
+        form: &NewTopic,
+    ) -> Result<Topic, Self::Error>;
     async fn topic_rename(&self, id: &str, form: &TopicRename) -> Result<Topic, Self::Error>;
     async fn topic_move(&self, id: &str, form: &TopicMove) -> Result<Topic, Self::Error>;
     async fn topic_delete(&self, id: &str, recursive: bool) -> Result<(), Self::Error>;
-    async fn topic_file_capture(&self, id: &str, capture: &str) -> Result<(), Self::Error>;
-    async fn topic_unfile_capture(&self, id: &str, capture: &str) -> Result<(), Self::Error>;
+    async fn topic_file_capture(&self, id: &str, capture: &CaptureId) -> Result<(), Self::Error>;
+    async fn topic_unfile_capture(&self, id: &str, capture: &CaptureId) -> Result<(), Self::Error>;
 }
 
 // ── Offline static analysis ───────────────────────────────────────────────────

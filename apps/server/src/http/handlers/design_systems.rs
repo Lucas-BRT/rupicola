@@ -1,31 +1,31 @@
 //! `/projects/{id}/design-systems` handlers.
 
 use crate::services::design_systems;
-use rupicola_api::{DocumentEdit, SystemActionForm, SystemList, SystemVersion};
+use rupicola_api::{DocumentEdit, ProjectId, SystemActionForm, SystemList, SystemVersion};
 
 handler!(
     /// `GET /v1/projects/{id}/design-systems`
-    list(project) -> SystemList => design_systems::list
+    list(project: ProjectId) -> SystemList => design_systems::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/design-systems/{version}`
-    get(project, id) -> SystemVersion => design_systems::get
+    get(project: ProjectId, id) -> SystemVersion => design_systems::get
 );
 
 handler!(
     /// `POST /v1/projects/{id}/design-systems`: a new draft, starting from the adopted version.
-    created create(project) -> SystemVersion => design_systems::create
+    created create(project: ProjectId) -> SystemVersion => design_systems::create
 );
 
 handler!(
     /// `PUT /v1/projects/{id}/design-systems/{version}/document`
-    edit(project, id; form: DocumentEdit) -> SystemVersion => move design_systems::edit
+    edit(project: ProjectId, id; form: DocumentEdit) -> SystemVersion => move design_systems::edit
 );
 
 handler!(
     /// `POST /v1/projects/{id}/design-systems/{version}/actions`
-    act(project, id; form: SystemActionForm) -> SystemVersion => design_systems::act
+    act(project: ProjectId, id; form: SystemActionForm) -> SystemVersion => design_systems::act
 );
 
 #[cfg(test)]

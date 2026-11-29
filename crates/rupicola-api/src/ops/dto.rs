@@ -1,12 +1,14 @@
 //! Shared request and response DTOs for operation traits, including planned
 //! capture-execution and progressive token-efficient video/media inspection.
 
+use crate::ArtifactId;
+use crate::ProjectId;
 use serde::{Deserialize, Serialize};
 
 /// Request payload for publishing a capture directly (inline base64 or pre-uploaded blobs).
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct PublishCaptureRequest {
-    pub project: String,
+    pub project: ProjectId,
     pub scenario: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
@@ -39,7 +41,7 @@ pub struct PublishMember {
 /// One base64-encoded slice of a stored artifact returned by `artifact_read`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ArtifactChunk {
-    pub id: String,
+    pub id: ArtifactId,
     pub mime: String,
     pub bytes: u64,
     pub offset: u64,
@@ -61,7 +63,7 @@ pub struct ArtifactBytes {
 /// Request to execute a stored or inline scenario via `rupicola-capture`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct CaptureRunRequest {
-    pub project: String,
+    pub project: ProjectId,
     pub scenario: String,
     pub base_url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,7 +75,7 @@ pub struct CaptureRunRequest {
 /// Request to record an interaction video clip via `rupicola-capture`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct RecordClipRequest {
-    pub project: String,
+    pub project: ProjectId,
     pub url: String,
     pub fps: u32,
     pub duration_ms: u64,
@@ -86,7 +88,7 @@ pub struct RecordClipRequest {
 /// Request to take a single checkpoint screenshot (+ optional UI snapshot).
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct SnapshotCheckpointRequest {
-    pub project: String,
+    pub project: ProjectId,
     pub url: String,
     pub label: String,
     #[serde(default)]
@@ -102,7 +104,7 @@ pub struct SnapshotCheckpointRequest {
 /// Lightweight video/image metadata returned before decoding any frames into context.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct MediaProbe {
-    pub artifact_id: String,
+    pub artifact_id: ArtifactId,
     pub mime: String,
     pub width: u32,
     pub height: u32,
@@ -139,13 +141,13 @@ pub enum FrameSampleStrategy {
 pub struct SampledFrame {
     pub frame_index: u64,
     pub timestamp_ms: u64,
-    pub artifact_id: String,
+    pub artifact_id: ArtifactId,
 }
 
 /// Result of a progressive frame sampling pass.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct SampledFrames {
-    pub source_artifact_id: String,
+    pub source_artifact_id: ArtifactId,
     pub total_frames: u64,
     pub frames: Vec<SampledFrame>,
 }
@@ -173,7 +175,7 @@ pub struct MotionSpike {
 /// Numeric motion/flicker report over a video clip.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct MotionDiffReport {
-    pub artifact_id: String,
+    pub artifact_id: ArtifactId,
     pub threshold: f64,
     pub spikes: Vec<MotionSpike>,
 }
@@ -199,9 +201,9 @@ pub enum VisualDiffMode {
 /// Result of comparing two image artifacts.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct VisualDiffReport {
-    pub before_artifact_id: String,
-    pub after_artifact_id: String,
-    pub diff_artifact_id: String,
+    pub before_artifact_id: ArtifactId,
+    pub after_artifact_id: ArtifactId,
+    pub diff_artifact_id: ArtifactId,
     pub changed_ratio: f64,
     pub changed_regions: Vec<CropRect>,
 }

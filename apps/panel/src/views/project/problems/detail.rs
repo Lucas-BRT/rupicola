@@ -30,7 +30,7 @@ pub async fn problem_detail(
             <a class="button button-ghost" href=(format!("{base}/problems")) data-nav-partial="">"← All problems"</a>
             moment(epoch_ms: item.created_at_ms)
         </div>
-        <article class="surface problem-card" id=(format!("problem-{}", item.id)) data-problem-card=(&item.id)>
+        <article class="surface problem-card" id=(format!("problem-{}", item.id)) data-problem-card=(item.id.as_str())>
             <header class="propose-head">
                 <div>
                     <div class="propose-badges">
@@ -68,7 +68,7 @@ pub async fn problem_detail(
             if !selections.is_empty() {
                 problem_selections(
                     base: base,
-                    problem_id: &item.id,
+                    problem_id: item.id.as_str(),
                     selections: &selections,
                     can_uncite: role != Role::Reader,
                     token: token,
@@ -144,14 +144,14 @@ async fn problem_selections(
                             (format!("{} anchor{}", sel.items.len(), if sel.items.len() == 1 { "" } else { "s" }))
                             for anchor in sel.items.iter().take(3) {
                                 " · "
-                                <a href=(format!("/run/{}", anchor.capture)) class="mono">(&anchor.capture)</a>
+                                <a href=(format!("/run/{}", anchor.capture)) class="mono">(anchor.capture.as_str())</a>
                             }
                         </span>
                         if can_uncite {
                             <form method="post" action=(&triage_url) class="inline-action">
                                 csrf(token: token)
                                 <input type="hidden" name="action" value="uncite-selection">
-                                <input type="hidden" name="selection_id" value=(&sel.id)>
+                                <input type="hidden" name="selection_id" value=(sel.id.as_str())>
                                 <button class="button button-ghost" type="submit">"Uncite"</button>
                             </form>
                         }

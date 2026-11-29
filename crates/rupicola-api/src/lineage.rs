@@ -1,6 +1,9 @@
 //! The lineage of a capture as it holds now: the parents its record declared, or the ones an
 //! edit set since, with the history of every edit.
 
+use crate::CaptureId;
+use crate::Handle;
+use crate::TimestampMs;
 use crate::record::{ParentKind, ParentRef};
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +20,7 @@ text_enum! {
 /// One parent of a capture.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ParentEdge {
-    pub id: String,
+    pub id: CaptureId,
     pub kind: ParentKind,
     pub origin: ParentOrigin,
 }
@@ -27,11 +30,11 @@ pub struct ParentEdge {
 pub struct LineageEvent {
     /// The generation the change produced.
     pub generation: i64,
-    pub actor: String,
+    pub actor: Handle,
     pub reason: String,
     pub before: Vec<ParentRef>,
     pub after: Vec<ParentRef>,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 /// `GET /v1/captures/{id}/parents`.
@@ -57,10 +60,10 @@ pub struct ParentsEdit {
 /// One capture in a lineage graph.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct LineageNode {
-    pub id: String,
+    pub id: CaptureId,
     pub scenario: String,
     pub series: Option<String>,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// Whether the capture was removed; it stays in the graph as a tombstone.
     pub deleted: bool,
 }
@@ -68,8 +71,8 @@ pub struct LineageNode {
 /// One parent link in a lineage graph.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct LineageLink {
-    pub child: String,
-    pub parent: String,
+    pub child: CaptureId,
+    pub parent: CaptureId,
     pub kind: ParentKind,
     pub origin: ParentOrigin,
 }
@@ -78,7 +81,7 @@ pub struct LineageLink {
 /// from it, up to a depth either way.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct LineageGraph {
-    pub root: String,
+    pub root: CaptureId,
     pub nodes: Vec<LineageNode>,
     pub links: Vec<LineageLink>,
 }
@@ -103,8 +106,8 @@ pub struct FacetChange {
 /// file (matched by path) and facet by facet.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct CaptureDiff {
-    pub before: String,
-    pub after: String,
+    pub before: CaptureId,
+    pub after: CaptureId,
     pub same: Vec<String>,
     pub changed: Vec<ChangedFile>,
     pub added: Vec<String>,

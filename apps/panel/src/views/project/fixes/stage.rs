@@ -116,7 +116,7 @@ pub(super) async fn comparator(
                     <button type="button" class="button" data-compare-fullscreen="" aria-pressed="false">"Fullscreen"</button>
                 </div>
             </div>
-        split_stage(fix_id: &fix.id, pair: pair, after: &after, before_video: before_video, after_video: after_video)
+        split_stage(fix_id: fix.id.as_str(), pair: pair, after: &after, before_video: before_video, after_video: after_video)
         side_stage(pair: pair, after: &after, before_video: before_video, after_video: after_video)
         if before_video || after_video {
             full_stage(pair: pair, after: &after, after_video: after_video)

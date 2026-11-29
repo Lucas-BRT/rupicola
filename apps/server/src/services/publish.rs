@@ -12,7 +12,7 @@ use crate::{
     services::{access::require_publisher, limits},
     state::AppState,
 };
-use rupicola_api::{Capture, Limits, Role, record::CaptureRecord};
+use rupicola_api::{Capture, CaptureId, Limits, ProjectId, Role, record::CaptureRecord};
 use sqlx::SqliteConnection;
 
 /// What publishing did.
@@ -27,7 +27,7 @@ pub enum Published {
 pub async fn publish(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
     record: &CaptureRecord,
 ) -> Result<Published, ApiError> {
@@ -40,7 +40,7 @@ pub async fn publish(
     let mut tx = state.db.begin().await?;
     if let Some(kept) = records::kept(&mut *tx, id).await? {
         tx.commit().await?;
-        return if kept.project_id == project && kept.digest.as_deref() == Some(digest.as_str()) {
+        return if kept.project_id == *project && kept.digest.as_deref() == Some(digest.as_str()) {
             Ok(Published::Same(captures::load(&state.db, id).await?))
         } else {
             Err(ApiError::Conflict(
@@ -59,7 +59,7 @@ pub async fn publish(
 async fn check(
     tx: &mut SqliteConnection,
     limits: &Limits,
-    project: &str,
+    project: &ProjectId,
     record: &CaptureRecord,
 ) -> Result<(), ApiError> {
     check_members(
@@ -76,23 +76,25 @@ async fn check(
 async fn keep(
     tx: &mut SqliteConnection,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     record: &CaptureRecord,
     digest: &str,
 ) -> Result<(), ApiError> {
+    let capture =
+        CaptureId::parse(&record.id).map_err(|error| ApiError::invalid(error.to_string()))?;
     records::insert(&mut *tx, project, record, digest, now_ms()).await?;
     for (position, member) in record.members.iter().enumerate() {
         let surface = match &member.surface {
             Some(key) => Some(records::surface_id(tx, project, key).await?),
             None => None,
         };
-        records::insert_member(&mut *tx, &record.id, position, member, surface.as_deref()).await?;
+        records::insert_member(&mut *tx, &capture, position, member, surface.as_deref()).await?;
     }
     for (position, parent) in record.parents.iter().enumerate() {
         records::insert_parent(
             &mut *tx,
             project,
-            &record.id,
+            &capture,
             &parent.id,
             parent.kind.as_str(),
             position,
@@ -100,11 +102,11 @@ async fn keep(
         .await?;
     }
     for (key, value) in record.environment.facets() {
-        records::insert_facet(&mut *tx, project, &record.id, &key, &value).await?;
+        records::insert_facet(&mut *tx, project, &capture, &key, &value).await?;
     }
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Published capture {}", record.scenario.name),
     )

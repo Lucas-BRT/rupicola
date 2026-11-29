@@ -3,8 +3,8 @@
 
 use super::{PageResult, backend, media, project::AssetOption};
 use rupicola_api::{
-    ComparisonView, DesignEntry, Fix, FixStatus, Problem as ApiProblem, ProblemOrigin,
-    ProblemStatus, Severity,
+    ComparisonView, DesignEntry, Fix, FixId, FixStatus, Handle, Problem as ApiProblem, ProblemId,
+    ProblemOrigin, ProblemStatus, ProjectId, Severity, TimestampMs,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use topcoat::context::Cx;
@@ -33,13 +33,13 @@ pub struct ViolatedRule {
 pub struct ProblemComment {
     pub author: String,
     pub text: String,
-    pub created_at_ms: u64,
+    pub created_at_ms: TimestampMs,
 }
 
 /// Panel view model for a tracked problem.
 #[derive(Clone, Debug)]
 pub struct Problem {
-    pub id: String,
+    pub id: ProblemId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,
@@ -52,8 +52,8 @@ pub struct Problem {
     pub violated_rules: Vec<ViolatedRule>,
     pub evidence_assets: Vec<EvidenceAsset>,
     pub comments: Vec<ProblemComment>,
-    pub linked_fix_id: Option<String>,
-    pub created_at_ms: u64,
+    pub linked_fix_id: Option<FixId>,
+    pub created_at_ms: TimestampMs,
 }
 
 /// A before/after screenshot or video comparison on a fix.
@@ -108,14 +108,14 @@ pub struct FixReview {
     pub author: String,
     pub action: String,
     pub comment: String,
-    pub created_at_ms: u64,
+    pub created_at_ms: TimestampMs,
 }
 
 /// Panel view model for a recorded fix.
 #[derive(Clone, Debug)]
 pub struct FixRecord {
-    pub id: String,
-    pub problem_ids: Vec<String>,
+    pub id: FixId,
+    pub problem_ids: Vec<ProblemId>,
     pub title: String,
     pub summary: String,
     pub status: FixStatus,
@@ -124,15 +124,11 @@ pub struct FixRecord {
     pub comparisons: Vec<ComparisonPair>,
     pub steps: Vec<FixStep>,
     pub reviews: Vec<FixReview>,
-    pub created_at_ms: u64,
+    pub created_at_ms: TimestampMs,
 }
 
-pub(crate) fn millis(value: i64) -> u64 {
-    u64::try_from(value).unwrap_or_default()
-}
-
-fn author(name: Option<String>) -> String {
-    name.unwrap_or_else(|| UNKNOWN_AUTHOR.to_owned())
+fn author(name: Option<Handle>) -> String {
+    name.map_or_else(|| UNKNOWN_AUTHOR.to_owned(), Handle::into_inner)
 }
 
 /// The artifact a media URL of this panel serves; text that is no such URL is returned as is.
@@ -150,7 +146,7 @@ pub fn superseded_design(entries: &[DesignEntry]) -> BTreeSet<&str> {
         .collect()
 }
 
-fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&String>) -> Problem {
+fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&FixId>) -> Problem {
     let label = format!(
         "{} · {} · {}",
         problem.route, problem.viewport, problem.theme
@@ -159,7 +155,7 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
         .evidence
         .iter()
         .map(|id| {
-            let url = media::url(id);
+            let url = media::url(id.as_str());
             let known = assets.iter().find(|asset| asset.url == url);
             EvidenceAsset {
                 run_key: known.map(|asset| asset.run_key.clone()).unwrap_or_default(),
@@ -195,11 +191,11 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
             .map(|comment| ProblemComment {
                 author: author(comment.author),
                 text: comment.text,
-                created_at_ms: millis(comment.created_at),
+                created_at_ms: comment.created_at,
             })
             .collect(),
         linked_fix_id: linked_fix.cloned(),
-        created_at_ms: millis(problem.created_at),
+        created_at_ms: problem.created_at,
     }
 }
 
@@ -221,9 +217,9 @@ fn fix_of(fix: Fix) -> FixRecord {
                 base_revision: pair.base_revision,
                 revision: pair.revision,
                 stale: pair.stale,
-                before_url: media::url(&pair.before),
-                after_url: media::url(&pair.after),
-                diff_url: pair.diff.as_deref().map(media::url),
+                before_url: media::url(pair.before.as_str()),
+                after_url: media::url(pair.after.as_str()),
+                diff_url: pair.diff.as_ref().map(|id| media::url(id.as_str())),
             })
             .collect(),
         steps: fix
@@ -235,7 +231,11 @@ fn fix_of(fix: Fix) -> FixRecord {
                 title: step.step.title,
                 detail: step.step.detail,
                 verification: step.step.verification,
-                evidence_url: step.step.evidence.as_deref().map(media::url),
+                evidence_url: step
+                    .step
+                    .evidence
+                    .as_ref()
+                    .map(|id| media::url(id.as_str())),
             })
             .collect(),
         reviews: fix
@@ -245,10 +245,10 @@ fn fix_of(fix: Fix) -> FixRecord {
                 author: author(review.author),
                 action: review.outcome.as_str().to_owned(),
                 comment: review.comment,
-                created_at_ms: millis(review.created_at),
+                created_at_ms: review.created_at,
             })
             .collect(),
-        created_at_ms: millis(fix.created_at),
+        created_at_ms: fix.created_at,
     }
 }
 
@@ -257,7 +257,7 @@ fn fix_of(fix: Fix) -> FixRecord {
 /// # Errors
 ///
 /// The status of a failed call to the backend.
-pub async fn fixes(cx: &Cx, project: &str) -> PageResult<Vec<FixRecord>> {
+pub async fn fixes(cx: &Cx, project: &ProjectId) -> PageResult<Vec<FixRecord>> {
     let detailed = backend::fixes_detailed(cx, project)
         .await
         .as_ref()
@@ -275,7 +275,7 @@ pub async fn fixes(cx: &Cx, project: &str) -> PageResult<Vec<FixRecord>> {
 /// The status of a failed call to the backend.
 pub async fn problems(
     cx: &Cx,
-    project: &str,
+    project: &ProjectId,
     assets: &[AssetOption],
     fixes: &[FixRecord],
 ) -> PageResult<Vec<Problem>> {
@@ -283,7 +283,7 @@ pub async fn problems(
         .await
         .as_ref()
         .map_err(|e| *e)?;
-    let mut linked: BTreeMap<&String, &String> = BTreeMap::new();
+    let mut linked: BTreeMap<&ProblemId, &FixId> = BTreeMap::new();
     for fix in fixes {
         for problem in &fix.problem_ids {
             linked.entry(problem).or_insert(&fix.id);
@@ -306,7 +306,7 @@ pub async fn problems(
 /// # Errors
 ///
 /// The status of a failed call to the backend.
-pub async fn design(cx: &Cx, project: &str) -> PageResult<Vec<DesignEntry>> {
+pub async fn design(cx: &Cx, project: &ProjectId) -> PageResult<Vec<DesignEntry>> {
     let mut entries = backend::design(cx, project).await.clone()?;
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
     Ok(entries)
@@ -326,8 +326,8 @@ mod tests {
 
     fn problem() -> ApiProblem {
         ApiProblem {
-            id: PROBLEM.to_owned(),
-            project_id: "demo".to_owned(),
+            id: rupicola_api::ProblemId::parse(PROBLEM).unwrap(),
+            project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Gap".to_owned(),
             status: ProblemStatus::NeedsReprocess,
             severity: Severity::Minor,
@@ -338,12 +338,15 @@ mod tests {
             diagnosis: String::new(),
             proposed_solution: String::new(),
             rules: vec![],
-            evidence: vec![ARTIFACT.to_owned(), OTHER_ARTIFACT.to_owned()],
+            evidence: vec![
+                rupicola_api::ArtifactId::parse(ARTIFACT).unwrap(),
+                rupicola_api::ArtifactId::parse(OTHER_ARTIFACT).unwrap(),
+            ],
             selections: vec![],
             comments: vec![],
             author: None,
-            created_at: SECOND_MS,
-            updated_at: SECOND_MS,
+            created_at: rupicola_api::TimestampMs::new(SECOND_MS),
+            updated_at: rupicola_api::TimestampMs::new(SECOND_MS),
         }
     }
 
@@ -362,11 +365,21 @@ mod tests {
             url: media::url(ARTIFACT),
             kind: "Recording",
         }];
-        let shaped = problem_of(problem(), &assets, Some(&FIX.to_owned()));
+        let shaped = problem_of(
+            problem(),
+            &assets,
+            Some(&rupicola_api::FixId::parse(FIX).unwrap()),
+        );
         assert_eq!(shaped.status, ProblemStatus::NeedsReprocess);
         assert_eq!(shaped.severity, Severity::Minor);
-        assert_eq!(shaped.linked_fix_id.as_deref(), Some(FIX));
-        assert_eq!(shaped.created_at_ms, 1_000);
+        assert_eq!(
+            shaped
+                .linked_fix_id
+                .as_ref()
+                .map(rupicola_api::FixId::as_str),
+            Some(FIX)
+        );
+        assert_eq!(shaped.created_at_ms, rupicola_api::TimestampMs::new(1_000));
         let [known, unknown] = shaped.evidence_assets.as_slice() else {
             panic!("two pieces of evidence expected");
         };
@@ -378,13 +391,13 @@ mod tests {
     #[test]
     fn a_fix_links_its_files_by_media_url_and_numbers_its_steps() {
         let fix = Fix {
-            id: FIX.to_owned(),
-            project_id: "demo".to_owned(),
+            id: rupicola_api::FixId::parse(FIX).unwrap(),
+            project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
             title: "Close the gap".to_owned(),
             summary: String::new(),
             git_ref: None,
             status: FixStatus::Approved,
-            problems: vec![PROBLEM.to_owned()],
+            problems: vec![rupicola_api::ProblemId::parse(PROBLEM).unwrap()],
             tactics: vec![],
             files: vec![],
             comparisons: vec![Comparison {
@@ -392,11 +405,15 @@ mod tests {
                 route: String::new(),
                 viewport: String::new(),
                 theme: String::new(),
-                before: ARTIFACT.to_owned(),
-                after: OTHER_ARTIFACT.to_owned(),
+                before: rupicola_api::ArtifactId::parse(ARTIFACT).unwrap(),
+                after: rupicola_api::ArtifactId::parse(OTHER_ARTIFACT).unwrap(),
                 diff: None,
                 changed_ratio: None,
-                ..Comparison::default()
+                view: rupicola_api::ComparisonView::default(),
+                base_revision: String::new(),
+                revision: String::new(),
+                applied_fixes: Vec::new(),
+                stale: false,
             }],
             selections: vec![],
             steps: vec![Step {
@@ -404,20 +421,20 @@ mod tests {
                     title: "Edit".to_owned(),
                     detail: String::new(),
                     verification: String::new(),
-                    evidence: Some(ARTIFACT.to_owned()),
+                    evidence: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
                 },
-                created_at: SECOND_MS,
+                created_at: rupicola_api::TimestampMs::new(SECOND_MS),
             }],
             reviews: vec![Review {
-                author: Some("ada".to_owned()),
+                author: Some(rupicola_api::Handle::from("ada")),
                 outcome: FixStatus::Approved,
                 comment: "ok".to_owned(),
-                created_at: SECOND_MS,
+                created_at: rupicola_api::TimestampMs::new(SECOND_MS),
             }],
             mismatch_override_reason: None,
             author: None,
-            created_at: SECOND_MS,
-            updated_at: SECOND_MS,
+            created_at: rupicola_api::TimestampMs::new(SECOND_MS),
+            updated_at: rupicola_api::TimestampMs::new(SECOND_MS),
         };
         let shaped = fix_of(fix);
         assert_eq!(shaped.status, FixStatus::Approved);

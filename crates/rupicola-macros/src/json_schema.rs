@@ -234,14 +234,19 @@ pub fn build_object_schema<'a>(
     }})
 }
 
+/// A one-field tuple struct is transparent: only the inner field's own docs and
+/// `#[schema(...)]` apply, so wrapping a primitive never changes a published schema.
 fn expand_struct(fields: &Fields) -> syn::Result<TokenStream2> {
-    let Fields::Named(named) = fields else {
-        return Err(syn::Error::new_spanned(
+    match fields {
+        Fields::Named(named) => build_object_schema(&named.named, false),
+        Fields::Unnamed(unnamed) if unnamed.unnamed.len() == 1 => {
+            field_schema_tokens(&unnamed.unnamed[0])
+        }
+        _ => Err(syn::Error::new_spanned(
             fields,
-            "JsonSchema only supports structs with named fields",
-        ));
-    };
-    build_object_schema(&named.named, false)
+            "JsonSchema only supports named-field structs and one-field tuple structs",
+        )),
+    }
 }
 
 fn expand_enum(input: &DeriveInput, data: &syn::DataEnum) -> syn::Result<TokenStream2> {

@@ -131,6 +131,14 @@ async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod graph_tests;
 
+/// Reads a stored column into the type that holds its invariant.
+pub fn stored<T>(column: Option<String>) -> Result<Option<T>, crate::domain::ApiError>
+where
+    T: TryFrom<String, Error = rupicola_api::InvalidValue>,
+{
+    column.map(T::try_from).transpose().map_err(corrupt)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

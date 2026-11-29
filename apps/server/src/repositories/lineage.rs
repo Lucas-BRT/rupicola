@@ -1,7 +1,10 @@
 //! The `capture_parents` and `capture_parent_events` tables, and the graph they make.
 
 use crate::domain::{ApiError, lineage::Contents};
-use rupicola_api::{LineageEvent, LineageLink, LineageNode, ParentEdge, record::ParentRef};
+use rupicola_api::{
+    CaptureId, Handle, LineageEvent, LineageLink, LineageNode, ParentEdge, ProjectId, TimestampMs,
+    record::ParentRef,
+};
 use sqlx::{SqliteConnection, SqliteExecutor};
 
 /// The error the database raises when an edge would close a loop.
@@ -10,18 +13,21 @@ const CYCLE_ERROR: &str = "capture lineage cycle";
 /// A row of a lineage graph's nodes.
 #[derive(sqlx::FromRow)]
 struct NodeRow {
-    id: String,
+    #[sqlx(try_from = "String")]
+    id: CaptureId,
     scenario: String,
     series: Option<String>,
-    created_at: i64,
+    created_at: TimestampMs,
     deleted: bool,
 }
 
 /// A `capture_parents` row seen from the child.
 #[derive(sqlx::FromRow)]
 struct LinkRow {
-    capture_id: String,
-    parent_id: String,
+    #[sqlx(try_from = "String")]
+    capture_id: CaptureId,
+    #[sqlx(try_from = "String")]
+    parent_id: CaptureId,
     kind: String,
     origin: String,
 }
@@ -30,11 +36,11 @@ struct LinkRow {
 #[derive(sqlx::FromRow)]
 struct EventRow {
     generation: i64,
-    actor: String,
+    actor: Handle,
     reason: String,
     before: String,
     after: String,
-    created_at: i64,
+    created_at: TimestampMs,
 }
 
 /// A path and digest, or a facet key and value.
@@ -47,14 +53,16 @@ struct Pair {
 /// A capture and the project it belongs to.
 #[derive(sqlx::FromRow)]
 pub struct Owner {
-    pub id: String,
-    pub project_id: String,
+    #[sqlx(try_from = "String")]
+    pub id: CaptureId,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
 }
 
 /// The captures within `depth` steps of `capture`, up and down.
 pub async fn reach(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     depth: u32,
 ) -> sqlx::Result<Vec<String>> {
     sqlx::query_scalar(
@@ -126,7 +134,7 @@ pub async fn links(
 }
 
 /// The files of a capture by path, and its environment facets by key.
-pub async fn contents(db: &sqlx::SqlitePool, capture: &str) -> sqlx::Result<Contents> {
+pub async fn contents(db: &sqlx::SqlitePool, capture: &CaptureId) -> sqlx::Result<Contents> {
     let files: Vec<Pair> =
         sqlx::query_as("SELECT path AS key, sha256 AS value FROM artifacts WHERE capture_id = ?1")
             .bind(capture)
@@ -145,7 +153,11 @@ pub async fn contents(db: &sqlx::SqlitePool, capture: &str) -> sqlx::Result<Cont
 }
 
 /// The projects of two captures, removed or not.
-pub async fn owners(db: impl SqliteExecutor<'_>, a: &str, b: &str) -> sqlx::Result<Vec<Owner>> {
+pub async fn owners(
+    db: impl SqliteExecutor<'_>,
+    a: &CaptureId,
+    b: &CaptureId,
+) -> sqlx::Result<Vec<Owner>> {
     sqlx::query_as("SELECT id, project_id FROM captures WHERE id IN (?1, ?2)")
         .bind(a)
         .bind(b)
@@ -156,17 +168,19 @@ pub async fn owners(db: impl SqliteExecutor<'_>, a: &str, b: &str) -> sqlx::Resu
 /// The project of a live capture.
 pub async fn live_project(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
-) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
-        .bind(capture)
-        .fetch_optional(db)
-        .await
+    capture: &CaptureId,
+) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM captures WHERE id = ?1 AND deleted_at IS NULL")
+            .bind(capture)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 pub async fn parents(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<ParentEdge>, ApiError> {
     let rows: Vec<LinkRow> = sqlx::query_as(
         "SELECT capture_id, parent_id, kind, origin FROM capture_parents WHERE capture_id = ?1
@@ -186,7 +200,7 @@ pub async fn parents(
         .collect()
 }
 
-pub async fn generation(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::Result<i64> {
+pub async fn generation(db: impl SqliteExecutor<'_>, capture: &CaptureId) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT parents_generation FROM captures WHERE id = ?1")
         .bind(capture)
         .fetch_one(db)
@@ -195,7 +209,7 @@ pub async fn generation(db: impl SqliteExecutor<'_>, capture: &str) -> sqlx::Res
 
 pub async fn history(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
 ) -> Result<Vec<LineageEvent>, ApiError> {
     let rows: Vec<EventRow> = sqlx::query_as(
         "SELECT generation, actor, reason, before, after, created_at
@@ -222,7 +236,7 @@ pub async fn history(
 /// Moves the lineage to the next generation if it is still `generation`; `false` otherwise.
 pub async fn advance(
     db: impl SqliteExecutor<'_>,
-    capture: &str,
+    capture: &CaptureId,
     generation: i64,
 ) -> sqlx::Result<bool> {
     let moved = sqlx::query(
@@ -241,8 +255,8 @@ pub async fn advance(
 /// loop, after which nothing more is written and the caller must roll back.
 pub async fn replace(
     db: &mut SqliteConnection,
-    project: &str,
-    capture: &str,
+    project: &ProjectId,
+    capture: &CaptureId,
     parents: &[ParentRef],
 ) -> Result<Option<String>, ApiError> {
     sqlx::query("DELETE FROM capture_parents WHERE capture_id = ?1")
@@ -276,11 +290,11 @@ pub async fn replace(
 pub struct Event<'a> {
     pub capture: &'a str,
     pub generation: i64,
-    pub actor: &'a str,
+    pub actor: &'a Handle,
     pub reason: &'a str,
     pub before: &'a [ParentRef],
     pub after: &'a [ParentRef],
-    pub at: i64,
+    pub at: TimestampMs,
 }
 
 pub async fn insert_event(db: impl SqliteExecutor<'_>, event: &Event<'_>) -> Result<(), ApiError> {

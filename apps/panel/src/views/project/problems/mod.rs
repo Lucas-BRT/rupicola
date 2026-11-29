@@ -327,7 +327,7 @@ async fn problem_card(cx: &Cx, item: &Problem, base: &str) -> Result<impl View> 
         (e, c) => format!("{e} evidence · {c} comments"),
     };
     Ok(view! {
-        <article class="surface problem-card problem-card-compact" id=(format!("problem-{}", item.id)) data-problem-card=(&item.id)>
+        <article class="surface problem-card problem-card-compact" id=(format!("problem-{}", item.id)) data-problem-card=(item.id.as_str())>
             <header class="propose-head">
                 <div>
                     <div class="propose-badges">

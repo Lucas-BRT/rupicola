@@ -10,15 +10,15 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::{
-    Document, DocumentEdit, Role, SystemAction, SystemActionForm, SystemList, SystemPhase,
-    SystemVersion,
+    Document, DocumentEdit, Handle, ProjectId, Role, SystemAction, SystemActionForm, SystemList,
+    SystemPhase, SystemVersion,
 };
 
 /// Lists all design system versions of `project` and which one is adopted.
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<SystemList, ApiError> {
     require_reader(state, principal, project).await?;
     Ok(SystemList {
@@ -31,7 +31,7 @@ pub async fn list(
 pub async fn get(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
 ) -> Result<SystemVersion, ApiError> {
     require_reader(state, principal, project).await?;
@@ -45,7 +45,7 @@ pub async fn get(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<SystemVersion, ApiError> {
     require(state, principal, project, Role::Owner).await?;
     let actor = principal.actor();
@@ -55,11 +55,11 @@ pub async fn create(
         Some(id) => design_systems::read(&mut *tx, project, id).await?.document,
         None => Document::default(),
     };
-    let draft = Stored::draft(active.clone(), actor.to_owned(), document);
+    let draft = Stored::draft(active.clone(), actor.into(), document);
     design_systems::insert(&mut *tx, project, &draft).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         actor,
         &format!("Created design system draft {}", draft.id),
     )
@@ -72,7 +72,7 @@ pub async fn create(
 pub async fn edit(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
     form: DocumentEdit,
 ) -> Result<SystemVersion, ApiError> {
@@ -92,7 +92,7 @@ pub async fn edit(
     design_systems::save(&mut *tx, project, &version).await?;
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Edited design system draft {id}"),
     )
@@ -109,12 +109,12 @@ pub async fn edit(
 pub async fn act(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     id: &str,
     form: &SystemActionForm,
 ) -> Result<SystemVersion, ApiError> {
     require(state, principal, project, Role::Owner).await?;
-    let actor = principal.actor();
+    let actor = Handle::from(principal.actor());
     let mut tx = state.db.begin().await?;
     let mut version = design_systems::read(&mut *tx, project, id).await?;
     if version.generation != form.generation {
@@ -138,7 +138,7 @@ pub async fn act(
             (version.id, format!("Submitted design system {id}"))
         }
         SystemAction::Variation => {
-            let new = Stored::draft(Some(version.id), actor.to_owned(), version.document);
+            let new = Stored::draft(Some(version.id), actor.clone(), version.document);
             design_systems::insert(&mut *tx, project, &new).await?;
             let new_id = new.id;
             (new_id, format!("Created design system variation from {id}"))
@@ -153,18 +153,18 @@ pub async fn act(
                 if version.notes.len() >= MAX_NOTES {
                     return Err(ApiError::invalid("the version has too many notes"));
                 }
-                version.note(actor, "adopt", "document", String::new());
+                version.note(&actor, "adopt", "document", String::new());
                 design_systems::adopt(&mut tx, project, &version).await?;
             }
             (version.id, format!("Adopted design system {id}"))
         }
         SystemAction::Comment | SystemAction::Approve | SystemAction::Changes => {
-            version.review(actor, form)?;
+            version.review(&actor, form)?;
             design_systems::save(&mut *tx, project, &version).await?;
             (version.id, format!("Reviewed design system {id}"))
         }
     };
-    audit::record(&mut *tx, Some(project), actor, &event).await?;
+    audit::record(&mut *tx, Some(project.as_str()), actor.as_str(), &event).await?;
     let active = design_systems::adopted(&mut *tx, project).await?;
     let updated = design_systems::read(&mut *tx, project, &result_id)
         .await?

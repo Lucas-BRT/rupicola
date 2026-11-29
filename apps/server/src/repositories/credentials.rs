@@ -1,19 +1,22 @@
 //! Credentials other than sessions in the `tokens` table, and the `invites` table.
 
 use crate::{domain::ApiError, repositories::corrupt};
-use rupicola_api::{Credential, Invite, TokenKind};
+use rupicola_api::{
+    Credential, CredentialId, Handle, Invite, ProjectId, TimestampMs, TokenDigest, TokenKind,
+};
 use sqlx::SqliteExecutor;
 
 /// A `tokens` row, as shown to its owner.
 #[derive(sqlx::FromRow)]
 struct CredentialRow {
-    digest: String,
+    #[sqlx(try_from = "String")]
+    digest: CredentialId,
     kind: String,
     label: String,
     project_id: Option<String>,
-    created_at: i64,
-    expires_at: Option<i64>,
-    last_used_at: Option<i64>,
+    created_at: TimestampMs,
+    expires_at: Option<TimestampMs>,
+    last_used_at: Option<TimestampMs>,
 }
 
 impl CredentialRow {
@@ -22,7 +25,7 @@ impl CredentialRow {
             id: self.digest,
             kind: self.kind.parse().map_err(corrupt)?,
             label: self.label,
-            project_id: self.project_id,
+            project_id: super::stored(self.project_id)?,
             created_at: self.created_at,
             expires_at: self.expires_at,
             last_used_at: self.last_used_at,
@@ -33,10 +36,11 @@ impl CredentialRow {
 /// An `invites` row.
 #[derive(sqlx::FromRow)]
 struct InviteRow {
-    digest: String,
+    #[sqlx(try_from = "String")]
+    digest: CredentialId,
     role: String,
-    created_by: Option<String>,
-    expires_at: i64,
+    created_by: Option<Handle>,
+    expires_at: TimestampMs,
 }
 
 impl InviteRow {
@@ -53,14 +57,15 @@ impl InviteRow {
 /// What a consumed invitation grants.
 #[derive(sqlx::FromRow)]
 pub struct InviteGrant {
-    pub project_id: String,
+    #[sqlx(try_from = "String")]
+    pub project_id: ProjectId,
     pub role: String,
 }
 
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
     credential: &Credential,
-    handle: Option<&str>,
+    handle: Option<&Handle>,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO tokens (digest, kind, handle, project_id, label, created_at)
@@ -69,7 +74,7 @@ pub async fn insert(
     .bind(&credential.id)
     .bind(credential.kind.as_str())
     .bind(handle)
-    .bind(&credential.project_id)
+    .bind(credential.project_id.as_ref().map(ProjectId::as_str))
     .bind(&credential.label)
     .bind(credential.created_at)
     .execute(db)
@@ -80,8 +85,8 @@ pub async fn insert(
 /// A person's live sessions and machine tokens, newest first.
 pub async fn of_person(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
-    now: i64,
+    handle: &Handle,
+    now: TimestampMs,
 ) -> Result<Vec<Credential>, ApiError> {
     let rows: Vec<CredentialRow> = sqlx::query_as(
         "SELECT digest, kind, label, project_id, created_at, expires_at, last_used_at
@@ -100,7 +105,7 @@ pub async fn of_person(
 /// A project's devices, newest first.
 pub async fn devices(
     db: impl SqliteExecutor<'_>,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Credential>, ApiError> {
     let rows: Vec<CredentialRow> = sqlx::query_as(
         "SELECT digest, kind, label, project_id, created_at, expires_at, last_used_at
@@ -118,8 +123,8 @@ pub async fn devices(
 /// Revokes one of a person's credentials, returning its label.
 pub async fn delete_of_person(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
-    handle: &str,
+    digest: &CredentialId,
+    handle: &Handle,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("DELETE FROM tokens WHERE digest = ?1 AND handle = ?2 RETURNING label")
         .bind(digest)
@@ -131,8 +136,8 @@ pub async fn delete_of_person(
 /// Revokes one of a project's devices, returning its label.
 pub async fn delete_device(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
-    project: &str,
+    digest: &CredentialId,
+    project: &ProjectId,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar(
         "DELETE FROM tokens WHERE digest = ?1 AND kind = ?2 AND project_id = ?3
@@ -148,7 +153,7 @@ pub async fn delete_device(
 pub async fn insert_invite(
     db: impl SqliteExecutor<'_>,
     invite: &Invite,
-    project: &str,
+    project: &ProjectId,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO invites (digest, project_id, role, created_by, expires_at)
@@ -167,8 +172,8 @@ pub async fn insert_invite(
 /// A project's pending invitations, the soonest to expire first.
 pub async fn invites(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    now: i64,
+    project: &ProjectId,
+    now: TimestampMs,
 ) -> Result<Vec<Invite>, ApiError> {
     let rows: Vec<InviteRow> = sqlx::query_as(
         "SELECT digest, role, created_by, expires_at FROM invites
@@ -184,8 +189,8 @@ pub async fn invites(
 /// Withdraws an invitation; `false` when there was none.
 pub async fn delete_invite(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
-    project: &str,
+    digest: &CredentialId,
+    project: &ProjectId,
 ) -> sqlx::Result<bool> {
     let removed = sqlx::query("DELETE FROM invites WHERE digest = ?1 AND project_id = ?2")
         .bind(digest)
@@ -199,8 +204,8 @@ pub async fn delete_invite(
 /// Consumes a live invitation, returning what it grants.
 pub async fn take_invite(
     db: impl SqliteExecutor<'_>,
-    digest: &str,
-    now: i64,
+    digest: &TokenDigest,
+    now: TimestampMs,
 ) -> sqlx::Result<Option<InviteGrant>> {
     sqlx::query_as(
         "DELETE FROM invites WHERE digest = ?1 AND expires_at > ?2

@@ -1,5 +1,6 @@
 //! `/projects/{id}/scenarios` handlers.
 
+use crate::http::extract::ApiJson;
 use crate::{
     domain::{ApiError, Principal},
     services::scenarios,
@@ -10,7 +11,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
+use rupicola_api::{ProjectId, Scenario, ScenarioSummary, ScenarioVersion};
 
 /// `POST /v1/projects/{id}/scenarios`: 201 for a definition the project has not had, 200 when
 /// the same one is pushed again.
@@ -18,8 +19,9 @@ pub async fn put(
     State(state): State<Shared>,
     principal: Principal,
     Path(project): Path<String>,
-    Json(scenario): Json<Scenario>,
+    ApiJson(scenario): ApiJson<Scenario>,
 ) -> Result<(StatusCode, Json<ScenarioVersion>), ApiError> {
+    let project = crate::http::extract::segment(&project)?;
     let (version, created) = scenarios::put(&state, &principal, &project, &scenario).await?;
     let status = if created {
         StatusCode::CREATED
@@ -31,17 +33,17 @@ pub async fn put(
 
 handler!(
     /// `GET /v1/projects/{id}/scenarios`
-    list(project) -> Vec<ScenarioSummary> => scenarios::list
+    list(project: ProjectId) -> Vec<ScenarioSummary> => scenarios::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/scenarios/{name}`
-    latest(project, name) -> ScenarioVersion => scenarios::latest
+    latest(project: ProjectId, name) -> ScenarioVersion => scenarios::latest
 );
 
 handler!(
     /// `GET /v1/projects/{id}/scenarios/{name}/{hash}`
-    version(project, name, hash) -> ScenarioVersion => scenarios::version
+    version(project: ProjectId, name, hash) -> ScenarioVersion => scenarios::version
 );
 
 #[cfg(test)]

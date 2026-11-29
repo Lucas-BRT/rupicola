@@ -3,7 +3,7 @@ use crate::{
     domain::ApiError,
     repositories::{MAX_LIST_ITEMS, push_in, selections},
 };
-use rupicola_api::{Fix, FixSelection, Review, Step};
+use rupicola_api::{Fix, FixId, FixSelection, ProblemId, ProjectId, Review, SelectionId, Step};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -44,7 +44,8 @@ struct KeyedReviewRow {
 #[derive(sqlx::FromRow)]
 struct KeyedFixSelectionRow {
     fix_id: String,
-    selection_id: String,
+    #[sqlx(try_from = "String")]
+    selection_id: SelectionId,
     role: String,
 }
 
@@ -76,7 +77,7 @@ async fn batch_fix_selections(
     push_in(&mut qb, ids);
     qb.push(" ORDER BY fix_id, position");
     let sel_rows: Vec<KeyedFixSelectionRow> = qb.build_query_as().fetch_all(db).await?;
-    let mut links_by_id: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut links_by_id: HashMap<String, Vec<(SelectionId, String)>> = HashMap::new();
     let mut unique_sel_ids = HashSet::new();
     let mut all_sel_ids = Vec::new();
     for item in sel_rows {
@@ -88,7 +89,8 @@ async fn batch_fix_selections(
             .or_default()
             .push((item.selection_id, item.role));
     }
-    let selections_by_id: HashMap<String, rupicola_api::Selection> = if all_sel_ids.is_empty() {
+    let selections_by_id: HashMap<SelectionId, rupicola_api::Selection> = if all_sel_ids.is_empty()
+    {
         HashMap::new()
     } else {
         selections::load(db, &all_sel_ids)
@@ -134,7 +136,8 @@ async fn batch_comparisons(
 }
 
 /// Lists every fix of `project` in full, newest first, in bounded batch queries.
-pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, ApiError> {
+#[expect(clippy::too_many_lines, reason = "one flat sequence of steps")]
+pub async fn list_details(db: &SqlitePool, project: &ProjectId) -> Result<Vec<Fix>, ApiError> {
     let fix_rows: Vec<KeyedFixRow> = sqlx::query_as(
         "SELECT id, project_id, title, summary, git_ref, status, mismatch_override_reason, author, created_at, updated_at
          FROM fixes WHERE project_id = ?1 ORDER BY updated_at DESC, id DESC LIMIT ?2",
@@ -202,6 +205,7 @@ pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, Ap
     for keyed in fix_rows {
         let id = keyed.id;
         let row = keyed.row;
+        let fix_id = FixId::try_from(id.clone()).map_err(crate::repositories::corrupt)?;
         let fix_selections = selections_by_fix.remove(&id).unwrap_or_default();
         let reviews = reviews_by_id
             .remove(&id)
@@ -210,18 +214,26 @@ pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, Ap
             .map(Review::try_from)
             .collect::<Result<Vec<_>, _>>()?;
         detailed.push(Fix {
-            id: id.clone(),
-            project_id: row.project_id,
+            id: fix_id.clone(),
+            project_id: row
+                .project_id
+                .try_into()
+                .map_err(crate::repositories::corrupt)?,
             title: row.title,
             summary: row.summary,
             git_ref: row.git_ref,
             status: row.status.parse().map_err(anyhow::Error::from)?,
-            problems: problems_by_id.remove(&id).unwrap_or_default(),
+            problems: problems_by_id
+                .remove(&id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|problem| ProblemId::try_from(problem).map_err(crate::repositories::corrupt))
+                .collect::<Result<_, _>>()?,
             tactics: tactics_by_id.remove(&id).unwrap_or_default(),
             files: files_by_id.remove(&id).unwrap_or_default(),
             comparisons: comparisons_of(
                 comparisons_by_id.remove(&id).unwrap_or_default(),
-                &id,
+                &fix_id,
                 &approved,
             )?,
             selections: fix_selections,
@@ -229,8 +241,8 @@ pub async fn list_details(db: &SqlitePool, project: &str) -> Result<Vec<Fix>, Ap
                 .remove(&id)
                 .unwrap_or_default()
                 .into_iter()
-                .map(Step::from)
-                .collect(),
+                .map(Step::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             reviews,
             mismatch_override_reason: row.mismatch_override_reason,
             author: row.author,

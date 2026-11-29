@@ -6,13 +6,12 @@ use crate::{
     Account, Deserialize, PageResult, Panel, StatusCode, auth,
     auth::Role,
     project::access_lists,
-    safe_name,
     views::credential::credential_slip,
     views::project::{Tab, settings::settings_tab},
 };
 use rupicola_api::{
     Credential, DEFAULT_ALLOW_AGENT_MISMATCH_OVERRIDE, DEFAULT_AUTO_RECAPTURE, DEFAULT_BASE_REF,
-    DeletionPolicy, LimitValue, NewCredential, NewInvite, PolicyView, RecaptureSettings,
+    DeletionPolicy, LimitValue, NewCredential, NewInvite, PolicyView, ProjectId, RecaptureSettings,
     RecaptureSettingsPatch, ScenarioSummary,
 };
 use topcoat::{
@@ -102,9 +101,6 @@ async fn change_access(cx: &Cx, Form(form): Form<ProjectAction>) -> Result<impl 
     let project = current_meta(cx).await.as_ref().map_err(|e| fail(*e))?;
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf).map_err(fail)?;
-    if !safe_name(&project.id) {
-        return Err(fail(StatusCode::NOT_FOUND));
-    }
     if project.role != Role::Owner {
         return Err(fail(StatusCode::FORBIDDEN));
     }
@@ -136,7 +132,7 @@ struct ProjectAction {
 async fn change_project_access(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
     form: &ProjectAction,
 ) -> PageResult<Option<String>> {
     let value = form.value.trim();
@@ -152,7 +148,7 @@ async fn change_project_access(
                 .create_invite(&account.session, id, &NewInvite { role, hours: None })
                 .await
                 .map_err(|e| auth::api_error(&e))?;
-            Ok(Some(issued.code))
+            Ok(Some(issued.code.into_inner()))
         }
         "revoke-member" => {
             api.remove_member(&account.session, id, value)
@@ -174,10 +170,11 @@ async fn change_project_access(
                 )
                 .await
                 .map_err(|e| auth::api_error(&e))?;
-            Ok(Some(issued.token))
+            Ok(Some(issued.token.into_inner()))
         }
         "revoke-device" => {
-            api.delete_device(&account.session, id, value)
+            let device = value.parse().map_err(|_| StatusCode::NOT_FOUND)?;
+            api.delete_device(&account.session, id, &device)
                 .await
                 .map_err(|e| auth::api_error(&e))?;
             Ok(None)
@@ -215,7 +212,7 @@ async fn change_project_access(
 async fn update_policy_or_limit(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
     form: &ProjectAction,
 ) -> PageResult<()> {
     let value = form.value.trim();
@@ -298,20 +295,24 @@ mod tests {
             .returning(|_, _, form| {
                 Ok(IssuedCredential {
                     credential: Credential {
-                        id: "dev-1".to_owned(),
+                        id: rupicola_api::TokenDigest::of("dev-1").credential_id(),
                         kind: rupicola_api::TokenKind::Device,
-                        project_id: Some("demo".to_owned()),
+                        project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                         label: form.label.clone(),
-                        created_at: 1,
+                        created_at: rupicola_api::TimestampMs::new(1),
                         last_used_at: None,
                         expires_at: None,
                     },
-                    token: "rpk_dev_abc".to_owned(),
+                    token: rupicola_api::SecretToken::from("rpk_dev_abc"),
                 })
             });
         api.expect_delete_device()
             .times(1)
-            .withf(|tok, proj, dev| tok == "sess-1" && proj == "demo" && dev == "dev-1")
+            .withf(|tok, proj, dev| {
+                tok == "sess-1"
+                    && proj == "demo"
+                    && *dev == rupicola_api::TokenDigest::of("dev-1").credential_id()
+            })
             .returning(|_, _, _| Ok(()));
         let panel = Panel::for_test(api);
         let acc = test_account();
@@ -320,7 +321,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("create-device", "  ", "")
             )
             .await,
@@ -329,7 +330,7 @@ mod tests {
         let secret = change_project_access(
             &panel,
             &acc,
-            "demo",
+            &"demo".parse().unwrap(),
             &action_form("create-device", "runner-1", ""),
         )
         .await
@@ -339,8 +340,14 @@ mod tests {
         let res = change_project_access(
             &panel,
             &acc,
-            "demo",
-            &action_form("revoke-device", "dev-1", ""),
+            &"demo".parse().unwrap(),
+            &action_form(
+                "revoke-device",
+                rupicola_api::TokenDigest::of("dev-1")
+                    .credential_id()
+                    .as_str(),
+                "",
+            ),
         )
         .await
         .unwrap();
@@ -391,7 +398,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("deletion-policy", "invalid", ""),
             )
             .await,
@@ -401,7 +408,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("deletion-policy", "forbid", ""),
             )
             .await,
@@ -411,7 +418,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("set-limit", "not-a-number", "max_blob_bytes"),
             )
             .await,
@@ -421,7 +428,7 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("set-limit", "2048", "max_blob_bytes"),
             )
             .await,
@@ -431,14 +438,20 @@ mod tests {
             change_project_access(
                 &panel,
                 &acc,
-                "demo",
+                &"demo".parse().unwrap(),
                 &action_form("reset-limit", "", "max_blob_bytes"),
             )
             .await,
             Ok(None)
         );
         assert_eq!(
-            change_project_access(&panel, &acc, "demo", &action_form("unknown", "", "")).await,
+            change_project_access(
+                &panel,
+                &acc,
+                &"demo".parse().unwrap(),
+                &action_form("unknown", "", "")
+            )
+            .await,
             Err(StatusCode::UNPROCESSABLE_ENTITY)
         );
     }

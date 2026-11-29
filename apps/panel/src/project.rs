@@ -1,10 +1,8 @@
 //! What every page of a project needs: who may see it, what it is called and which files its
 //! captures hold.
 
-use crate::{
-    Account, PageResult, Panel, Run, StatusCode, auth, auth::Role, backend, media, runs, safe_name,
-};
-use rupicola_api::Checkpoint;
+use crate::{Account, PageResult, Panel, Run, StatusCode, auth, auth::Role, backend, media, runs};
+use rupicola_api::{Checkpoint, ProjectId};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use topcoat::context::Cx;
@@ -69,7 +67,7 @@ impl Filter {
         let query = self.q.as_deref().unwrap_or("").trim().to_lowercase();
         self.project
             .as_deref()
-            .is_none_or(|p| p.is_empty() || p == run.project_id)
+            .is_none_or(|p| p.is_empty() || p == run.project_id.as_str())
             && match state {
                 "pending" => run.inspection == "pending" && run.status == "complete",
                 "blocked" => run.status == "blocked",
@@ -91,7 +89,7 @@ pub async fn visible_runs(cx: &Cx) -> PageResult<Vec<Run>> {
 pub async fn project_catalog(cx: &Cx) -> PageResult<BTreeMap<String, String>> {
     let mut projects = BTreeMap::new();
     for project in backend::projects(cx).await.as_ref().map_err(|e| *e)? {
-        projects.insert(project.id.clone(), project.label.clone());
+        projects.insert(project.id.as_str().to_owned(), project.label.clone());
     }
     Ok(projects)
 }
@@ -100,11 +98,9 @@ pub async fn project_catalog(cx: &Cx) -> PageResult<BTreeMap<String, String>> {
 pub async fn catalog(cx: &Cx, runs: &[Run]) -> PageResult<BTreeMap<String, String>> {
     let mut projects = project_catalog(cx).await?;
     for run in runs {
-        if safe_name(&run.project_id) {
-            projects
-                .entry(run.project_id.clone())
-                .or_insert_with(|| run.project.clone());
-        }
+        projects
+            .entry(run.project_id.as_str().to_owned())
+            .or_insert_with(|| run.project.clone());
     }
     Ok(projects)
 }
@@ -119,29 +115,29 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
         }
         for item in &capture.checkpoints {
             all_assets.push(AssetOption {
-                run_key: run.key.clone(),
+                run_key: run.key.as_str().to_owned(),
                 scenario: run.scenario.clone(),
                 name: item.id.clone(),
-                url: media::url(&item.artifact.id),
+                url: media::url(item.artifact.id.as_str()),
                 kind: "Screenshot",
             });
         }
         for clip in &capture.clips {
             if let Some(video) = &clip.video {
                 all_assets.push(AssetOption {
-                    run_key: run.key.clone(),
+                    run_key: run.key.as_str().to_owned(),
                     scenario: run.scenario.clone(),
                     name: clip.id.clone(),
-                    url: media::url(&video.id),
+                    url: media::url(video.id.as_str()),
                     kind: "Recording",
                 });
             }
             if let Some(sheet) = &clip.sheet {
                 all_assets.push(AssetOption {
-                    run_key: run.key.clone(),
+                    run_key: run.key.as_str().to_owned(),
                     scenario: run.scenario.clone(),
                     name: format!("{} · sheet", clip.id),
-                    url: media::url(&sheet.id),
+                    url: media::url(sheet.id.as_str()),
                     kind: "Contact sheet",
                 });
             }
@@ -152,7 +148,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
 
 /// Lightweight project metadata without loading its captures.
 pub struct ProjectMeta {
-    pub id: String,
+    pub id: ProjectId,
     pub label: String,
     pub base: String,
     pub role: Role,
@@ -165,10 +161,8 @@ impl ProjectMeta {
     ///
     /// 404 when the id is malformed or the account cannot see the project.
     pub async fn load(cx: &Cx, id: &str) -> PageResult<Self> {
-        if !safe_name(id) {
-            return Err(StatusCode::NOT_FOUND);
-        }
-        let role = auth::role_of(cx, id).await?;
+        let id = ProjectId::parse(id).map_err(|_| StatusCode::NOT_FOUND)?;
+        let role = auth::role_of(cx, &id).await?;
         let project = backend::projects(cx)
             .await
             .as_ref()
@@ -187,7 +181,7 @@ impl ProjectMeta {
 
 /// A project as its pages see it.
 pub struct Context {
-    pub id: String,
+    pub id: ProjectId,
     /// The project's own URL; its tabs hang below it.
     pub base: String,
     pub role: Role,
@@ -202,10 +196,8 @@ impl Context {
     ///
     /// 404 when the id is malformed or the account cannot see the project.
     pub async fn load(cx: &Cx, id: &str) -> PageResult<Self> {
-        if !safe_name(id) {
-            return Err(StatusCode::NOT_FOUND);
-        }
-        let role = auth::role_of(cx, id).await?;
+        let id = ProjectId::parse(id).map_err(|_| StatusCode::NOT_FOUND)?;
+        let role = auth::role_of(cx, &id).await?;
         let project = backend::projects(cx)
             .await
             .as_ref()
@@ -229,7 +221,7 @@ impl Context {
 
     /// The captured files this project's records can cite.
     pub fn assets(&self) -> Vec<AssetOption> {
-        assets(&self.related(), &self.id)
+        assets(&self.related(), self.id.as_str())
     }
 }
 
@@ -249,7 +241,7 @@ impl Proof {
                 let checkpoint = pick_hero_checkpoint(&run.capture.checkpoints)?;
                 Some(Self {
                     href: format!("/run/{}", run.key),
-                    image: media::url(&checkpoint.artifact.id),
+                    image: media::url(checkpoint.artifact.id.as_str()),
                     scenario: run.scenario.clone(),
                 })
             })
@@ -281,7 +273,7 @@ pub struct AccessItem {
 pub async fn access_lists(
     panel: &Panel,
     account: &Account,
-    id: &str,
+    id: &ProjectId,
 ) -> PageResult<(Vec<AccessItem>, Vec<AccessItem>)> {
     let members = panel
         .api
@@ -290,8 +282,8 @@ pub async fn access_lists(
         .map_err(|e| auth::api_error(&e))?
         .into_iter()
         .map(|member| AccessItem {
-            key: member.handle.clone(),
-            label: member.handle,
+            key: member.handle.as_str().to_owned(),
+            label: member.handle.into_inner(),
             detail: member.role.to_string(),
         })
         .collect();
@@ -304,7 +296,7 @@ pub async fn access_lists(
         .map(|event| AccessItem {
             key: event.occurred_at.to_string(),
             label: event.event,
-            detail: event.actor,
+            detail: event.actor.into_inner(),
         })
         .collect();
     Ok((members, audit))

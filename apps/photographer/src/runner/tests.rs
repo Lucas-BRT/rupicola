@@ -97,9 +97,9 @@ fn sample_job() -> Job {
         runner: Some("runner".to_owned()),
         error: None,
         captures: Vec::new(),
-        created_by: Some("ana".to_owned()),
-        created_at: 0,
-        started_at: Some(0),
+        created_by: Some(rupicola_api::Handle::from("ana")),
+        created_at: rupicola_api::TimestampMs::new(0),
+        started_at: Some(rupicola_api::TimestampMs::new(0)),
         finished_at: None,
         plan_spec: None,
         parent_capture_id: None,
@@ -108,23 +108,23 @@ fn sample_job() -> Job {
 
 fn sample_capture(id: &str) -> Capture {
     Capture {
-        id: id.to_owned(),
-        project_id: "demo".to_owned(),
+        id: rupicola_api::CaptureId::parse(id).unwrap(),
+        project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
         scenario: "home".to_owned(),
         revision: Some("abc".to_owned()),
         status: CaptureStatus::Complete,
         blocker: None,
         inspection: Inspection::Pending,
         environment: Environment::default(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         checkpoints: vec![Checkpoint {
             id: "full-page".to_owned(),
             artifact: Artifact {
-                id: "art-1".to_owned(),
+                id: rupicola_api::ArtifactId::parse("art-1").unwrap(),
                 path: "checkpoints/full-page.png".to_owned(),
                 mime: "image/png".to_owned(),
                 bytes: 8,
-                sha256: "b".repeat(64),
+                sha256: rupicola_api::Sha256Hex::parse("b".repeat(64)).unwrap(),
             },
         }],
         clips: Vec::new(),
@@ -171,7 +171,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
             hash: h.to_owned(),
             scenario: scenario.clone(),
             author: None,
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
         })
     });
     mock.expect_missing_blobs().returning(|_, _, q| {
@@ -198,11 +198,11 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
         .returning(|_, _, f: &NewFinding| {
             assert!(f.note.contains("non-deterministic"));
             Ok(rupicola_api::Finding {
-                id: "f1".to_owned(),
+                id: rupicola_api::FindingId::parse("f1").unwrap(),
                 note: f.note.clone(),
                 evidence_artifact_id: None,
                 author: None,
-                created_at: 0,
+                created_at: rupicola_api::TimestampMs::new(0),
             })
         });
     let progress_job = job.clone();
@@ -226,7 +226,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
     run_loop(
         &mock,
         "tok",
-        "demo",
+        &rupicola_api::ProjectId::parse("demo").unwrap(),
         &repo,
         &preview,
         &capturer,
@@ -258,7 +258,7 @@ async fn runner_stops_cleanly_when_cancelled_and_fails_on_error() {
             hash: h.to_owned(),
             scenario: scenario.clone(),
             author: None,
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
         })
     });
     let failed_job = Job {
@@ -279,7 +279,7 @@ async fn runner_stops_cleanly_when_cancelled_and_fails_on_error() {
     run_loop(
         &mock,
         "tok",
-        "demo",
+        &rupicola_api::ProjectId::parse("demo").unwrap(),
         &repo,
         &preview,
         &capturer,

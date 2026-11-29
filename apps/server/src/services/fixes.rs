@@ -17,9 +17,9 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::{
-    CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
-    FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemStatus, Role, SelectionItem,
-    SelectionMark, Step, TokenKind,
+    ArtifactId, CapturePlanSpec, ComparisonView, Fix, FixId, FixSelectionLink, FixSelectionRole,
+    FixStatus, FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemId, ProblemStatus,
+    ProjectId, Role, SelectionItem, SelectionMark, Step, TimestampMs, TokenKind,
 };
 use sqlx::SqliteConnection;
 use std::collections::BTreeSet;
@@ -28,9 +28,9 @@ use std::collections::BTreeSet;
 async fn fix_access(
     state: &AppState,
     principal: &Principal,
-    fix: &str,
+    fix: &FixId,
     role: Role,
-) -> Result<String, ApiError> {
+) -> Result<ProjectId, ApiError> {
     let project = fixes::project_of(&state.db, fix)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -46,10 +46,10 @@ async fn fix_access(
 /// distinct problem ids.
 async fn check_references<'a>(
     state: &AppState,
-    project: &str,
+    project: &ProjectId,
     form: &'a NewFix,
-) -> Result<BTreeSet<&'a str>, ApiError> {
-    let problems: BTreeSet<&str> = form.problems.iter().map(String::as_str).collect();
+) -> Result<BTreeSet<&'a ProblemId>, ApiError> {
+    let problems: BTreeSet<&ProblemId> = form.problems.iter().collect();
     for problem in &problems {
         if !fixes::problem_belongs(&state.db, problem, project).await? {
             return Err(ApiError::invalid(
@@ -78,8 +78,8 @@ async fn check_references<'a>(
 /// An anchor of proof at an artifact the caller already checked belongs to the project.
 async fn anchor(
     tx: &mut SqliteConnection,
-    project: &str,
-    artifact: &str,
+    project: &ProjectId,
+    artifact: &ArtifactId,
 ) -> Result<SelectionItem, ApiError> {
     let capture = fixes::capture_of_artifact(tx, project, artifact)
         .await?
@@ -99,7 +99,7 @@ async fn anchor(
 /// after and diff files as proof, then any selections it brings.
 async fn proofs(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
 ) -> Result<Vec<(FixSelectionRole, NewSelection)>, ApiError> {
     let mut before = Vec::new();
@@ -152,9 +152,9 @@ async fn proofs(
 async fn verify_comparison_parity(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
-    problems: &BTreeSet<&str>,
+    problems: &BTreeSet<&ProblemId>,
 ) -> Result<(), ApiError> {
     let has_override = form
         .mismatch_override_reason
@@ -178,7 +178,7 @@ async fn verify_comparison_parity(
         return Ok(());
     }
 
-    let prob_ids: Vec<&str> = problems.iter().copied().collect();
+    let prob_ids: Vec<&str> = problems.iter().map(|problem| problem.as_str()).collect();
     let prob_evidence = fixes::problem_evidence_plans(&state.db, &prob_ids).await?;
     let prob_captures: BTreeSet<&str> = prob_evidence.iter().map(|(c, _)| c.as_str()).collect();
     let prob_digests: BTreeSet<&str> = prob_evidence
@@ -244,25 +244,20 @@ async fn verify_comparison_parity(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewFix,
 ) -> Result<Fix, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     validate(form)?;
     let problems = check_references(state, project, form).await?;
     verify_comparison_parity(state, principal, project, form, &problems).await?;
-    let id = uuid::Uuid::now_v7().to_string();
+    let id: FixId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
     let now = now_ms();
     let mut tx = state.db.begin().await?;
-    fixes::insert(
-        &mut tx,
-        &id,
-        project,
-        form,
-        principal.handle.as_deref(),
-        now,
-    )
-    .await?;
+    fixes::insert(&mut tx, &id, project, form, principal.handle.as_ref(), now).await?;
     for problem in &problems {
         fixes::link_problem(&mut tx, &id, problem).await?;
         fixes::set_problem_status(&mut tx, problem, ProblemStatus::InProgress, now).await?;
@@ -273,13 +268,13 @@ pub async fn create(
         .into_iter()
         .enumerate()
     {
-        let selection = keep(&mut tx, project, principal.handle.as_deref(), &proof).await?;
+        let selection = keep(&mut tx, project, principal.handle.as_ref(), &proof).await?;
         let position = i64::try_from(position).map_err(anyhow::Error::from)?;
-        fixes::cite(&mut tx, project, &id, &selection, role, position).await?;
+        fixes::cite(&mut tx, project, &id, selection.as_str(), role, position).await?;
     }
     audit::record(
         &mut *tx,
-        Some(project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Filed fix {}", form.title.trim()),
     )
@@ -292,7 +287,7 @@ pub async fn create(
 pub async fn list(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<FixSummary>, ApiError> {
     require_reader(state, principal, project).await?;
     fixes::list(&state.db, project).await
@@ -302,14 +297,14 @@ pub async fn list(
 pub async fn list_details(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Vec<Fix>, ApiError> {
     require_reader(state, principal, project).await?;
     fixes::list_details(&state.db, project).await
 }
 
 /// Loads one fix after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Fix, ApiError> {
+pub async fn get(state: &AppState, principal: &Principal, id: &FixId) -> Result<Fix, ApiError> {
     fix_access(state, principal, id, Role::Reader).await?;
     fixes::load(&state.db, id).await
 }
@@ -318,7 +313,7 @@ pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Fi
 pub async fn add_step(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     step: NewStep,
 ) -> Result<Step, ApiError> {
     let project = fixes::project_of(&state.db, id)
@@ -344,7 +339,7 @@ pub async fn add_step(
 pub async fn review(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     form: &NewReview,
 ) -> Result<Fix, ApiError> {
     let project = fix_access(state, principal, id, Role::Reviewer).await?;
@@ -354,7 +349,7 @@ pub async fn review(
     let problems = fixes::apply_review(
         &mut tx,
         id,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         form.outcome,
         &form.comment,
         now,
@@ -367,7 +362,7 @@ pub async fn review(
     }
     audit::record(
         &mut *tx,
-        Some(&project),
+        Some(project.as_str()),
         principal.actor(),
         &format!("Reviewed fix {id}: {}", form.outcome),
     )
@@ -376,7 +371,7 @@ pub async fn review(
     if form.outcome == FixStatus::Approved
         && settings::auto_recapture_enabled(state, &project).await?
     {
-        enqueue_integrated_recaptures(state, principal, &project, id, now).await?;
+        enqueue_integrated_recaptures(state, principal, &project, id.as_str(), now).await?;
     }
     fixes::load(&state.db, id).await
 }
@@ -384,9 +379,9 @@ pub async fn review(
 async fn enqueue_integrated_recaptures(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     approved_fix_id: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     let pending = fixes::pending_with_refs(&state.db, project, approved_fix_id).await?;
     if pending.is_empty() {
@@ -425,7 +420,7 @@ async fn enqueue_integrated_recaptures(
                 fix: Some(&pending_id),
                 trees: &trees,
                 cells_total: u32::try_from(cells).map_err(anyhow::Error::from)?,
-                created_by: principal.handle.as_deref(),
+                created_by: principal.handle.as_ref(),
                 now,
                 plan_spec: None,
                 parent_capture_id: None,
@@ -440,16 +435,12 @@ async fn enqueue_integrated_recaptures(
 pub async fn cite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     selection: &str,
     link: &FixSelectionLink,
 ) -> Result<Fix, ApiError> {
     let project = fix_access(state, principal, id, Role::Reviewer).await?;
-    if selections::project_of(&state.db, selection)
-        .await?
-        .as_deref()
-        != Some(project.as_str())
-    {
+    if selections::project_of(&state.db, selection).await?.as_ref() != Some(&project) {
         return Err(ApiError::NotFound);
     }
     let mut tx = state.db.begin().await?;
@@ -463,7 +454,7 @@ pub async fn cite_selection(
 pub async fn uncite_selection(
     state: &AppState,
     principal: &Principal,
-    id: &str,
+    id: &FixId,
     selection: &str,
 ) -> Result<Fix, ApiError> {
     fix_access(state, principal, id, Role::Reviewer).await?;

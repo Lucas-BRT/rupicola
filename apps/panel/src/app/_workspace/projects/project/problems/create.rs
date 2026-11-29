@@ -2,7 +2,8 @@
 
 use crate::app::_workspace::projects::project::project as project_param;
 use crate::app::{account, panel, respond};
-use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect, safe_name};
+use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect};
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -40,9 +41,7 @@ pub async fn create_problem_action(
     form: CreateProblemForm,
 ) -> PageResult<Response> {
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id: ProjectId = project_id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
     let title = form.title.trim();
     let diagnosis = form.diagnosis.trim();
     let solution = form.solution.trim();
@@ -83,7 +82,11 @@ pub async fn create_problem_action(
         diagnosis: diagnosis.into(),
         proposed_solution: solution.into(),
         rules,
-        evidence,
+        evidence: evidence
+            .into_iter()
+            .map(rupicola_api::ArtifactId::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
         selections: Vec::new(),
     };
     panel

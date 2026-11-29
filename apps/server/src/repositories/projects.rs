@@ -1,16 +1,17 @@
 //! The `projects` and `members` tables.
 
 use crate::{domain::ApiError, repositories::corrupt};
-use rupicola_api::{Member, Project, Role};
+use rupicola_api::{Handle, Member, Project, ProjectId, Role, TimestampMs};
 use sqlx::SqliteExecutor;
 
 /// A `projects` row with the caller's role in it, if any.
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
 #[row(try_into = Project)]
 struct ProjectRow {
+    #[row(try_from)]
     id: String,
     label: String,
-    created_at: i64,
+    created_at: TimestampMs,
     #[row(opt_parse)]
     role: Option<String>,
 }
@@ -19,13 +20,13 @@ struct ProjectRow {
 #[derive(sqlx::FromRow)]
 pub struct ProjectHead {
     pub label: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 /// A `members` row.
 #[derive(sqlx::FromRow)]
 struct MemberRow {
-    handle: String,
+    handle: Handle,
     role: String,
 }
 
@@ -38,7 +39,7 @@ impl MemberRow {
     }
 }
 
-pub async fn exists(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<bool> {
+pub async fn exists(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<bool> {
     let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM projects WHERE id = ?1")
         .bind(id)
         .fetch_optional(db)
@@ -46,7 +47,7 @@ pub async fn exists(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<bool>
     Ok(found.is_some())
 }
 
-pub async fn head(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<ProjectHead> {
+pub async fn head(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<ProjectHead> {
     sqlx::query_as("SELECT label, created_at FROM projects WHERE id = ?1")
         .bind(id)
         .fetch_one(db)
@@ -56,11 +57,11 @@ pub async fn head(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<Project
 /// The one project a device token belongs to.
 pub async fn of_device(
     db: impl SqliteExecutor<'_>,
-    project: Option<&str>,
+    project: Option<&ProjectId>,
 ) -> Result<Vec<Project>, ApiError> {
     let rows: Vec<ProjectRow> =
         sqlx::query_as("SELECT id, label, created_at, NULL AS role FROM projects WHERE id = ?1")
-            .bind(project)
+            .bind(project.map(ProjectId::as_str))
             .fetch_all(db)
             .await?;
     rows.into_iter().map(Project::try_from).collect()
@@ -79,7 +80,7 @@ pub async fn all_owned(db: impl SqliteExecutor<'_>) -> Result<Vec<Project>, ApiE
 /// The projects `handle` is a member of, with their role.
 pub async fn of_member(
     db: impl SqliteExecutor<'_>,
-    handle: Option<&str>,
+    handle: Option<&Handle>,
 ) -> Result<Vec<Project>, ApiError> {
     let rows: Vec<ProjectRow> = sqlx::query_as(
         "SELECT p.id, p.label, p.created_at, m.role AS role FROM projects p
@@ -95,9 +96,9 @@ pub async fn of_member(
 /// Inserts a project; `false` when the id is taken.
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
-    id: &str,
+    id: &ProjectId,
     label: &str,
-    created_at: i64,
+    created_at: TimestampMs,
 ) -> sqlx::Result<bool> {
     let inserted = sqlx::query(
         "INSERT INTO projects (id, label, created_at) VALUES (?1, ?2, ?3)
@@ -112,7 +113,7 @@ pub async fn insert(
     Ok(inserted > 0)
 }
 
-pub async fn rename(db: impl SqliteExecutor<'_>, id: &str, label: &str) -> sqlx::Result<()> {
+pub async fn rename(db: impl SqliteExecutor<'_>, id: &ProjectId, label: &str) -> sqlx::Result<()> {
     sqlx::query("UPDATE projects SET label = ?1 WHERE id = ?2")
         .bind(label)
         .bind(id)
@@ -121,7 +122,7 @@ pub async fn rename(db: impl SqliteExecutor<'_>, id: &str, label: &str) -> sqlx:
         .map(drop)
 }
 
-pub async fn delete(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<()> {
+pub async fn delete(db: impl SqliteExecutor<'_>, id: &ProjectId) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM projects WHERE id = ?1")
         .bind(id)
         .execute(db)
@@ -132,8 +133,8 @@ pub async fn delete(db: impl SqliteExecutor<'_>, id: &str) -> sqlx::Result<()> {
 /// The stored role of `handle` in `project`, as text.
 pub async fn role(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    handle: Option<&str>,
+    project: &ProjectId,
+    handle: Option<&Handle>,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("SELECT role FROM members WHERE project_id = ?1 AND handle = ?2")
         .bind(project)
@@ -142,7 +143,10 @@ pub async fn role(
         .await
 }
 
-pub async fn members(db: impl SqliteExecutor<'_>, project: &str) -> Result<Vec<Member>, ApiError> {
+pub async fn members(
+    db: impl SqliteExecutor<'_>,
+    project: &ProjectId,
+) -> Result<Vec<Member>, ApiError> {
     let rows: Vec<MemberRow> =
         sqlx::query_as("SELECT handle, role FROM members WHERE project_id = ?1 ORDER BY handle")
             .bind(project)
@@ -153,8 +157,8 @@ pub async fn members(db: impl SqliteExecutor<'_>, project: &str) -> Result<Vec<M
 
 pub async fn put_member(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    handle: &str,
+    project: &ProjectId,
+    handle: &Handle,
     role: Role,
 ) -> sqlx::Result<()> {
     sqlx::query(
@@ -172,8 +176,8 @@ pub async fn put_member(
 /// Removes a member; `false` when they were not one.
 pub async fn delete_member(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    handle: &str,
+    project: &ProjectId,
+    handle: &Handle,
 ) -> sqlx::Result<bool> {
     let removed = sqlx::query("DELETE FROM members WHERE project_id = ?1 AND handle = ?2")
         .bind(project)
@@ -187,8 +191,8 @@ pub async fn delete_member(
 /// Owners of `project` other than `handle`.
 pub async fn other_owners(
     db: impl SqliteExecutor<'_>,
-    project: &str,
-    handle: &str,
+    project: &ProjectId,
+    handle: &Handle,
 ) -> sqlx::Result<i64> {
     sqlx::query_scalar(
         "SELECT count(*) FROM members WHERE project_id = ?1 AND role = 'owner' AND handle <> ?2",

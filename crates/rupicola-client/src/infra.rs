@@ -3,7 +3,7 @@
 
 use crate::{McpReply, Result};
 use async_trait::async_trait;
-use rupicola_api::{BlobTransferOps, MissingQuery};
+use rupicola_api::{BlobTransferOps, MissingQuery, ProjectId, Sha256Hex};
 use std::collections::BTreeSet;
 
 /// Stored server address and bearer token for a Rupicola client.
@@ -50,8 +50,8 @@ pub trait McpTransport: Send + Sync {
 /// Propagates any backend failure from `missing_blobs` or `upload_project_blob`.
 pub async fn upload_missing_blobs<T>(
     client: &T,
-    project: &str,
-    blobs: Vec<(String, Vec<u8>)>,
+    project: &ProjectId,
+    blobs: Vec<(Sha256Hex, Vec<u8>)>,
 ) -> std::result::Result<usize, T::Error>
 where
     T: BlobTransferOps + ?Sized,
@@ -59,7 +59,7 @@ where
     if blobs.is_empty() {
         return Ok(0);
     }
-    let hashes: Vec<String> = blobs
+    let hashes: Vec<Sha256Hex> = blobs
         .iter()
         .map(|(sha, _)| sha.clone())
         .collect::<BTreeSet<_>>()
@@ -68,7 +68,7 @@ where
     let missing = client
         .missing_blobs(project, &MissingQuery { sha256: hashes })
         .await?;
-    let needed: BTreeSet<String> = missing.missing.into_iter().collect();
+    let needed: BTreeSet<Sha256Hex> = missing.missing.into_iter().collect();
     let mut uploaded = BTreeSet::new();
     for (sha, data) in blobs {
         if needed.contains(&sha) && uploaded.insert(sha.clone()) {
@@ -89,10 +89,14 @@ mod tests {
         let mut mock = MockApi::new();
         mock.expect_missing_blobs()
             .times(1)
-            .withf(|tok, proj, q| tok == "tok" && proj == "demo" && q.sha256 == vec!["aaa", "bbb"])
+            .withf(|tok, proj, q| {
+                let mut asked = [b"aaa", b"bbb"].map(|data| rupicola_api::Sha256Hex::of(data));
+                asked.sort();
+                tok == "tok" && proj == "demo" && q.sha256 == asked
+            })
             .returning(|_, _, _| {
                 Ok(Missing {
-                    missing: vec!["bbb".to_owned()],
+                    missing: vec![rupicola_api::Sha256Hex::of(b"bbb")],
                     limits: rupicola_api::Limits {
                         max_blob_bytes: 1024,
                         max_image_bytes: 1024,
@@ -108,18 +112,21 @@ mod tests {
         mock.expect_upload_project_blob()
             .times(1)
             .withf(|tok, proj, sha, data| {
-                tok == "tok" && proj == "demo" && sha == "bbb" && data == b"two"
+                tok == "tok"
+                    && proj == "demo"
+                    && *sha == rupicola_api::Sha256Hex::of(b"bbb")
+                    && data == b"two"
             })
             .returning(|_, _, _, _| Ok(()));
 
         let client = WorkspaceClient::new(mock, "tok");
         let count = upload_missing_blobs(
             &client,
-            "demo",
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
             vec![
-                ("aaa".to_owned(), b"one".to_vec()),
-                ("bbb".to_owned(), b"two".to_vec()),
-                ("bbb".to_owned(), b"two".to_vec()),
+                (rupicola_api::Sha256Hex::of(b"aaa"), b"one".to_vec()),
+                (rupicola_api::Sha256Hex::of(b"bbb"), b"two".to_vec()),
+                (rupicola_api::Sha256Hex::of(b"bbb"), b"two".to_vec()),
             ],
         )
         .await
@@ -130,9 +137,13 @@ mod tests {
     #[tokio::test]
     async fn upload_missing_blobs_noop_when_empty() {
         let client = WorkspaceClient::new(MockApi::new(), "tok");
-        let count = upload_missing_blobs(&client, "demo", Vec::new())
-            .await
-            .unwrap();
+        let count = upload_missing_blobs(
+            &client,
+            &rupicola_api::ProjectId::parse("demo").unwrap(),
+            Vec::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(count, 0);
     }
 }

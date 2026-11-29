@@ -5,7 +5,7 @@ use crate::{
     repositories::projects,
     state::AppState,
 };
-use rupicola_api::{Role, TokenKind};
+use rupicola_api::{ProjectId, Role, TokenKind};
 
 /// Resolves the caller's access to `project`.
 ///
@@ -16,10 +16,10 @@ use rupicola_api::{Role, TokenKind};
 pub async fn access(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<Access, ApiError> {
     if principal.kind == TokenKind::Device {
-        return if principal.project.as_deref() == Some(project) {
+        return if principal.project.as_ref() == Some(project) {
             Ok(Access::Device)
         } else {
             Err(ApiError::NotFound)
@@ -31,7 +31,7 @@ pub async fn access(
     if principal.admin {
         return Ok(Access::Person(Role::Owner));
     }
-    projects::role(&state.db, project, principal.handle.as_deref())
+    projects::role(&state.db, project, principal.handle.as_ref())
         .await?
         .as_deref()
         .and_then(|text| text.parse().ok())
@@ -43,7 +43,7 @@ pub async fn access(
 pub async fn require(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     role: Role,
 ) -> Result<(), ApiError> {
     access(state, principal, project).await?.require(role)
@@ -54,7 +54,7 @@ pub async fn require(
 pub async fn require_publisher(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     role: Role,
 ) -> Result<(), ApiError> {
     match access(state, principal, project).await? {
@@ -68,7 +68,7 @@ pub async fn require_publisher(
 pub async fn require_reader(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
 ) -> Result<(), ApiError> {
     require_publisher(state, principal, project, Role::Reader).await
 }

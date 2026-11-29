@@ -1,48 +1,50 @@
 //! `/projects/{id}/fixes` and `/fixes/{id}` handlers.
 
 use crate::services::fixes;
-use rupicola_api::{Fix, FixSelectionLink, FixSummary, NewFix, NewReview, NewStep, Step};
+use rupicola_api::{
+    Fix, FixId, FixSelectionLink, FixSummary, NewFix, NewReview, NewStep, ProjectId, Step,
+};
 
 handler!(
     /// `POST /v1/projects/{id}/fixes`
-    created create(project; form: NewFix) -> Fix => fixes::create
+    created create(project: ProjectId; form: NewFix) -> Fix => fixes::create
 );
 
 handler!(
     /// `GET /v1/projects/{id}/fixes`
-    list(project) -> Vec<FixSummary> => fixes::list
+    list(project: ProjectId) -> Vec<FixSummary> => fixes::list
 );
 
 handler!(
     /// `GET /v1/projects/{id}/fixes/details`
-    list_details(project) -> Vec<Fix> => fixes::list_details
+    list_details(project: ProjectId) -> Vec<Fix> => fixes::list_details
 );
 
 handler!(
     /// `GET /v1/fixes/{id}`
-    get(id) -> Fix => fixes::get
+    get(id: FixId) -> Fix => fixes::get
 );
 
 handler!(
     /// `POST /v1/fixes/{id}/steps`: records one more verified step of the work.
-    created add_step(id; step: NewStep) -> Step => move fixes::add_step
+    created add_step(id: FixId; step: NewStep) -> Step => move fixes::add_step
 );
 
 handler!(
     /// `POST /v1/fixes/{id}/reviews`
-    review(id; form: NewReview) -> Fix => fixes::review
+    review(id: FixId; form: NewReview) -> Fix => fixes::review
 );
 
 handler!(
     /// `PUT /v1/fixes/{id}/selections/{selection}`: the fix cites a selection of the same project
     /// as its baseline or as proof that it works.
-    cite_selection(id, selection; link: FixSelectionLink) -> Fix => fixes::cite_selection
+    cite_selection(id: FixId, selection; link: FixSelectionLink) -> Fix => fixes::cite_selection
 );
 
 handler!(
     /// `DELETE /v1/fixes/{id}/selections/{selection}`: the fix stops citing a selection, which
     /// stays.
-    uncite_selection(id, selection) -> Fix => fixes::uncite_selection
+    uncite_selection(id: FixId, selection) -> Fix => fixes::uncite_selection
 );
 
 #[cfg(test)]
@@ -66,7 +68,7 @@ mod tests {
         )
         .await;
         assert_eq!(status(&response), StatusCode::CREATED, "{response}");
-        json::<Problem>(&response).id
+        json::<Problem>(&response).id.into_inner()
     }
 
     fn new_fix(problem: &str, before: &str) -> String {
@@ -315,7 +317,7 @@ mod tests {
             &viewed_fix(&problem, "integrated", &[first.id.as_str()]),
         )
         .await;
-        assert!(!fetch(port, &ana, &alone.id).await.comparisons[0].stale);
+        assert!(!fetch(port, &ana, alone.id.as_str()).await.comparisons[0].stale);
 
         let approved = call(
             port,
@@ -327,15 +329,15 @@ mod tests {
         .await;
         assert_eq!(status(&approved), StatusCode::OK, "{approved}");
 
-        let alone = fetch(port, &ana, &alone.id).await;
+        let alone = fetch(port, &ana, alone.id.as_str()).await;
         assert!(
             alone.comparisons[0].stale,
             "taken before the first fix was approved"
         );
         assert_eq!(alone.comparisons[0].revision, "e4f5a6b");
-        assert!(!fetch(port, &ana, &with_first.id).await.comparisons[0].stale);
+        assert!(!fetch(port, &ana, with_first.id.as_str()).await.comparisons[0].stale);
         assert!(
-            !fetch(port, &ana, &isolated.id).await.comparisons[0].stale,
+            !fetch(port, &ana, isolated.id.as_str()).await.comparisons[0].stale,
             "an isolated comparison does not depend on other fixes"
         );
         let listed: Vec<Fix> = json(
@@ -473,7 +475,7 @@ mod tests {
     ) -> rupicola_api::Capture {
         let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
         let sha = stream_blob(port, token, "demo", png).await;
-        let mut rec = capture_record(id, &sha, png.len() as u64, vec![]);
+        let mut rec = capture_record(id, sha.as_str(), png.len() as u64, vec![]);
         rec.plan_spec = spec;
         let resp = publish_record(port, token, &rec).await;
         assert_eq!(status(&resp), StatusCode::CREATED, "{resp}");
@@ -548,7 +550,7 @@ mod tests {
             .await,
         );
 
-        let fix_body = |before: &str, after: &str| {
+        let fix_body = |before: &rupicola_api::ArtifactId, after: &rupicola_api::ArtifactId| {
             format!(
                 r#"{{"title":"Fix","problems":["{}"],"comparisons":[{{"label":"main","before":"{before}","after":"{after}"}}]}}"#,
                 problem.id
@@ -681,7 +683,7 @@ mod tests {
             )
             .await,
         );
-        let machine = issued.token;
+        let machine = issued.token.into_inner();
         let override_body = format!(
             r#"{{"title":"Move route","problems":["{}"],"comparisons":[{{"label":"main","before":"{}","after":"{}"}}],"mismatch_override_reason":"Intentional route rename"}}"#,
             problem.id,

@@ -7,7 +7,7 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
-use rupicola_api::{NewSelection, Role, Selection};
+use rupicola_api::{Handle, NewSelection, ProjectId, Role, Selection, SelectionId};
 use sqlx::SqliteConnection;
 
 /// Keeps `form` as a selection of `project` inside `tx`; returns its id. Every anchor must be a
@@ -18,13 +18,16 @@ use sqlx::SqliteConnection;
 /// [`ApiError::Invalid`] naming the first anchor that is not.
 pub async fn keep(
     tx: &mut SqliteConnection,
-    project: &str,
-    author: Option<&str>,
+    project: &ProjectId,
+    author: Option<&Handle>,
     form: &NewSelection,
-) -> Result<String, ApiError> {
+) -> Result<SelectionId, ApiError> {
     let label = selection::validate(form)?;
-    let id = uuid::Uuid::now_v7().to_string();
-    selections::insert(tx, &id, project, label, author, now_ms()).await?;
+    let id: SelectionId = uuid::Uuid::now_v7()
+        .to_string()
+        .try_into()
+        .map_err(anyhow::Error::from)?;
+    selections::insert(tx, id.as_str(), project, label, author, now_ms()).await?;
     for (position, item) in form.items.iter().enumerate() {
         let artifact = selections::resolve_item(tx, project, item).await?;
         let fragment = item
@@ -37,9 +40,9 @@ pub async fn keep(
             tx,
             selections::NewSelectionItem {
                 project,
-                selection_id: &id,
+                selection_id: id.as_str(),
                 position: i64::try_from(position).map_err(anyhow::Error::from)?,
-                capture_id: &item.capture,
+                capture_id: item.capture.as_str(),
                 artifact_id: artifact.as_deref(),
                 mark: item.mark.as_str(),
                 fragment: fragment.as_deref(),
@@ -54,20 +57,24 @@ pub async fn keep(
 pub async fn create(
     state: &AppState,
     principal: &Principal,
-    project: &str,
+    project: &ProjectId,
     form: &NewSelection,
 ) -> Result<Selection, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     let mut tx = state.db.begin().await?;
-    let id = keep(&mut tx, project, principal.handle.as_deref(), form).await?;
+    let id = keep(&mut tx, project, principal.handle.as_ref(), form).await?;
     tx.commit().await?;
     let kept = selections::load(&state.db, std::slice::from_ref(&id)).await?;
     kept.into_iter().next().ok_or(ApiError::NotFound)
 }
 
 /// Loads one selection after checking the caller may read its project.
-pub async fn get(state: &AppState, principal: &Principal, id: &str) -> Result<Selection, ApiError> {
-    let project = selections::project_of(&state.db, id)
+pub async fn get(
+    state: &AppState,
+    principal: &Principal,
+    id: &SelectionId,
+) -> Result<Selection, ApiError> {
+    let project = selections::project_of(&state.db, id.as_str())
         .await?
         .ok_or(ApiError::NotFound)?;
     require_reader(state, principal, &project).await?;

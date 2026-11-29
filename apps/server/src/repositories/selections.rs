@@ -1,24 +1,30 @@
 //! SQLite queries for `selections` and `selection_items`.
 
 use crate::domain::ApiError;
-use rupicola_api::{Fragment, Selection, SelectionItem};
+use rupicola_api::{
+    ArtifactId, CaptureId, Fragment, Handle, ProjectId, Selection, SelectionId, SelectionItem,
+    TimestampMs,
+};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 
 /// A `selections` row.
 #[derive(sqlx::FromRow)]
 struct HeadRow {
-    id: String,
+    #[sqlx(try_from = "String")]
+    id: SelectionId,
     label: String,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// A `selection_items` row.
 #[derive(sqlx::FromRow)]
 struct ItemRow {
-    selection_id: String,
-    capture_id: String,
+    #[sqlx(try_from = "String")]
+    selection_id: SelectionId,
+    #[sqlx(try_from = "String")]
+    capture_id: CaptureId,
     artifact_id: Option<String>,
     mark: String,
     fragment: Option<String>,
@@ -28,10 +34,10 @@ struct ItemRow {
 pub async fn insert(
     tx: &mut SqliteConnection,
     id: &str,
-    project: &str,
+    project: &ProjectId,
     label: &str,
-    author: Option<&str>,
-    created_at: i64,
+    author: Option<&Handle>,
+    created_at: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO selections (id, project_id, label, author, created_at)
@@ -51,7 +57,7 @@ pub async fn insert(
 /// capture and the capture to the project; `None` for a whole capture.
 pub async fn resolve_item(
     tx: &mut SqliteConnection,
-    project: &str,
+    project: &ProjectId,
     item: &SelectionItem,
 ) -> Result<Option<String>, ApiError> {
     let capture: Option<String> = sqlx::query_scalar(
@@ -89,7 +95,8 @@ pub async fn resolve_item(
             "capture {} has no file {}",
             item.capture,
             item.artifact
-                .as_deref()
+                .as_ref()
+                .map(ArtifactId::as_str)
                 .or(item.path.as_deref())
                 .unwrap_or_default()
         ))
@@ -98,7 +105,7 @@ pub async fn resolve_item(
 
 /// Anchor item row to insert under a selection.
 pub struct NewSelectionItem<'a> {
-    pub project: &'a str,
+    pub project: &'a ProjectId,
     pub selection_id: &'a str,
     pub position: i64,
     pub capture_id: &'a str,
@@ -130,12 +137,13 @@ pub async fn insert_item(
 }
 
 /// The project that owns `id`, if the selection exists.
-pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<String>, ApiError> {
-    let project = sqlx::query_scalar("SELECT project_id FROM selections WHERE id = ?1")
-        .bind(id)
-        .fetch_optional(db)
-        .await?;
-    Ok(project)
+pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<ProjectId>, ApiError> {
+    let project: Option<String> =
+        sqlx::query_scalar("SELECT project_id FROM selections WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(db)
+            .await?;
+    super::stored(project)
 }
 
 /// The selections named in `ids`, in that order.
@@ -143,7 +151,7 @@ pub async fn project_of(db: &SqlitePool, id: &str) -> Result<Option<String>, Api
 /// # Errors
 ///
 /// When the database cannot be read or holds a malformed fragment.
-pub async fn load(db: &SqlitePool, ids: &[String]) -> Result<Vec<Selection>, ApiError> {
+pub async fn load(db: &SqlitePool, ids: &[SelectionId]) -> Result<Vec<Selection>, ApiError> {
     let wanted = serde_json::to_string(ids).map_err(anyhow::Error::from)?;
     let heads: Vec<HeadRow> = sqlx::query_as(
         "SELECT id, label, author, created_at FROM selections
@@ -159,7 +167,7 @@ pub async fn load(db: &SqlitePool, ids: &[String]) -> Result<Vec<Selection>, Api
     .bind(&wanted)
     .fetch_all(db)
     .await?;
-    let mut items: HashMap<String, Vec<SelectionItem>> = HashMap::new();
+    let mut items: HashMap<SelectionId, Vec<SelectionItem>> = HashMap::new();
     for row in rows {
         let fragment: Option<Fragment> = row
             .fragment
@@ -171,13 +179,13 @@ pub async fn load(db: &SqlitePool, ids: &[String]) -> Result<Vec<Selection>, Api
             .or_default()
             .push(SelectionItem {
                 capture: row.capture_id,
-                artifact: row.artifact_id,
+                artifact: super::stored(row.artifact_id)?,
                 path: None,
                 mark: row.mark.parse().map_err(anyhow::Error::from)?,
                 fragment,
             });
     }
-    let mut by_id: HashMap<String, Selection> = heads
+    let mut by_id: HashMap<SelectionId, Selection> = heads
         .into_iter()
         .map(|head| {
             let anchors = items.remove(&head.id).unwrap_or_default();

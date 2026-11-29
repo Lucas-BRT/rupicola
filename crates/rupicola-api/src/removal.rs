@@ -1,6 +1,8 @@
 //! Removing a capture: who cites it, whether the project lets a cited capture go, and the
 //! tombstone it leaves so what cited it still resolves.
 
+use crate::Handle;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -60,8 +62,8 @@ pub struct CaptureRemoval {
 /// What is left of a removed capture.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Tombstone {
-    pub at: i64,
-    pub by: String,
+    pub at: TimestampMs,
+    pub by: Handle,
     pub reason: String,
 }
 

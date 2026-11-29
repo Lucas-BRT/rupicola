@@ -1,5 +1,9 @@
 //! Capture jobs: a request to run a scenario on trees of the code, taken by a runner.
 
+use crate::CaptureId;
+use crate::FixId;
+use crate::Handle;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -38,7 +42,7 @@ pub struct TreeSpec {
     pub merge: Vec<String>,
     /// Fixes those merges stand for, kept so a comparison knows what its trees had applied.
     #[serde(default)]
-    pub fixes: Vec<String>,
+    pub fixes: Vec<FixId>,
 }
 
 /// `POST /v1/projects/{id}/jobs`
@@ -53,7 +57,7 @@ pub struct NewJob {
     pub trees: Vec<TreeSpec>,
     /// The fix this job's captures are for, when there is one.
     #[serde(default)]
-    pub fix: Option<String>,
+    pub fix: Option<FixId>,
 }
 
 /// `POST /v1/captures/{id}/recapture`: queues a deterministic recapture job pinned to the
@@ -65,14 +69,14 @@ pub struct RecaptureRequest {
     pub trees: Vec<TreeSpec>,
     /// Optional fix id associated with this recapture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fix: Option<String>,
+    pub fix: Option<FixId>,
 }
 
 /// A capture a runner made for a job: which tree, viewport and theme it is.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct JobCapture {
     /// A capture of the same project, already uploaded.
-    pub capture: String,
+    pub capture: CaptureId,
     pub tree: String,
     pub viewport: String,
     #[serde(default)]
@@ -87,7 +91,7 @@ pub struct Job {
     pub scenario: String,
     /// Version of the scenario the job runs.
     pub hash: String,
-    pub fix: Option<String>,
+    pub fix: Option<FixId>,
     pub trees: Vec<TreeSpec>,
     pub status: JobStatus,
     /// Captures the whole job makes: the scenario's matrix times the trees.
@@ -97,10 +101,10 @@ pub struct Job {
     pub runner: Option<String>,
     pub error: Option<String>,
     pub captures: Vec<JobCapture>,
-    pub created_by: Option<String>,
-    pub created_at: i64,
-    pub started_at: Option<i64>,
-    pub finished_at: Option<i64>,
+    pub created_by: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub started_at: Option<TimestampMs>,
+    pub finished_at: Option<TimestampMs>,
     /// Frozen plan spec when this job was created from `capture_recapture`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_spec: Option<crate::CapturePlanSpec>,

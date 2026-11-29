@@ -3,24 +3,24 @@
 //! Callers depend on the [`Api`] trait: [`HttpApi`] talks to a real backend and, with the
 //! `mock` feature, `MockApi` lets a test script the answers without one.
 
+use rupicola_api::{
+    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
+    CaptureSummary, Citations, Comment, Credential, CredentialId, Credentials, DesignEntry,
+    DocumentEdit, Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job,
+    JobFailure, JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph,
+    Me, Member, Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding,
+    NewFix, NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
+    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
+    ProjectId, ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register,
+    Scenario, ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, Sha256Hex, Step,
+    SystemActionForm, SystemList, SystemVersion, Topic, TopicMove, TopicRename, TopicTree,
+};
 mod error;
 mod http;
 mod infra;
 mod workspace;
 
 use async_trait::async_trait;
-use rupicola_api::{
-    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
-    CaptureSummary, Citations, Comment, Credential, Credentials, DesignEntry, DocumentEdit,
-    Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job, JobFailure,
-    JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph, Me, Member,
-    Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding, NewFix,
-    NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
-    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
-    ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register, Scenario,
-    ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, Step, SystemActionForm,
-    SystemList, SystemVersion, Topic, TopicMove, TopicRename, TopicTree,
-};
 
 pub use error::{ClientError, Result};
 pub use http::HttpApi;
@@ -87,7 +87,7 @@ pub trait Api: Send + Sync {
     async fn create_token(&self, token: &str, form: &NewCredential) -> Result<IssuedCredential>;
 
     /// Revokes one of the caller's sessions or machine tokens by its id.
-    async fn delete_token(&self, token: &str, id: &str) -> Result<()>;
+    async fn delete_token(&self, token: &str, id: &CredentialId) -> Result<()>;
 
     /// Who `token` belongs to.
     async fn me(&self, token: &str) -> Result<Me>;
@@ -98,19 +98,19 @@ pub trait Api: Send + Sync {
     async fn create_project(&self, token: &str, form: &NewProject) -> Result<Project>;
 
     /// Who belongs to `project`, and in which role.
-    async fn members(&self, token: &str, project: &str) -> Result<Vec<Member>>;
+    async fn members(&self, token: &str, project: &ProjectId) -> Result<Vec<Member>>;
 
     /// Removes `handle` from `project`.
-    async fn remove_member(&self, token: &str, project: &str, handle: &str) -> Result<()>;
+    async fn remove_member(&self, token: &str, project: &ProjectId, handle: &str) -> Result<()>;
 
     /// The most recent access events of `project`.
-    async fn audit(&self, token: &str, project: &str) -> Result<Vec<AuditEvent>>;
+    async fn audit(&self, token: &str, project: &ProjectId) -> Result<Vec<AuditEvent>>;
 
     /// Issues an invitation to `project`; the code is shown only in the answer.
     async fn create_invite(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewInvite,
     ) -> Result<IssuedInvite>;
 
@@ -118,13 +118,13 @@ pub trait Api: Send + Sync {
     async fn redeem_invite(&self, token: &str, form: &Redeem) -> Result<Project>;
 
     /// The captures of `project`, newest first.
-    async fn captures(&self, token: &str, project: &str) -> Result<Vec<CaptureSummary>>;
+    async fn captures(&self, token: &str, project: &ProjectId) -> Result<Vec<CaptureSummary>>;
 
     /// Searches captures of `project` with optional query parameters (such as `include=details`).
     async fn search_captures(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         query: Option<String>,
     ) -> Result<CapturePage>;
 
@@ -138,15 +138,15 @@ pub trait Api: Send + Sync {
     async fn analyze_capture(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         capture: &str,
     ) -> Result<Vec<Problem>>;
 
     /// The problems of `project`.
-    async fn problems(&self, token: &str, project: &str) -> Result<Vec<ProblemSummary>>;
+    async fn problems(&self, token: &str, project: &ProjectId) -> Result<Vec<ProblemSummary>>;
 
     /// Every problem of `project` with its rules, evidence and comments.
-    async fn problems_detailed(&self, token: &str, project: &str) -> Result<Vec<Problem>>;
+    async fn problems_detailed(&self, token: &str, project: &ProjectId) -> Result<Vec<Problem>>;
 
     /// One problem, with its evidence and comments.
     async fn problem(&self, token: &str, id: &str) -> Result<Problem>;
@@ -155,7 +155,7 @@ pub trait Api: Send + Sync {
     async fn create_problem(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewProblem,
     ) -> Result<Problem>;
 
@@ -166,30 +166,36 @@ pub trait Api: Send + Sync {
     async fn comment_problem(&self, token: &str, id: &str, form: &NewComment) -> Result<Comment>;
 
     /// The design records of `project`, newest first.
-    async fn design(&self, token: &str, project: &str) -> Result<Vec<DesignEntry>>;
+    async fn design(&self, token: &str, project: &ProjectId) -> Result<Vec<DesignEntry>>;
 
     /// Records a design brief, direction, tactic or decision on `project`.
     async fn add_design(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewDesignEntry,
     ) -> Result<DesignEntry>;
 
     /// The design-system versions of `project`, newest first, and which one is adopted.
-    async fn design_systems(&self, token: &str, project: &str) -> Result<SystemList>;
+    async fn design_systems(&self, token: &str, project: &ProjectId) -> Result<SystemList>;
 
     /// One version of the project's design system.
-    async fn design_system(&self, token: &str, project: &str, id: &str) -> Result<SystemVersion>;
+    async fn design_system(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        id: &str,
+    ) -> Result<SystemVersion>;
 
     /// A new draft, starting from the adopted version.
-    async fn create_design_system(&self, token: &str, project: &str) -> Result<SystemVersion>;
+    async fn create_design_system(&self, token: &str, project: &ProjectId)
+    -> Result<SystemVersion>;
 
     /// Replaces the document of a draft; `edit` names the generation it read.
     async fn edit_design_system(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         edit: &DocumentEdit,
     ) -> Result<SystemVersion>;
@@ -198,34 +204,34 @@ pub trait Api: Send + Sync {
     async fn act_on_design_system(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         form: &SystemActionForm,
     ) -> Result<SystemVersion>;
 
     /// The fixes of `project`.
-    async fn fixes(&self, token: &str, project: &str) -> Result<Vec<FixSummary>>;
+    async fn fixes(&self, token: &str, project: &ProjectId) -> Result<Vec<FixSummary>>;
 
     /// Every fix of `project` with its comparisons, steps and reviews.
-    async fn fixes_detailed(&self, token: &str, project: &str) -> Result<Vec<Fix>>;
+    async fn fixes_detailed(&self, token: &str, project: &ProjectId) -> Result<Vec<Fix>>;
 
     /// One fix, with its steps and reviews.
     async fn fix(&self, token: &str, id: &str) -> Result<Fix>;
 
     /// Records a fix for one or more problems of `project`.
-    async fn create_fix(&self, token: &str, project: &str, form: &NewFix) -> Result<Fix>;
+    async fn create_fix(&self, token: &str, project: &ProjectId, form: &NewFix) -> Result<Fix>;
 
     /// The jobs of `project`, newest first; `open_only` keeps the ones waiting or running.
-    async fn jobs(&self, token: &str, project: &str, open_only: bool) -> Result<Vec<Job>>;
+    async fn jobs(&self, token: &str, project: &ProjectId, open_only: bool) -> Result<Vec<Job>>;
 
     /// One job.
     async fn job(&self, token: &str, id: &str) -> Result<Job>;
 
     /// Queues a job to run a scenario of `project`.
-    async fn create_job(&self, token: &str, project: &str, form: &NewJob) -> Result<Job>;
+    async fn create_job(&self, token: &str, project: &ProjectId, form: &NewJob) -> Result<Job>;
 
     /// Takes the oldest job the caller can run; none when there is nothing to do.
-    async fn claim_job(&self, token: &str, project: &str) -> Result<Option<Job>>;
+    async fn claim_job(&self, token: &str, project: &ProjectId) -> Result<Option<Job>>;
 
     /// Reports how far a held job is, which also keeps it held. A cancelled job comes back as
     /// such.
@@ -241,27 +247,33 @@ pub trait Api: Send + Sync {
     async fn cancel_job(&self, token: &str, id: &str) -> Result<Job>;
 
     /// Reads the project's capture settings (`auto_recapture`, `base_ref`).
-    async fn capture_settings(&self, token: &str, project: &str) -> Result<RecaptureSettings>;
+    async fn capture_settings(&self, token: &str, project: &ProjectId)
+    -> Result<RecaptureSettings>;
 
     /// Updates the project's capture settings (`auto_recapture`, `base_ref`).
     async fn update_capture_settings(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         patch: &RecaptureSettingsPatch,
     ) -> Result<RecaptureSettings>;
 
     /// The latest version of each scenario of `project`.
-    async fn scenarios(&self, token: &str, project: &str) -> Result<Vec<ScenarioSummary>>;
+    async fn scenarios(&self, token: &str, project: &ProjectId) -> Result<Vec<ScenarioSummary>>;
 
     /// The latest version of one scenario of `project`.
-    async fn scenario(&self, token: &str, project: &str, name: &str) -> Result<ScenarioVersion>;
+    async fn scenario(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        name: &str,
+    ) -> Result<ScenarioVersion>;
 
     /// A specific version of one scenario of `project`, by its content hash.
     async fn scenario_version(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         name: &str,
         hash: &str,
     ) -> Result<ScenarioVersion>;
@@ -270,7 +282,7 @@ pub trait Api: Send + Sync {
     async fn push_scenario(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         scenario: &Scenario,
     ) -> Result<ScenarioVersion>;
 
@@ -279,7 +291,7 @@ pub trait Api: Send + Sync {
     async fn publish_record(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         id: &str,
         record: &rupicola_api::record::CaptureRecord,
     ) -> Result<Capture>;
@@ -298,7 +310,7 @@ pub trait Api: Send + Sync {
     async fn missing_blobs(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         query: &MissingQuery,
     ) -> Result<Missing>;
 
@@ -307,8 +319,8 @@ pub trait Api: Send + Sync {
     async fn upload_project_blob(
         &self,
         token: &str,
-        project: &str,
-        sha256: &str,
+        project: &ProjectId,
+        sha256: &Sha256Hex,
         data: Vec<u8>,
     ) -> Result<()>;
 
@@ -321,7 +333,7 @@ pub trait Api: Send + Sync {
 
     async fn delete_project(&self, token: &str, id: &str) -> Result<()>;
 
-    async fn project_limits(&self, token: &str, project: &str) -> Result<Limits>;
+    async fn project_limits(&self, token: &str, project: &ProjectId) -> Result<Limits>;
 
     async fn capture_capabilities(&self, token: &str) -> Result<CaptureCapabilities>;
 
@@ -382,15 +394,20 @@ pub trait Api: Send + Sync {
     async fn create_selection(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewSelection,
     ) -> Result<Selection>;
 
     async fn selection(&self, token: &str, id: &str) -> Result<Selection>;
 
-    async fn topic_tree(&self, token: &str, project: &str) -> Result<TopicTree>;
+    async fn topic_tree(&self, token: &str, project: &ProjectId) -> Result<TopicTree>;
 
-    async fn create_topic(&self, token: &str, project: &str, form: &NewTopic) -> Result<Topic>;
+    async fn create_topic(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        form: &NewTopic,
+    ) -> Result<Topic>;
 
     async fn rename_topic(&self, token: &str, id: &str, form: &TopicRename) -> Result<Topic>;
 
@@ -409,32 +426,37 @@ pub trait Api: Send + Sync {
 
     async fn unfile_topic_capture(&self, token: &str, id: &str, capture: &str) -> Result<()>;
 
-    async fn list_devices(&self, token: &str, project: &str) -> Result<Vec<Credential>>;
+    async fn list_devices(&self, token: &str, project: &ProjectId) -> Result<Vec<Credential>>;
 
     async fn create_device(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &NewCredential,
     ) -> Result<IssuedCredential>;
 
-    async fn delete_device(&self, token: &str, project: &str, device: &str) -> Result<()>;
+    async fn delete_device(
+        &self,
+        token: &str,
+        project: &ProjectId,
+        device: &CredentialId,
+    ) -> Result<()>;
 
-    async fn deletion_policy(&self, token: &str, project: &str) -> Result<PolicyView>;
+    async fn deletion_policy(&self, token: &str, project: &ProjectId) -> Result<PolicyView>;
 
     async fn set_deletion_policy(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         form: &PolicyView,
     ) -> Result<PolicyView>;
 
-    async fn project_settings(&self, token: &str, project: &str) -> Result<LimitSettings>;
+    async fn project_settings(&self, token: &str, project: &ProjectId) -> Result<LimitSettings>;
 
     async fn set_project_setting(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         key: &str,
         value: &LimitValue,
     ) -> Result<LimitSettings>;
@@ -442,7 +464,7 @@ pub trait Api: Send + Sync {
     async fn reset_project_setting(
         &self,
         token: &str,
-        project: &str,
+        project: &ProjectId,
         key: &str,
     ) -> Result<LimitSettings>;
 

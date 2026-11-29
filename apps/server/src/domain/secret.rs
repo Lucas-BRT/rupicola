@@ -1,7 +1,7 @@
 //! Secrets, their digests, and the clock every record is stamped with.
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
-use sha2::{Digest, Sha256};
+use rupicola_api::{InviteCode, SecretToken, TimestampMs};
 
 /// Random bytes in every secret (sessions, tokens, invitation codes).
 const SECRET_BYTES: usize = 32;
@@ -9,16 +9,16 @@ const SECRET_BYTES: usize = 32;
 pub const HEX_SECRET_LEN: usize = 64;
 
 /// Current time in Unix milliseconds.
-pub fn now_ms() -> i64 {
+pub fn now_ms() -> TimestampMs {
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    i64::try_from(millis).unwrap_or(i64::MAX)
+    TimestampMs::new(i64::try_from(millis).unwrap_or(i64::MAX))
 }
 
 /// A new 256-bit secret, hex encoded.
-pub fn token() -> String {
+fn random_hex() -> String {
     let mut bytes = [0u8; SECRET_BYTES];
     OsRng.fill_bytes(&mut bytes);
     bytes
@@ -30,13 +30,20 @@ pub fn token() -> String {
         })
 }
 
-pub fn digest(secret: &str) -> String {
-    format!("{:x}", Sha256::digest(secret.as_bytes()))
+/// A new bearer secret.
+pub fn token() -> SecretToken {
+    SecretToken::from(random_hex())
+}
+
+/// A new invitation code.
+pub fn invite_code() -> InviteCode {
+    InviteCode::from(random_hex())
 }
 
 /// Whether `secret` has the shape of one this server issues.
-pub fn well_formed(secret: &str) -> bool {
-    secret.len() == HEX_SECRET_LEN && secret.bytes().all(|b| b.is_ascii_hexdigit())
+pub fn well_formed(secret: &SecretToken) -> bool {
+    let text = secret.as_str();
+    text.len() == HEX_SECRET_LEN && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 #[cfg(test)]
@@ -44,11 +51,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tokens_are_random_hex_and_stored_only_as_digests() {
+    fn tokens_are_random_hex() {
         let (first, second) = (token(), token());
-        assert_eq!(first.len(), HEX_SECRET_LEN);
+        assert!(well_formed(&first));
         assert_ne!(first, second);
-        assert_eq!(digest(&first).len(), HEX_SECRET_LEN);
-        assert_ne!(digest(&first), first);
+        assert_ne!(invite_code().as_str(), first.as_str());
     }
 }

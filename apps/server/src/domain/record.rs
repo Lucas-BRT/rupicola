@@ -2,12 +2,19 @@
 //! sent to, the project's limits, the files the project holds and the parents it has.
 
 use super::ApiError;
-use rupicola_api::record::{CaptureRecord, MemberRole};
+use rupicola_api::{
+    ProjectId,
+    record::{CaptureRecord, MemberRole},
+};
 use std::collections::HashMap;
 
 /// Fails unless the record is the capture `id` of `project`.
-pub fn check_address(record: &CaptureRecord, project: &str, id: &str) -> Result<(), ApiError> {
-    if record.project == project && record.id == id {
+pub fn check_address(
+    record: &CaptureRecord,
+    project: &ProjectId,
+    id: &str,
+) -> Result<(), ApiError> {
+    if record.project == project.as_str() && record.id == id {
         Ok(())
     } else {
         Err(ApiError::invalid(format!(

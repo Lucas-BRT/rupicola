@@ -23,6 +23,11 @@ pub enum ApiError {
     Overloaded,
     #[error("the request body is too large")]
     PayloadTooLarge,
+    /// A body or query string that could not be read at all.
+    #[error("{0}")]
+    Malformed(String),
+    #[error("the request body must be sent as application/json")]
+    UnsupportedMediaType,
     /// Unexpected failure; details go to the log, never to the client.
     #[error(transparent)]
     Internal(#[from] anyhow::Error),

@@ -2,7 +2,7 @@
 //! captures through the [`Api`] and wraps each with its project label.
 
 use super::{Account, PageResult, Panel, Run, StatusCode, auth, backend};
-use rupicola_api::{Capture, Project};
+use rupicola_api::{Capture, Project, ProjectId};
 use std::sync::Arc;
 use topcoat::context::{Cx, context};
 
@@ -81,7 +81,7 @@ pub async fn find(cx: &Cx, id: &str) -> PageResult<Run> {
 /// The status of a failed call to the backend.
 pub async fn summaries<'a>(
     cx: &'a Cx,
-    project: &str,
+    project: &ProjectId,
 ) -> PageResult<&'a [rupicola_api::CaptureSummary]> {
     backend::captures(cx, project)
         .await
@@ -105,18 +105,18 @@ mod tests {
 
     fn artifact(id: &str) -> Artifact {
         Artifact {
-            id: id.to_owned(),
+            id: rupicola_api::ArtifactId::parse(id).unwrap(),
             path: "checkpoints/before.png".to_owned(),
             mime: "image/png".to_owned(),
             bytes: 1,
-            sha256: String::new(),
+            sha256: rupicola_api::Sha256Hex::of(b""),
         }
     }
 
     fn capture() -> Capture {
         Capture {
-            id: CAPTURE.to_owned(),
-            project_id: PROJECT.to_owned(),
+            id: rupicola_api::CaptureId::parse(CAPTURE).unwrap(),
+            project_id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             scenario: "Settings".to_owned(),
             revision: None,
             status: CaptureStatus::Blocked,
@@ -127,18 +127,18 @@ mod tests {
                 color_scheme: Some("dark".to_owned()),
                 ..ApiEnvironment::default()
             },
-            created_at: 7,
+            created_at: rupicola_api::TimestampMs::new(7),
             checkpoints: vec![ApiCheckpoint {
                 id: "before".to_owned(),
                 artifact: artifact(ARTIFACT),
             }],
             clips: Vec::new(),
             findings: vec![ApiFinding {
-                id: "f1".to_owned(),
+                id: rupicola_api::FindingId::parse("f1").unwrap(),
                 note: NOTE.to_owned(),
-                evidence_artifact_id: Some(ARTIFACT.to_owned()),
-                author: Some("ana".to_owned()),
-                created_at: 8,
+                evidence_artifact_id: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
+                author: Some(rupicola_api::Handle::from("ana")),
+                created_at: rupicola_api::TimestampMs::new(8),
             }],
             deleted: None,
             plan_spec: None,
@@ -148,9 +148,9 @@ mod tests {
 
     fn project() -> Project {
         Project {
-            id: PROJECT.to_owned(),
+            id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             label: "Demo".to_owned(),
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
             role: None,
         }
     }
@@ -170,7 +170,10 @@ mod tests {
         );
         assert_eq!(run.capture.blocker.as_deref(), Some("no browser"));
         assert_eq!(
-            run.capture.findings[0].evidence_artifact_id.as_deref(),
+            run.capture.findings[0]
+                .evidence_artifact_id
+                .as_ref()
+                .map(rupicola_api::ArtifactId::as_str),
             Some(ARTIFACT)
         );
         assert_eq!(run.capture.findings[0].note, NOTE);

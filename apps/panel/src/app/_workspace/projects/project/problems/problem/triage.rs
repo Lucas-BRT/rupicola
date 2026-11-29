@@ -1,11 +1,12 @@
 //! `POST /projects/{project}/problems/{problem}/triage`
 
 use crate::app::{account, panel, respond};
-use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect, safe_name};
+use crate::{Account, Arc, PageResult, Panel, StatusCode, auth, redirect};
 use crate::{
     app::_workspace::projects::project::problems::problem::problem as problem_param,
     app::_workspace::projects::project::project as project_param,
 };
+use rupicola_api::ProjectId;
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -48,9 +49,7 @@ pub async fn triage_problem_action(
     form: TriageProblemForm,
 ) -> PageResult<Response> {
     auth::check_csrf(&account, &form.csrf)?;
-    if !safe_name(&project_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let project_id = ProjectId::parse(project_id).map_err(|_| StatusCode::NOT_FOUND)?;
     if form.action == "uncite-selection" {
         let sel_id = form.selection_id.trim();
         if sel_id.is_empty() {
@@ -123,8 +122,8 @@ mod tests {
             .withf(|tok, prob, sel| tok == "sess-1" && prob == "prob-1" && sel == "sel-9")
             .returning(|_, _, _| {
                 Ok(Problem {
-                    id: "prob-1".to_owned(),
-                    project_id: "demo".to_owned(),
+                    id: rupicola_api::ProblemId::parse("prob-1").unwrap(),
+                    project_id: rupicola_api::ProjectId::parse("demo").unwrap(),
                     title: "Broken".to_owned(),
                     status: ProblemStatus::Open,
                     severity: Severity::Major,
@@ -139,8 +138,8 @@ mod tests {
                     selections: Vec::new(),
                     comments: Vec::new(),
                     author: None,
-                    created_at: 0,
-                    updated_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
+                    updated_at: rupicola_api::TimestampMs::new(0),
                 })
             });
         let panel = Panel::for_test(api);
