@@ -16,12 +16,10 @@ use crate::{
     },
     state::AppState,
 };
-use rupicola_api::ArtifactId;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
 use rupicola_api::{
-    Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem, ProblemPatch,
-    ProblemStatus, ProblemSummary, Role, SelectionItem, SelectionMark,
+    ArtifactId, Comment, DEFAULT_VIEWPORT, NewComment, NewProblem, NewSelection, Problem,
+    ProblemId, ProblemPatch, ProblemStatus, ProblemSummary, ProjectId, Role, SelectionItem,
+    SelectionMark,
 };
 use sqlx::SqliteConnection;
 use std::collections::HashSet;

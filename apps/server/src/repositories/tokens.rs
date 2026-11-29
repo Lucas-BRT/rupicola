@@ -1,8 +1,6 @@
 //! The `tokens` table: every credential, stored as the SHA-256 of its secret.
 
-use rupicola_api::Handle;
-use rupicola_api::TimestampMs;
-use rupicola_api::TokenDigest;
+use rupicola_api::{Handle, TimestampMs, TokenDigest};
 use sqlx::SqliteExecutor;
 
 /// The live token with a digest, and what its owner is.

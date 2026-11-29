@@ -2,9 +2,7 @@
 
 use crate::session::Remote;
 use anyhow::{Context, Result, bail};
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
-use rupicola_api::{MissingQuery, record::CaptureRecord};
+use rupicola_api::{MissingQuery, ProjectId, Sha256Hex, record::CaptureRecord};
 use rupicola_client::Api;
 use std::{
     collections::{BTreeMap, BTreeSet},

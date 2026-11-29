@@ -6,11 +6,10 @@ use crate::{
     services::{access, captures, publish, scenarios},
     state::Shared,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
 use rupicola_api::{
     Capture, CaptureRunRequest, CaptureStatus, CaptureStep, Checks, DEFAULT_VIEWPORT, Matrix,
-    RecordClipRequest, Role, Scenario, ScenarioEnvironment, SnapshotCheckpointRequest, Viewport,
+    ProjectId, RecordClipRequest, Role, Scenario, ScenarioEnvironment, Sha256Hex,
+    SnapshotCheckpointRequest, Viewport,
     plan::scenario_cell_plan,
     record::{
         Appearance, CaptureRecord, Display, Environment as RecordEnvironment, Host, Member,

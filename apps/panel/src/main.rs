@@ -1,9 +1,9 @@
+use rupicola_api::{Capture, CaptureId, ProjectId, TimestampMs};
 use std::{net::Ipv4Addr, sync::Arc};
 
 use anyhow::{Context as _, Result, bail};
 use clap::Parser;
 use http::{StatusCode, header};
-use rupicola_api::Capture;
 use rupicola_client::{Api, HttpApi};
 use serde::Deserialize;
 use tokio::net::TcpListener;
@@ -78,13 +78,13 @@ impl Panel {
 }
 
 struct Run {
-    key: String,
-    project_id: String,
+    key: CaptureId,
+    project_id: ProjectId,
     project: String,
     scenario: String,
     status: String,
     inspection: String,
-    created_at_ms: i64,
+    created_at_ms: TimestampMs,
     capture: Capture,
 }
 
@@ -191,11 +191,4 @@ fn status(code: StatusCode) -> Response {
 fn render_error(error: impl std::fmt::Display) -> StatusCode {
     tracing::error!(%error, "panel render failed");
     StatusCode::INTERNAL_SERVER_ERROR
-}
-
-fn safe_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }

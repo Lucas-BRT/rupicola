@@ -1,9 +1,8 @@
 //! Problem domain rules: field bounds for filing, triaging and commenting.
 
 use crate::domain::ApiError;
-use rupicola_api::ArtifactId;
 use rupicola_api::{
-    NewProblem, Problem, ProblemOrigin, ProblemPatch, ProblemStatus, Rule, Severity,
+    ArtifactId, NewProblem, Problem, ProblemOrigin, ProblemPatch, ProblemStatus, Rule, Severity,
 };
 
 /// Longest problem title, in characters.

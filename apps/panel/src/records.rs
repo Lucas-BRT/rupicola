@@ -2,12 +2,9 @@
 //! reads them through the [`Api`] and shapes each into the view model the screens render.
 
 use super::{PageResult, backend, media, project::AssetOption};
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
 use rupicola_api::{
-    ComparisonView, DesignEntry, Fix, FixStatus, Problem as ApiProblem, ProblemOrigin,
-    ProblemStatus, Severity,
+    ComparisonView, DesignEntry, Fix, FixId, FixStatus, Handle, Problem as ApiProblem, ProblemId,
+    ProblemOrigin, ProblemStatus, ProjectId, Severity, TimestampMs,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use topcoat::context::Cx;
@@ -36,13 +33,13 @@ pub struct ViolatedRule {
 pub struct ProblemComment {
     pub author: String,
     pub text: String,
-    pub created_at_ms: u64,
+    pub created_at_ms: TimestampMs,
 }
 
 /// Panel view model for a tracked problem.
 #[derive(Clone, Debug)]
 pub struct Problem {
-    pub id: String,
+    pub id: ProblemId,
     pub title: String,
     pub status: ProblemStatus,
     pub severity: Severity,
@@ -55,8 +52,8 @@ pub struct Problem {
     pub violated_rules: Vec<ViolatedRule>,
     pub evidence_assets: Vec<EvidenceAsset>,
     pub comments: Vec<ProblemComment>,
-    pub linked_fix_id: Option<String>,
-    pub created_at_ms: u64,
+    pub linked_fix_id: Option<FixId>,
+    pub created_at_ms: TimestampMs,
 }
 
 /// A before/after screenshot or video comparison on a fix.
@@ -111,14 +108,14 @@ pub struct FixReview {
     pub author: String,
     pub action: String,
     pub comment: String,
-    pub created_at_ms: u64,
+    pub created_at_ms: TimestampMs,
 }
 
 /// Panel view model for a recorded fix.
 #[derive(Clone, Debug)]
 pub struct FixRecord {
-    pub id: String,
-    pub problem_ids: Vec<String>,
+    pub id: FixId,
+    pub problem_ids: Vec<ProblemId>,
     pub title: String,
     pub summary: String,
     pub status: FixStatus,
@@ -127,11 +124,7 @@ pub struct FixRecord {
     pub comparisons: Vec<ComparisonPair>,
     pub steps: Vec<FixStep>,
     pub reviews: Vec<FixReview>,
-    pub created_at_ms: u64,
-}
-
-pub(crate) fn millis(value: TimestampMs) -> u64 {
-    u64::try_from(value.get()).unwrap_or_default()
+    pub created_at_ms: TimestampMs,
 }
 
 fn author(name: Option<Handle>) -> String {
@@ -153,7 +146,7 @@ pub fn superseded_design(entries: &[DesignEntry]) -> BTreeSet<&str> {
         .collect()
 }
 
-fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&String>) -> Problem {
+fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&FixId>) -> Problem {
     let label = format!(
         "{} · {} · {}",
         problem.route, problem.viewport, problem.theme
@@ -172,7 +165,7 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
         })
         .collect();
     Problem {
-        id: problem.id.into_inner(),
+        id: problem.id,
         title: problem.title,
         status: problem.status,
         severity: problem.severity,
@@ -198,22 +191,18 @@ fn problem_of(problem: ApiProblem, assets: &[AssetOption], linked_fix: Option<&S
             .map(|comment| ProblemComment {
                 author: author(comment.author),
                 text: comment.text,
-                created_at_ms: millis(comment.created_at),
+                created_at_ms: comment.created_at,
             })
             .collect(),
         linked_fix_id: linked_fix.cloned(),
-        created_at_ms: millis(problem.created_at),
+        created_at_ms: problem.created_at,
     }
 }
 
 fn fix_of(fix: Fix) -> FixRecord {
     FixRecord {
-        id: fix.id.into_inner(),
-        problem_ids: fix
-            .problems
-            .into_iter()
-            .map(rupicola_api::ProblemId::into_inner)
-            .collect(),
+        id: fix.id,
+        problem_ids: fix.problems,
         title: fix.title,
         summary: fix.summary,
         status: fix.status,
@@ -256,10 +245,10 @@ fn fix_of(fix: Fix) -> FixRecord {
                 author: author(review.author),
                 action: review.outcome.as_str().to_owned(),
                 comment: review.comment,
-                created_at_ms: millis(review.created_at),
+                created_at_ms: review.created_at,
             })
             .collect(),
-        created_at_ms: millis(fix.created_at),
+        created_at_ms: fix.created_at,
     }
 }
 
@@ -294,17 +283,17 @@ pub async fn problems(
         .await
         .as_ref()
         .map_err(|e| *e)?;
-    let mut linked: BTreeMap<&str, &String> = BTreeMap::new();
+    let mut linked: BTreeMap<&ProblemId, &FixId> = BTreeMap::new();
     for fix in fixes {
         for problem in &fix.problem_ids {
-            linked.entry(problem.as_str()).or_insert(&fix.id);
+            linked.entry(problem).or_insert(&fix.id);
         }
     }
     let mut list: Vec<Problem> = detailed
         .iter()
         .cloned()
         .map(|problem| {
-            let fix = linked.get(problem.id.as_str()).copied();
+            let fix = linked.get(&problem.id).copied();
             problem_of(problem, assets, fix)
         })
         .collect();
@@ -376,11 +365,21 @@ mod tests {
             url: media::url(ARTIFACT),
             kind: "Recording",
         }];
-        let shaped = problem_of(problem(), &assets, Some(&FIX.to_owned()));
+        let shaped = problem_of(
+            problem(),
+            &assets,
+            Some(&rupicola_api::FixId::parse(FIX).unwrap()),
+        );
         assert_eq!(shaped.status, ProblemStatus::NeedsReprocess);
         assert_eq!(shaped.severity, Severity::Minor);
-        assert_eq!(shaped.linked_fix_id.as_deref(), Some(FIX));
-        assert_eq!(shaped.created_at_ms, 1_000);
+        assert_eq!(
+            shaped
+                .linked_fix_id
+                .as_ref()
+                .map(rupicola_api::FixId::as_str),
+            Some(FIX)
+        );
+        assert_eq!(shaped.created_at_ms, rupicola_api::TimestampMs::new(1_000));
         let [known, unknown] = shaped.evidence_assets.as_slice() else {
             panic!("two pieces of evidence expected");
         };

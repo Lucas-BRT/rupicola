@@ -1,13 +1,10 @@
 //! SQLite queries for `selections` and `selection_items`.
 
 use crate::domain::ApiError;
-use rupicola_api::ArtifactId;
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{Fragment, Selection, SelectionItem};
+use rupicola_api::{
+    ArtifactId, CaptureId, Fragment, Handle, ProjectId, Selection, SelectionId, SelectionItem,
+    TimestampMs,
+};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 

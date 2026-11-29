@@ -1,8 +1,7 @@
 //! Secrets, their digests, and the clock every record is stamped with.
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
-use rupicola_api::TimestampMs;
-use rupicola_api::{InviteCode, SecretToken};
+use rupicola_api::{InviteCode, SecretToken, TimestampMs};
 
 /// Random bytes in every secret (sessions, tokens, invitation codes).
 const SECRET_BYTES: usize = 32;

@@ -3,26 +3,24 @@
 //! Callers depend on the [`Api`] trait: [`HttpApi`] talks to a real backend and, with the
 //! `mock` feature, `MockApi` lets a test script the answers without one.
 
-use rupicola_api::CredentialId;
-use rupicola_api::{ProjectId, Sha256Hex};
+use rupicola_api::{
+    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
+    CaptureSummary, Citations, Comment, Credential, CredentialId, Credentials, DesignEntry,
+    DocumentEdit, Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job,
+    JobFailure, JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph,
+    Me, Member, Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding,
+    NewFix, NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
+    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
+    ProjectId, ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register,
+    Scenario, ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, Sha256Hex, Step,
+    SystemActionForm, SystemList, SystemVersion, Topic, TopicMove, TopicRename, TopicTree,
+};
 mod error;
 mod http;
 mod infra;
 mod workspace;
 
 use async_trait::async_trait;
-use rupicola_api::{
-    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
-    CaptureSummary, Citations, Comment, Credential, Credentials, DesignEntry, DocumentEdit,
-    Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job, JobFailure,
-    JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph, Me, Member,
-    Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding, NewFix,
-    NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
-    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
-    ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register, Scenario,
-    ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, Step, SystemActionForm,
-    SystemList, SystemVersion, Topic, TopicMove, TopicRename, TopicTree,
-};
 
 pub use error::{ClientError, Result};
 pub use http::HttpApi;

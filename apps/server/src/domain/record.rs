@@ -2,8 +2,10 @@
 //! sent to, the project's limits, the files the project holds and the parents it has.
 
 use super::ApiError;
-use rupicola_api::ProjectId;
-use rupicola_api::record::{CaptureRecord, MemberRole};
+use rupicola_api::{
+    ProjectId,
+    record::{CaptureRecord, MemberRole},
+};
 use std::collections::HashMap;
 
 /// Fails unless the record is the capture `id` of `project`.

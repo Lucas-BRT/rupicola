@@ -3,10 +3,9 @@ use crate::{Api, ClientError, Result};
 use async_trait::async_trait;
 use rupicola_api::{
     ArtifactBytes, BlobTransferOps, Capture, Job, JobFailure, JobProgress, JobQueueOps, JobResult,
-    JobWorkerOps, Missing, MissingQuery, NewJob, OfflineCatalogOps, OfflineScanOps, Scenario,
-    ScenarioOps, ScenarioSummary, ScenarioVersion, record::CaptureRecord,
+    JobWorkerOps, Missing, MissingQuery, NewJob, OfflineCatalogOps, OfflineScanOps, ProjectId,
+    Scenario, ScenarioOps, ScenarioSummary, ScenarioVersion, Sha256Hex, record::CaptureRecord,
 };
-use rupicola_api::{ProjectId, Sha256Hex};
 use serde_json::Value;
 use std::path::Path;
 

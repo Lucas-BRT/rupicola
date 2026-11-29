@@ -9,11 +9,9 @@ use crate::{
     services::access::{require, require_reader},
     state::AppState,
 };
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
 use rupicola_api::{
-    Document, DocumentEdit, Role, SystemAction, SystemActionForm, SystemList, SystemPhase,
-    SystemVersion,
+    Document, DocumentEdit, Handle, ProjectId, Role, SystemAction, SystemActionForm, SystemList,
+    SystemPhase, SystemVersion,
 };
 
 /// Lists all design system versions of `project` and which one is adopted.

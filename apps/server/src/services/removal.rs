@@ -11,9 +11,7 @@ use crate::{
     services::access::{access, require_reader},
     state::AppState,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{CaptureRemoval, Citations, PolicyView, Role};
+use rupicola_api::{CaptureId, CaptureRemoval, Citations, PolicyView, ProjectId, Role};
 use std::sync::atomic::Ordering;
 
 /// The project of a live capture, after checking the caller may at least read it.

@@ -1,8 +1,7 @@
 //! `/projects/{id}/design`: a project's design records.
 
 use crate::services::design;
-use rupicola_api::ProjectId;
-use rupicola_api::{DesignEntry, NewDesignEntry};
+use rupicola_api::{DesignEntry, NewDesignEntry, ProjectId};
 
 handler!(
     /// `GET /v1/projects/{id}/design`, newest first.

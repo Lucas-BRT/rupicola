@@ -1,11 +1,10 @@
 //! The `capture_parents` and `capture_parent_events` tables, and the graph they make.
 
 use crate::domain::{ApiError, lineage::Contents};
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{LineageEvent, LineageLink, LineageNode, ParentEdge, record::ParentRef};
+use rupicola_api::{
+    CaptureId, Handle, LineageEvent, LineageLink, LineageNode, ParentEdge, ProjectId, TimestampMs,
+    record::ParentRef,
+};
 use sqlx::{SqliteConnection, SqliteExecutor};
 
 /// The error the database raises when an edge would close a loop.

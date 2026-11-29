@@ -1,9 +1,9 @@
 //! `/projects/{id}/problems` and `/problems/{id}` handlers.
 
 use crate::services::problems;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::{Comment, NewComment, NewProblem, Problem, ProblemPatch, ProblemSummary};
+use rupicola_api::{
+    Comment, NewComment, NewProblem, Problem, ProblemId, ProblemPatch, ProblemSummary, ProjectId,
+};
 
 handler!(
     /// `POST /v1/projects/{id}/problems`

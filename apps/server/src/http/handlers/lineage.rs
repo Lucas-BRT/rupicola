@@ -9,8 +9,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use rupicola_api::CaptureId;
-use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit};
+use rupicola_api::{CaptureDiff, CaptureId, Lineage, LineageGraph, ParentsEdit};
 
 /// How far a lineage graph should reach.
 #[derive(serde::Deserialize)]

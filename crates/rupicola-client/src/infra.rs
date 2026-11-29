@@ -3,9 +3,7 @@
 
 use crate::{McpReply, Result};
 use async_trait::async_trait;
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
-use rupicola_api::{BlobTransferOps, MissingQuery};
+use rupicola_api::{BlobTransferOps, MissingQuery, ProjectId, Sha256Hex};
 use std::collections::BTreeSet;
 
 /// Stored server address and bearer token for a Rupicola client.

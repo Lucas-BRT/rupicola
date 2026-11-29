@@ -7,8 +7,7 @@ use crate::{
     auth::{self, Role},
     redirect,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{Document, DocumentEdit, Guidance, HeadingStyle};
+use rupicola_api::{Document, DocumentEdit, Guidance, HeadingStyle, ProjectId};
 use topcoat::{
     Result,
     context::Cx,

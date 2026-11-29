@@ -6,10 +6,9 @@ use crate::{
     state::Shared,
 };
 use base64::Engine as _;
-use rupicola_api::ArtifactId;
-use rupicola_api::Sha256Hex;
 use rupicola_api::{
-    ArtifactChunk, CaptureStatus, CropRect, VisualDiffMode, VisualDiffReport,
+    ArtifactChunk, ArtifactId, CaptureStatus, CropRect, Sha256Hex, VisualDiffMode,
+    VisualDiffReport,
     record::{
         CaptureRecord, Environment as RecordEnvironment, Host, Member, MemberRole, ParentKind,
         ParentRef, Platform, PlatformFamily, RECORD_FORMAT, RecordKind, ScenarioRef, Software,

@@ -6,8 +6,7 @@ use crate::{
     services::access::{require, require_publisher},
     state::AppState,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{Role, Scenario, ScenarioSummary, ScenarioVersion};
+use rupicola_api::{ProjectId, Role, Scenario, ScenarioSummary, ScenarioVersion};
 
 /// Keeps a definition. Returns the stored version and whether the hash was new.
 pub async fn put(

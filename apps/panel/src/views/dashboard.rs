@@ -17,7 +17,7 @@ use topcoat::{
 pub struct Activity {
     pub project: String,
     pub label: String,
-    pub timestamp_ms: u64,
+    pub timestamp_ms: rupicola_api::TimestampMs,
     pub title: String,
     pub kind: DesignKind,
     pub status: DesignStatus,

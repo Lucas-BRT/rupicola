@@ -4,10 +4,9 @@
 use crate::checks::evaluate_checks;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
 use rupicola_api::{
-    Capture, CapturePlanSpec, CaptureStatus, MissingQuery, NewFinding, Scenario, Viewport,
+    Capture, CapturePlanSpec, CaptureStatus, MissingQuery, NewFinding, ProjectId, Scenario,
+    Sha256Hex, Viewport,
     plan::{plan_from_spec, scenario_cell_plan},
     record::{
         Appearance, CaptureRecord, Display, Environment as RecordEnvironment, Host, Member,

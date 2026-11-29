@@ -10,8 +10,7 @@ use crate::{
     records, redirect,
     views::projects::{ProjectName, Projects, projects_page},
 };
-use rupicola_api::NewProject;
-use rupicola_api::ProjectId;
+use rupicola_api::{NewProject, ProjectId};
 use std::collections::BTreeMap;
 use topcoat::{
     Result,

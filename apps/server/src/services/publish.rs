@@ -12,9 +12,7 @@ use crate::{
     services::{access::require_publisher, limits},
     state::AppState,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{Capture, Limits, Role, record::CaptureRecord};
+use rupicola_api::{Capture, CaptureId, Limits, ProjectId, Role, record::CaptureRecord};
 use sqlx::SqliteConnection;
 
 /// What publishing did.

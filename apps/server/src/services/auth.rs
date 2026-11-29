@@ -10,10 +10,9 @@ use crate::{
     repositories::{accounts, tokens},
     state::AppState,
 };
-use rupicola_api::Handle;
-use rupicola_api::SecretToken;
-use rupicola_api::TokenDigest;
-use rupicola_api::{Credentials, PasswordChange, SessionToken, Setup, TokenKind};
+use rupicola_api::{
+    Credentials, Handle, PasswordChange, SecretToken, SessionToken, Setup, TokenDigest, TokenKind,
+};
 use subtle::ConstantTimeEq;
 
 /// Lockout key shared by setup attempts, which have no account yet.

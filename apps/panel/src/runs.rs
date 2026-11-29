@@ -2,8 +2,7 @@
 //! captures through the [`Api`] and wraps each with its project label.
 
 use super::{Account, PageResult, Panel, Run, StatusCode, auth, backend};
-use rupicola_api::ProjectId;
-use rupicola_api::{Capture, Project};
+use rupicola_api::{Capture, Project, ProjectId};
 use std::sync::Arc;
 use topcoat::context::{Cx, context};
 
@@ -12,13 +11,13 @@ const RECENT_PER_PROJECT: usize = 50;
 
 fn run_of(project: &Project, capture: &Capture) -> Run {
     Run {
-        key: capture.id.as_str().to_owned(),
-        project_id: project.id.as_str().to_owned(),
+        key: capture.id.clone(),
+        project_id: project.id.clone(),
         project: project.label.clone(),
         scenario: capture.scenario.clone(),
         status: capture.status.to_string(),
         inspection: capture.inspection.to_string(),
-        created_at_ms: capture.created_at.get(),
+        created_at_ms: capture.created_at,
         capture: capture.clone(),
     }
 }

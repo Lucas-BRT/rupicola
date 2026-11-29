@@ -2,8 +2,9 @@
 //! the server and an owner tightens for a project.
 
 use crate::services::settings;
-use rupicola_api::ProjectId;
-use rupicola_api::{LimitSettings, LimitValue, RecaptureSettings, RecaptureSettingsPatch};
+use rupicola_api::{
+    LimitSettings, LimitValue, ProjectId, RecaptureSettings, RecaptureSettingsPatch,
+};
 
 handler!(
     /// `GET /v1/settings`

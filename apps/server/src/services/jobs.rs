@@ -18,13 +18,10 @@ use crate::{
     },
     state::{AppState, Shared},
 };
-use rupicola_api::ArtifactId;
-use rupicola_api::FixId;
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
 use rupicola_api::{
-    Capture, Comparison, ComparisonView, FixSelectionRole, Job, JobFailure, JobProgress, JobResult,
-    JobStatus, NewJob, NewSelection, Role, SelectionItem, SelectionMark,
+    ArtifactId, Capture, Comparison, ComparisonView, FixId, FixSelectionRole, Job, JobFailure,
+    JobProgress, JobResult, JobStatus, NewJob, NewSelection, ProjectId, Role, SelectionItem,
+    SelectionMark, Sha256Hex,
 };
 use std::collections::{BTreeMap, HashMap};
 

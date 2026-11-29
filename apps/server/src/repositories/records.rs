@@ -1,10 +1,10 @@
 //! Writing a capture record: the capture, its files, its parents, its screens and its facets.
 
 use crate::domain::ApiError;
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::record::{CaptureRecord, Member};
+use rupicola_api::{
+    CaptureId, ProjectId, TimestampMs,
+    record::{CaptureRecord, Member},
+};
 use sqlx::{SqliteConnection, SqliteExecutor};
 use std::collections::HashMap;
 

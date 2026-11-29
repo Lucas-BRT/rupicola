@@ -1,14 +1,10 @@
 //! The `captures`, `artifacts` and `capture_findings` tables.
 
 use crate::domain::ApiError;
-use rupicola_api::ArtifactId;
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::TimestampMs;
 use rupicola_api::{
-    Artifact, Capture, CaptureSummary, Checkpoint, Clip, Finding, Frame, Tombstone,
+    Artifact, ArtifactId, Capture, CaptureId, CaptureSummary, Checkpoint, Clip, Finding, Frame,
+    Handle, ProjectId, Sha256Hex, TimestampMs, Tombstone,
 };
-use rupicola_api::{ProjectId, Sha256Hex};
 use sqlx::SqliteExecutor;
 
 /// A `captures` row as listed, with its first checkpoint as preview.

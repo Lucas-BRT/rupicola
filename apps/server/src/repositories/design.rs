@@ -1,10 +1,7 @@
 //! The `design_entries` table.
 
 use crate::domain::ApiError;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{DesignEntry, NewDesignEntry};
+use rupicola_api::{DesignEntry, Handle, NewDesignEntry, ProjectId, TimestampMs};
 use sqlx::SqliteExecutor;
 
 macro_rules! select_design {

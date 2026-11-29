@@ -7,10 +7,9 @@ use crate::{
     worktree::{GitWorktreeCheckout, TreeCheckout},
 };
 use anyhow::{Context, Result, bail};
-use rupicola_api::ProjectId;
 use rupicola_api::{
     DEFAULT_VIEWPORT, Job, JobCapture, JobFailure, JobProgress, JobResult, JobStatus,
-    PreviewConfig, Scenario, Viewport,
+    PreviewConfig, ProjectId, Scenario, Viewport,
 };
 use rupicola_client::Api;
 use std::{

@@ -53,22 +53,12 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
         .filter(|entry| {
             entry.scenario == run.scenario
                 && entry.status == CaptureStatus::Complete
-                && entry.id.as_str() != key
+                && entry.id != key
         })
         .cloned()
         .collect();
     let requested = comparison.before;
-    let before = match requested
-        .as_deref()
-        .filter(|before| candidates.iter().any(|candidate| candidate.id == *before))
-    {
-        Some(before) => {
-            let before = runs::find(cx, before).await?.capture;
-            let differs = before.environment != run.environment;
-            Some((before, differs))
-        }
-        None => None,
-    };
+    let before = comparison_base(cx, requested.as_deref(), &candidates, &run.environment).await?;
     let environments_differ = before.as_ref().is_some_and(|(_, differs)| *differs);
     let (before_images, before_artifact_ids) =
         before_checkpoint_maps(before.as_ref().map(|(c, _)| c));
@@ -76,11 +66,14 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
     let citations = if role == Role::Reader {
         None
     } else {
-        p.api.capture_citations(&acc.session, &key).await.ok()
+        p.api
+            .capture_citations(&acc.session, key.as_str())
+            .await
+            .ok()
     };
     let lineage = p
         .api
-        .capture_lineage(&acc.session, &key, Some(2))
+        .capture_lineage(&acc.session, key.as_str(), Some(2))
         .await
         .ok();
     let parity_mismatches =
@@ -92,7 +85,7 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
         );
     let diff = if let Some((before_cap, _)) = &before {
         p.api
-            .compare_captures(&acc.session, before_cap.id.as_str(), &key)
+            .compare_captures(&acc.session, before_cap.id.as_str(), key.as_str())
             .await
             .ok()
     } else {
@@ -140,6 +133,24 @@ async fn load(cx: &Cx, comparison: Comparison, id: String) -> PageResult<Capture
         topics,
         open_problems,
     })
+}
+
+/// The earlier capture to compare with, when `requested` names one of `candidates`, and
+/// whether it was taken in another environment.
+async fn comparison_base(
+    cx: &Cx,
+    requested: Option<&str>,
+    candidates: &[rupicola_api::CaptureSummary],
+    environment: &rupicola_api::Environment,
+) -> PageResult<Option<(rupicola_api::Capture, bool)>> {
+    let Some(before) =
+        requested.filter(|before| candidates.iter().any(|candidate| candidate.id == *before))
+    else {
+        return Ok(None);
+    };
+    let before = runs::find(cx, before).await?.capture;
+    let differs = before.environment != *environment;
+    Ok(Some((before, differs)))
 }
 
 fn before_checkpoint_maps(
@@ -386,7 +397,7 @@ async fn record_inspection(
         .api
         .add_finding(
             &account.session,
-            &run.key,
+            run.key.as_str(),
             &NewFinding {
                 note: note.to_owned(),
                 evidence_artifact_id: evidence
@@ -446,13 +457,13 @@ mod tests {
             plan_digest: None,
         };
         Run {
-            key: "cap-1".to_owned(),
-            project_id: "demo".to_owned(),
+            key: rupicola_api::CaptureId::parse("cap-1").unwrap(),
+            project_id: "demo".parse().unwrap(),
             project: "Demo".to_owned(),
             scenario: "home".to_owned(),
             status: "complete".to_owned(),
             inspection: "pending".to_owned(),
-            created_at_ms: 0,
+            created_at_ms: rupicola_api::TimestampMs::new(0),
             capture,
         }
     }

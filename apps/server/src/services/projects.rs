@@ -6,9 +6,7 @@ use crate::{
     services::access::{access, require},
     state::AppState,
 };
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::{AuditEvent, Member, NewProject, Project, Role, TokenKind};
+use rupicola_api::{AuditEvent, Handle, Member, NewProject, Project, ProjectId, Role, TokenKind};
 use sqlx::SqliteConnection;
 
 /// Audit events returned by one request.

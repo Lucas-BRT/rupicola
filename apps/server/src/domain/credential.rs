@@ -1,8 +1,7 @@
 //! What a machine token, device or invitation must look like.
 
 use super::{ApiError, Principal};
-use rupicola_api::Handle;
-use rupicola_api::TokenKind;
+use rupicola_api::{Handle, TokenKind};
 use std::ops::RangeInclusive;
 
 pub const HOUR_MS: i64 = 60 * 60 * 1000;

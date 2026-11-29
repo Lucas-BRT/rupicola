@@ -7,10 +7,7 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::{NewSelection, Role, Selection};
+use rupicola_api::{Handle, NewSelection, ProjectId, Role, Selection, SelectionId};
 use sqlx::SqliteConnection;
 
 /// Keeps `form` as a selection of `project` inside `tx`; returns its id. Every anchor must be a

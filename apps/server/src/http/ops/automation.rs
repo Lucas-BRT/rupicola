@@ -4,10 +4,9 @@ use crate::{
     services::{jobs, scenarios},
 };
 use async_trait::async_trait;
-use rupicola_api::ProjectId;
 use rupicola_api::{
     Job, JobFailure, JobProgress, JobQueueOps, JobResult, JobWorkerOps, NewJob, OfflineCatalogOps,
-    OfflineScanOps, Scenario, ScenarioOps, ScenarioSummary, ScenarioVersion,
+    OfflineScanOps, ProjectId, Scenario, ScenarioOps, ScenarioSummary, ScenarioVersion,
 };
 use serde_json::Value;
 use std::path::Path;

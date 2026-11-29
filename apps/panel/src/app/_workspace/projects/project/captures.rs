@@ -8,8 +8,7 @@ use crate::{
     PageResult, StatusCode, auth, auth::Role, project::Filter, records, redirect,
     views::project::captures_tab,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{NewTopic, TopicMove, TopicRename};
+use rupicola_api::{NewTopic, ProjectId, TopicMove, TopicRename};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use topcoat::{
@@ -188,12 +187,7 @@ async fn loaded_captures(cx: &Cx, filter: Filter) -> Result<impl View> {
             .topic_captures(&acc.session, tid, false)
             .await
             .unwrap_or_default();
-        Some(
-            captures
-                .into_iter()
-                .map(|c| c.id.into_inner())
-                .collect::<BTreeSet<String>>(),
-        )
+        Some(captures.into_iter().map(|c| c.id).collect::<BTreeSet<_>>())
     } else {
         None
     };

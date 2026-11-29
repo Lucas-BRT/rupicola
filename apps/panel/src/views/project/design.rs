@@ -132,7 +132,7 @@ async fn record_item(cx: &Cx, entry: &DesignEntry) -> Result<impl View> {
             <p class="muted">(entry.entry.status.label())
                 if let Some(surface) = &entry.entry.surface { " · " (surface) }
                 if let Some(author) = &entry.author { " · " (author.as_str()) }
-                " · " moment(epoch_ms: records::millis(entry.created_at))
+                " · " moment(epoch_ms: entry.created_at)
             </p>
             <p class="whitespace-pre-wrap">(&entry.entry.note)</p>
             if let Some(url) = entry.entry.reference.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://")) {

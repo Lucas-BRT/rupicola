@@ -11,8 +11,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{Job, JobFailure, JobProgress, JobResult, NewJob};
+use rupicola_api::{Job, JobFailure, JobProgress, JobResult, NewJob, ProjectId};
 use serde::Deserialize;
 
 /// `GET /v1/projects/{id}/jobs?open=true`

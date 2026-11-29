@@ -4,9 +4,7 @@ use crate::{
     domain::{ApiError, design_system::Stored, secret::now_ms},
     repositories::corrupt,
 };
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::SystemItem;
+use rupicola_api::{Handle, ProjectId, SystemItem};
 use sqlx::{SqliteConnection, SqliteExecutor};
 
 /// Versions the list shows.

@@ -1,10 +1,7 @@
 //! `scenario_versions`: capture definitions kept by the hash of the parsed definition.
 
 use crate::domain::ApiError;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
+use rupicola_api::{Handle, ProjectId, Scenario, ScenarioSummary, ScenarioVersion, TimestampMs};
 use sqlx::SqlitePool;
 
 /// A `scenario_versions` row.

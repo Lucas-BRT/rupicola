@@ -9,8 +9,7 @@ use crate::{
     services::access::require_publisher,
     state::AppState,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{LimitSetting, Limits, Role};
+use rupicola_api::{LimitSetting, Limits, ProjectId, Role};
 
 fn limits(rows: &[SettingRow]) -> Vec<(LimitSetting, u64)> {
     rows.iter()

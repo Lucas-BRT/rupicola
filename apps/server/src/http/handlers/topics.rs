@@ -10,9 +10,9 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{CaptureSummary, NewTopic, Topic, TopicMove, TopicRename, TopicTree};
+use rupicola_api::{
+    CaptureId, CaptureSummary, NewTopic, ProjectId, Topic, TopicMove, TopicRename, TopicTree,
+};
 use serde::Deserialize;
 
 handler!(

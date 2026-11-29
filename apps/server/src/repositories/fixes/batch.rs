@@ -3,11 +3,7 @@ use crate::{
     domain::ApiError,
     repositories::{MAX_LIST_ITEMS, push_in, selections},
 };
-use rupicola_api::FixId;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::{Fix, FixSelection, Review, Step};
+use rupicola_api::{Fix, FixId, FixSelection, ProblemId, ProjectId, Review, SelectionId, Step};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 

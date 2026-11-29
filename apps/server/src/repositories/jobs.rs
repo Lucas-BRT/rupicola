@@ -1,12 +1,9 @@
 //! `capture_jobs` and `capture_job_captures`: requests to run a scenario, and what they made.
 
 use crate::domain::ApiError;
-use rupicola_api::CaptureId;
-use rupicola_api::FixId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{Job, JobCapture, JobStatus, TreeSpec};
+use rupicola_api::{
+    CaptureId, FixId, Handle, Job, JobCapture, JobStatus, ProjectId, TimestampMs, TreeSpec,
+};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 

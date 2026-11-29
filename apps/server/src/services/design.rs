@@ -6,8 +6,7 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{DesignEntry, NewDesignEntry, Role};
+use rupicola_api::{DesignEntry, NewDesignEntry, ProjectId, Role};
 
 /// A project's records, newest first.
 pub async fn list(

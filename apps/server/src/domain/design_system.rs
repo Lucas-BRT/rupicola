@@ -1,10 +1,9 @@
 //! Design system domain rules: token/contrast validation, fingerprinting and version lifecycle.
 
 use crate::domain::{ApiError, secret::now_ms};
-use rupicola_api::Handle;
 use rupicola_api::{
-    Document, Outcome, SystemAction, SystemActionForm, SystemNote, SystemPhase, SystemReport,
-    SystemVersion,
+    Document, Handle, Outcome, SystemAction, SystemActionForm, SystemNote, SystemPhase,
+    SystemReport, SystemVersion,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

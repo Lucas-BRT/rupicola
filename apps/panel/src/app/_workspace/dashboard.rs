@@ -62,7 +62,7 @@ async fn load(cx: &Cx, filter: Filter) -> PageResult<Dashboard> {
                 .map(|entry| Activity {
                     project: id.clone(),
                     label: label.clone(),
-                    timestamp_ms: records::millis(entry.created_at),
+                    timestamp_ms: entry.created_at,
                     title: entry.entry.title.clone(),
                     kind: entry.entry.kind,
                     status: entry.entry.status,

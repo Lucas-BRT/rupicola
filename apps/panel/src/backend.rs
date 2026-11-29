@@ -3,10 +3,9 @@
 
 use crate::{Account, Panel, auth};
 use http::StatusCode;
-use rupicola_api::ProjectId;
 use rupicola_api::{
     Capture, CaptureSummary, DesignEntry, Fix, FixSummary, Job, Problem, ProblemSummary, Project,
-    RecaptureSettings, SystemList, SystemVersion,
+    ProjectId, RecaptureSettings, SystemList, SystemVersion,
 };
 use std::sync::Arc;
 use topcoat::context::{Cx, context, memoize};

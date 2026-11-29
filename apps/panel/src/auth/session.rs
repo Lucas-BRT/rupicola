@@ -14,8 +14,9 @@ use crate::{
     redirect, render_error, status, view,
 };
 use http::{HeaderMap, Method, header};
-use rupicola_api::ProjectId;
-use rupicola_api::{Credentials as SignIn, Me, PasswordChange, Register, Setup, TokenKind};
+use rupicola_api::{
+    Credentials as SignIn, Me, PasswordChange, ProjectId, Register, Setup, TokenKind,
+};
 use rupicola_client::{Api, ClientError};
 
 const MS_PER_SEC: i64 = 1000;

@@ -11,11 +11,9 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use rupicola_api::CredentialId;
-use rupicola_api::ProjectId;
 use rupicola_api::{
-    Credential, Invite, IssuedCredential, IssuedInvite, NewCredential, NewInvite, Project, Redeem,
-    Register, SessionToken,
+    Credential, CredentialId, Invite, IssuedCredential, IssuedInvite, NewCredential, NewInvite,
+    Project, ProjectId, Redeem, Register, SessionToken,
 };
 
 /// `POST /v1/tokens`

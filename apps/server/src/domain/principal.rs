@@ -1,10 +1,7 @@
 //! Who is calling, and what that lets them do in a project.
 
 use super::ApiError;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TokenDigest;
-use rupicola_api::{Role, TokenKind};
+use rupicola_api::{Handle, ProjectId, Role, TokenDigest, TokenKind};
 
 /// The verified owner of the bearer token on a request.
 pub struct Principal {

@@ -15,9 +15,9 @@ use crate::{
     services::access::{require, require_publisher, require_reader},
     state::AppState,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{CaptureDiff, Lineage, LineageGraph, ParentsEdit, Role, record::ParentRef};
+use rupicola_api::{
+    CaptureDiff, CaptureId, Lineage, LineageGraph, ParentsEdit, ProjectId, Role, record::ParentRef,
+};
 
 /// The project of a live capture, after checking the caller may act there as `role`. A device
 /// may only read.

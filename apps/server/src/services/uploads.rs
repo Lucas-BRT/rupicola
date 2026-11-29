@@ -12,8 +12,7 @@ use crate::{
     state::AppState,
     storage::blobs::Upload,
 };
-use rupicola_api::{Limits, Role};
-use rupicola_api::{ProjectId, Sha256Hex};
+use rupicola_api::{Limits, ProjectId, Role, Sha256Hex};
 use std::time::Duration;
 
 /// A file being received into a project.

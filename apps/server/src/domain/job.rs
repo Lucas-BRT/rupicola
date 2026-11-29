@@ -1,8 +1,7 @@
 //! Capture job rules: what a request must satisfy, and how long a runner keeps a job.
 
 use super::ApiError;
-use rupicola_api::FixId;
-use rupicola_api::{NewJob, TreeSpec};
+use rupicola_api::{FixId, NewJob, TreeSpec};
 use rupicola_capture::session::valid_id;
 use std::collections::BTreeSet;
 

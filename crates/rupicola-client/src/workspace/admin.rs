@@ -1,13 +1,11 @@
 use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
-use rupicola_api::CredentialId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
 use rupicola_api::{
-    AuditEvent, AuthSessionOps, Credential, Credentials, IssuedCredential, IssuedInvite,
-    LimitSettings, LimitValue, Member, NewCredential, NewInvite, PasswordChange, PolicyView,
-    Project, ProjectAdminOps, Redeem, Register, SessionToken, Setup, TokenOps,
+    AuditEvent, AuthSessionOps, Credential, CredentialId, Credentials, Handle, IssuedCredential,
+    IssuedInvite, LimitSettings, LimitValue, Member, NewCredential, NewInvite, PasswordChange,
+    PolicyView, Project, ProjectAdminOps, ProjectId, Redeem, Register, SessionToken, Setup,
+    TokenOps,
 };
 
 #[async_trait]

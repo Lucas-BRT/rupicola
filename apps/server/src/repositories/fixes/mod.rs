@@ -1,23 +1,16 @@
 //! SQLite queries for `fixes`, `fix_problems`, `fix_tactics`, `fix_files`,
 //! `fix_comparisons`, `fix_selections`, `fix_steps` and `fix_reviews`.
 
-use rupicola_api::ArtifactId;
-use rupicola_api::CaptureId;
-use rupicola_api::FixId;
-use rupicola_api::Handle;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::TimestampMs;
+use rupicola_api::{
+    ArtifactId, CaptureId, Comparison, Fix, FixId, FixSelection, FixSelectionRole, FixStatus,
+    FixSummary, Handle, NewFix, NewStep, ProblemId, ProblemStatus, ProjectId, Review, SelectionId,
+    Step, TimestampMs,
+};
 mod batch;
 
 pub use batch::list_details;
 
 use crate::{domain::ApiError, repositories::selections};
-use rupicola_api::{
-    Comparison, Fix, FixSelection, FixSelectionRole, FixStatus, FixSummary, NewFix, NewStep,
-    ProblemStatus, Review, Step,
-};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::{BTreeSet, HashMap};
 

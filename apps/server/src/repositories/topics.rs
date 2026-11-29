@@ -2,11 +2,7 @@
 
 use crate::domain::ApiError;
 use crate::domain::topic::Change;
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::Topic;
+use rupicola_api::{CaptureId, Handle, ProjectId, TimestampMs, Topic};
 use sqlx::SqliteExecutor;
 
 /// What the database says when a name is already taken among siblings.

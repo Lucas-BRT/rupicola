@@ -7,11 +7,9 @@ use crate::{
     },
     repositories::corrupt,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{Citation, CitationKind, DeletionPolicy};
+use rupicola_api::{
+    CaptureId, Citation, CitationKind, DeletionPolicy, Handle, ProjectId, TimestampMs,
+};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 /// The project's policy as it stands, before the server's ceiling.

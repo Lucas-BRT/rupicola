@@ -30,7 +30,7 @@ pub async fn problem_detail(
             <a class="button button-ghost" href=(format!("{base}/problems")) data-nav-partial="">"← All problems"</a>
             moment(epoch_ms: item.created_at_ms)
         </div>
-        <article class="surface problem-card" id=(format!("problem-{}", item.id)) data-problem-card=(&item.id)>
+        <article class="surface problem-card" id=(format!("problem-{}", item.id)) data-problem-card=(item.id.as_str())>
             <header class="propose-head">
                 <div>
                     <div class="propose-badges">
@@ -68,7 +68,7 @@ pub async fn problem_detail(
             if !selections.is_empty() {
                 problem_selections(
                     base: base,
-                    problem_id: &item.id,
+                    problem_id: item.id.as_str(),
                     selections: &selections,
                     can_uncite: role != Role::Reader,
                     token: token,

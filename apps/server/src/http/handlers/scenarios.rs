@@ -10,8 +10,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
+use rupicola_api::{ProjectId, Scenario, ScenarioSummary, ScenarioVersion};
 
 /// `POST /v1/projects/{id}/scenarios`: 201 for a definition the project has not had, 200 when
 /// the same one is pushed again.

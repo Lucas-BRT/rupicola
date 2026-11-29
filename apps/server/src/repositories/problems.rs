@@ -1,16 +1,9 @@
 //! SQLite queries for `problems`, `problem_rules`, `problem_selections` and `problem_comments`.
 
 use crate::{domain::ApiError, repositories::selections};
-use rupicola_api::ArtifactId;
-use rupicola_api::CaptureId;
-use rupicola_api::Handle;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::TimestampMs;
 use rupicola_api::{
-    Comment, NewProblem, Problem, ProblemPatch, ProblemStatus, ProblemSummary, Rule, Selection,
-    Severity,
+    ArtifactId, CaptureId, Comment, Handle, NewProblem, Problem, ProblemId, ProblemPatch,
+    ProblemStatus, ProblemSummary, ProjectId, Rule, Selection, SelectionId, Severity, TimestampMs,
 };
 use sqlx::{SqliteConnection, SqlitePool};
 

@@ -1,8 +1,6 @@
 //! The `server_settings` and `project_settings` tables.
 
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
+use rupicola_api::{Handle, ProjectId, TimestampMs};
 use sqlx::SqliteExecutor;
 
 /// A stored setting, as text.

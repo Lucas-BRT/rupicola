@@ -1,8 +1,7 @@
 use crate::publish::Bundle;
 use crate::session::Remote;
 use anyhow::{Context, Result, bail};
-use rupicola_api::ProjectId;
-use rupicola_api::Sha256Hex;
+use rupicola_api::{ProjectId, Sha256Hex};
 use rupicola_client::{McpReply, McpTransport, WorkspaceClient, upload_missing_blobs};
 use serde_json::{Value, json};
 use std::path::Path;

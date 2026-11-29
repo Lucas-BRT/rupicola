@@ -1,12 +1,9 @@
 //! Credentials other than sessions in the `tokens` table, and the `invites` table.
 
 use crate::{domain::ApiError, repositories::corrupt};
-use rupicola_api::CredentialId;
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::TokenDigest;
-use rupicola_api::{Credential, Invite, TokenKind};
+use rupicola_api::{
+    Credential, CredentialId, Handle, Invite, ProjectId, TimestampMs, TokenDigest, TokenKind,
+};
 use sqlx::SqliteExecutor;
 
 /// A `tokens` row, as shown to its owner.

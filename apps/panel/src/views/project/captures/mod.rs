@@ -12,7 +12,7 @@ use crate::components::{
     form::csrf,
 };
 use crate::project::Filter;
-use rupicola_api::Topic;
+use rupicola_api::{CaptureId, Topic};
 use std::collections::BTreeSet;
 use topcoat::{
     Result,
@@ -32,7 +32,7 @@ pub async fn captures_tab(
     assets: Vec<AssetOption>,
     problems: Vec<Problem>,
     topics: Vec<Topic>,
-    topic_run_ids: Option<BTreeSet<String>>,
+    topic_run_ids: Option<BTreeSet<CaptureId>>,
 ) -> Result<impl View> {
     let account = context::<Account>(cx);
     Ok(view! {
@@ -105,7 +105,7 @@ pub async fn captures_tab(
                         || a.scenario.to_lowercase().contains(&q);
                     let matches_topic = topic_run_ids
                         .as_ref()
-                        .is_none_or(|ids| ids.contains(&a.run_key));
+                        .is_none_or(|ids| ids.contains(a.run_key.as_str()));
                     matches_health && matches_view && matches_q && matches_topic
                 })
                 .collect();
@@ -289,7 +289,7 @@ fn run_env_summary(run: &Run) -> String {
         parts.push(scheme.clone());
     }
     if parts.is_empty() {
-        run.key.clone()
+        run.key.as_str().to_owned()
     } else {
         parts.join(" · ")
     }
@@ -345,7 +345,7 @@ async fn run_row(
             if can_extract {
                 <form method="post" action=(format!("{base}/problems/analyze")) class="inline-action">
                     csrf(token: token)
-                    <input type="hidden" name="run_key" value=(&run.key)>
+                    <input type="hidden" name="run_key" value=(run.key.as_str())>
                     <button class="button button-ghost" type="submit" aria-label="Extract problems from capture">"Extract"</button>
                 </form>
                 if !active_topic.is_empty() {
@@ -353,7 +353,7 @@ async fn run_row(
                         csrf(token: token)
                         <input type="hidden" name="action" value="unfile">
                         <input type="hidden" name="topic_id" value=(active_topic)>
-                        <input type="hidden" name="capture_id" value=(&run.key)>
+                        <input type="hidden" name="capture_id" value=(run.key.as_str())>
                         <button class="button button-ghost" type="submit" aria-label="Remove capture from topic">"Unfile"</button>
                     </form>
                 }

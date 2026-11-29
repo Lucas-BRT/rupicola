@@ -1,11 +1,8 @@
 //! What every page of a project needs: who may see it, what it is called and which files its
 //! captures hold.
 
-use crate::{
-    Account, PageResult, Panel, Run, StatusCode, auth, auth::Role, backend, media, runs, safe_name,
-};
-use rupicola_api::Checkpoint;
-use rupicola_api::ProjectId;
+use crate::{Account, PageResult, Panel, Run, StatusCode, auth, auth::Role, backend, media, runs};
+use rupicola_api::{Checkpoint, ProjectId};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use topcoat::context::Cx;
@@ -70,7 +67,7 @@ impl Filter {
         let query = self.q.as_deref().unwrap_or("").trim().to_lowercase();
         self.project
             .as_deref()
-            .is_none_or(|p| p.is_empty() || p == run.project_id)
+            .is_none_or(|p| p.is_empty() || p == run.project_id.as_str())
             && match state {
                 "pending" => run.inspection == "pending" && run.status == "complete",
                 "blocked" => run.status == "blocked",
@@ -101,11 +98,9 @@ pub async fn project_catalog(cx: &Cx) -> PageResult<BTreeMap<String, String>> {
 pub async fn catalog(cx: &Cx, runs: &[Run]) -> PageResult<BTreeMap<String, String>> {
     let mut projects = project_catalog(cx).await?;
     for run in runs {
-        if safe_name(&run.project_id) {
-            projects
-                .entry(run.project_id.clone())
-                .or_insert_with(|| run.project.clone());
-        }
+        projects
+            .entry(run.project_id.as_str().to_owned())
+            .or_insert_with(|| run.project.clone());
     }
     Ok(projects)
 }
@@ -120,7 +115,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
         }
         for item in &capture.checkpoints {
             all_assets.push(AssetOption {
-                run_key: run.key.clone(),
+                run_key: run.key.as_str().to_owned(),
                 scenario: run.scenario.clone(),
                 name: item.id.clone(),
                 url: media::url(item.artifact.id.as_str()),
@@ -130,7 +125,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
         for clip in &capture.clips {
             if let Some(video) = &clip.video {
                 all_assets.push(AssetOption {
-                    run_key: run.key.clone(),
+                    run_key: run.key.as_str().to_owned(),
                     scenario: run.scenario.clone(),
                     name: clip.id.clone(),
                     url: media::url(video.id.as_str()),
@@ -139,7 +134,7 @@ pub fn assets(related: &[&Run], id: &str) -> Vec<AssetOption> {
             }
             if let Some(sheet) = &clip.sheet {
                 all_assets.push(AssetOption {
-                    run_key: run.key.clone(),
+                    run_key: run.key.as_str().to_owned(),
                     scenario: run.scenario.clone(),
                     name: format!("{} · sheet", clip.id),
                     url: media::url(sheet.id.as_str()),

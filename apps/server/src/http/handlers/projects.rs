@@ -9,9 +9,9 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::{AuditEvent, Member, MemberRole, NewProject, Project, ProjectUpdate};
+use rupicola_api::{
+    AuditEvent, Handle, Member, MemberRole, NewProject, Project, ProjectId, ProjectUpdate,
+};
 
 handler!(
     /// `GET /v1/projects`

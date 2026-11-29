@@ -6,14 +6,12 @@ use crate::{
     Account, Deserialize, PageResult, Panel, StatusCode, auth,
     auth::Role,
     project::access_lists,
-    safe_name,
     views::credential::credential_slip,
     views::project::{Tab, settings::settings_tab},
 };
-use rupicola_api::ProjectId;
 use rupicola_api::{
     Credential, DEFAULT_ALLOW_AGENT_MISMATCH_OVERRIDE, DEFAULT_AUTO_RECAPTURE, DEFAULT_BASE_REF,
-    DeletionPolicy, LimitValue, NewCredential, NewInvite, PolicyView, RecaptureSettings,
+    DeletionPolicy, LimitValue, NewCredential, NewInvite, PolicyView, ProjectId, RecaptureSettings,
     RecaptureSettingsPatch, ScenarioSummary,
 };
 use topcoat::{
@@ -103,9 +101,6 @@ async fn change_access(cx: &Cx, Form(form): Form<ProjectAction>) -> Result<impl 
     let project = current_meta(cx).await.as_ref().map_err(|e| fail(*e))?;
     let (panel, account) = (panel(cx), account(cx));
     auth::check_csrf(&account, &form.csrf).map_err(fail)?;
-    if !safe_name(project.id.as_str()) {
-        return Err(fail(StatusCode::NOT_FOUND));
-    }
     if project.role != Role::Owner {
         return Err(fail(StatusCode::FORBIDDEN));
     }

@@ -11,9 +11,9 @@ use crate::{
     services::access::{require, require_publisher},
     state::AppState,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{CaptureSummary, NewTopic, Role, Topic, TopicMove, TopicTree};
+use rupicola_api::{
+    CaptureId, CaptureSummary, NewTopic, ProjectId, Role, Topic, TopicMove, TopicTree,
+};
 
 /// Who may do what: people by role; a capture device may read and file its captures.
 async fn allow(

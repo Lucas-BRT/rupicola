@@ -1,10 +1,7 @@
 //! The `projects` and `members` tables.
 
 use crate::{domain::ApiError, repositories::corrupt};
-use rupicola_api::Handle;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
-use rupicola_api::{Member, Project, Role};
+use rupicola_api::{Handle, Member, Project, ProjectId, Role, TimestampMs};
 use sqlx::SqliteExecutor;
 
 /// A `projects` row with the caller's role in it, if any.

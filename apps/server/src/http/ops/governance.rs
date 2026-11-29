@@ -4,17 +4,13 @@ use crate::{
     services::{design, design_systems, fixes, problems, selections, topics},
 };
 use async_trait::async_trait;
-use rupicola_api::CaptureId;
-use rupicola_api::FixId;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
 use rupicola_api::{
-    CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps, DesignSystemWriteOps,
-    DocumentEdit, Fix, FixReadOps, FixSelectionLink, FixSelectionOps, FixSummary, FixWriteOps,
-    NewComment, NewDesignEntry, NewFix, NewProblem, NewReview, NewSelection, NewStep, NewTopic,
-    Problem, ProblemPatch, ProblemReadOps, ProblemSelectionOps, ProblemSummary, ProblemWriteOps,
-    Selection, SelectionOps, Step, SystemActionForm, SystemList, SystemVersion, Topic, TopicMove,
+    CaptureId, CaptureSummary, Comment, DesignEntry, DesignLogOps, DesignSystemReadOps,
+    DesignSystemWriteOps, DocumentEdit, Fix, FixId, FixReadOps, FixSelectionLink, FixSelectionOps,
+    FixSummary, FixWriteOps, NewComment, NewDesignEntry, NewFix, NewProblem, NewReview,
+    NewSelection, NewStep, NewTopic, Problem, ProblemId, ProblemPatch, ProblemReadOps,
+    ProblemSelectionOps, ProblemSummary, ProblemWriteOps, ProjectId, Selection, SelectionId,
+    SelectionOps, Step, SystemActionForm, SystemList, SystemVersion, Topic, TopicMove,
     TopicReadOps, TopicRename, TopicTree, TopicWriteOps,
 };
 

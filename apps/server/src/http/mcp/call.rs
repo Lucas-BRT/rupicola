@@ -3,18 +3,14 @@ use crate::{
     http::ops::ServerOps,
     state::Shared,
 };
-use rupicola_api::ArtifactId;
-use rupicola_api::CaptureId;
-use rupicola_api::FixId;
-use rupicola_api::ProblemId;
-use rupicola_api::SelectionId;
 use rupicola_api::{
-    CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect, DocumentEdit,
-    FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult, NewComment,
-    NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview, NewSelection,
-    NewStep, NewTopic, ParentsEdit, ProblemPatch, ProjectId, ProjectUpdate, PublishCaptureRequest,
-    RecaptureSettingsPatch, RecordClipRequest, Scenario, SnapshotCheckpointRequest,
-    SystemActionForm, TopicMove, TopicRename, VisualDiffMode, WorkspaceOps,
+    ArtifactId, CaptureId, CaptureRemoval, CaptureRunRequest, ContactSheetRequest, CropRect,
+    DocumentEdit, FixId, FixSelectionLink, FrameSampleStrategy, JobFailure, JobProgress, JobResult,
+    NewComment, NewDesignEntry, NewFinding, NewFix, NewJob, NewProblem, NewProject, NewReview,
+    NewSelection, NewStep, NewTopic, ParentsEdit, ProblemId, ProblemPatch, ProjectId,
+    ProjectUpdate, PublishCaptureRequest, RecaptureSettingsPatch, RecordClipRequest, Scenario,
+    SelectionId, SnapshotCheckpointRequest, SystemActionForm, TopicMove, TopicRename,
+    VisualDiffMode, WorkspaceOps,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

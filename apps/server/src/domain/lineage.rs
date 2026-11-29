@@ -2,8 +2,7 @@
 //! must say, and what changed between two captures.
 
 use super::ApiError;
-use rupicola_api::CaptureId;
-use rupicola_api::{CaptureDiff, ChangedFile, FacetChange, ParentsEdit};
+use rupicola_api::{CaptureDiff, CaptureId, ChangedFile, FacetChange, ParentsEdit};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// Longest reason an edit may give, in characters.

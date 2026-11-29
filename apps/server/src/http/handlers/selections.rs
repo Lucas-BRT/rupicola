@@ -1,9 +1,7 @@
 //! `/projects/{id}/selections` and `/selections/{id}` handlers.
 
 use crate::services::selections;
-use rupicola_api::ProjectId;
-use rupicola_api::SelectionId;
-use rupicola_api::{NewSelection, Selection};
+use rupicola_api::{NewSelection, ProjectId, Selection, SelectionId};
 
 handler!(
     /// `POST /v1/projects/{id}/selections`: keeps a selection to cite later.

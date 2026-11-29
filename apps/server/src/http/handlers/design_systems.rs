@@ -1,8 +1,7 @@
 //! `/projects/{id}/design-systems` handlers.
 
 use crate::services::design_systems;
-use rupicola_api::ProjectId;
-use rupicola_api::{DocumentEdit, SystemActionForm, SystemList, SystemVersion};
+use rupicola_api::{DocumentEdit, ProjectId, SystemActionForm, SystemList, SystemVersion};
 
 handler!(
     /// `GET /v1/projects/{id}/design-systems`

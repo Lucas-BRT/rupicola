@@ -1,5 +1,16 @@
-use rupicola_api::CredentialId;
-use rupicola_api::{ProjectId, Sha256Hex};
+use rupicola_api::{
+    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
+    CaptureSummary, Citations, Comment, Credential, CredentialId, Credentials, DesignEntry,
+    DocumentEdit, Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job,
+    JobFailure, JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph,
+    Me, Member, Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding,
+    NewFix, NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
+    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
+    ProjectId, ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register,
+    Scenario, ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, SetupStatus,
+    Sha256Hex, Step, SystemActionForm, SystemList, SystemVersion, Topic, TopicMove, TopicRename,
+    TopicTree,
+};
 mod transport;
 
 pub use transport::HttpApi;
@@ -8,18 +19,6 @@ use self::transport::{JSON, LONG_TIMEOUT, MCP_PATH, OCTET_STREAM, encode_segment
 use crate::{Api, ArtifactBody, ClientError, McpReply, Result};
 use async_trait::async_trait;
 use reqwest::{Method, header};
-use rupicola_api::{
-    AuditEvent, Capture, CaptureCapabilities, CaptureDiff, CapturePage, CaptureRemoval,
-    CaptureSummary, Citations, Comment, Credential, Credentials, DesignEntry, DocumentEdit,
-    Finding, Fix, FixSelectionLink, FixSummary, IssuedCredential, IssuedInvite, Job, JobFailure,
-    JobProgress, JobResult, LimitSettings, LimitValue, Limits, Lineage, LineageGraph, Me, Member,
-    Missing, MissingQuery, NewComment, NewCredential, NewDesignEntry, NewFinding, NewFix,
-    NewInvite, NewJob, NewProblem, NewProject, NewReview, NewSelection, NewStep, NewTopic,
-    ParentsEdit, PasswordChange, PolicyView, Problem, ProblemPatch, ProblemSummary, Project,
-    ProjectUpdate, RecaptureSettings, RecaptureSettingsPatch, Redeem, Register, Scenario,
-    ScenarioSummary, ScenarioVersion, Selection, SessionToken, Setup, SetupStatus, Step,
-    SystemActionForm, SystemList, SystemVersion, Topic, TopicMove, TopicRename, TopicTree,
-};
 
 #[async_trait]
 impl Api for HttpApi {

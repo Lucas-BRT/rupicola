@@ -4,8 +4,9 @@ use crate::{
     services::{capture_exec, media, visual},
 };
 use async_trait::async_trait;
-use rupicola_api::ArtifactId;
-use rupicola_api::{ArtifactChunk, Capture, CaptureExecutionOps, MediaInspectOps, VisualDiffOps};
+use rupicola_api::{
+    ArtifactChunk, ArtifactId, Capture, CaptureExecutionOps, MediaInspectOps, VisualDiffOps,
+};
 
 #[async_trait]
 impl CaptureExecutionOps for ServerOps {

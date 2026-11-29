@@ -2,8 +2,7 @@
 
 use crate::PageResult;
 use crate::backend;
-use rupicola_api::ProjectId;
-use rupicola_api::{SystemList, SystemVersion};
+use rupicola_api::{ProjectId, SystemList, SystemVersion};
 use topcoat::context::Cx;
 
 /// The versions of a project's design system and the one being looked at.

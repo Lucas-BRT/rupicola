@@ -1,8 +1,7 @@
 //! `/projects/{id}/limits`: what the caller may upload to a project.
 
 use crate::services::limits;
-use rupicola_api::Limits;
-use rupicola_api::ProjectId;
+use rupicola_api::{Limits, ProjectId};
 
 handler!(
     /// `GET /v1/projects/{id}/limits`

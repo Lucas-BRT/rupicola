@@ -16,15 +16,10 @@ use crate::{
     },
     state::AppState,
 };
-use rupicola_api::ArtifactId;
-use rupicola_api::FixId;
-use rupicola_api::ProblemId;
-use rupicola_api::ProjectId;
-use rupicola_api::TimestampMs;
 use rupicola_api::{
-    CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
-    FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemStatus, Role, SelectionItem,
-    SelectionMark, Step, TokenKind,
+    ArtifactId, CapturePlanSpec, ComparisonView, Fix, FixId, FixSelectionLink, FixSelectionRole,
+    FixStatus, FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemId, ProblemStatus,
+    ProjectId, Role, SelectionItem, SelectionMark, Step, TimestampMs, TokenKind,
 };
 use sqlx::SqliteConnection;
 use std::collections::BTreeSet;

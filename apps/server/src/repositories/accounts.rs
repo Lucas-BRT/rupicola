@@ -1,7 +1,6 @@
 //! The `accounts` table.
 
-use rupicola_api::Handle;
-use rupicola_api::TimestampMs;
+use rupicola_api::{Handle, TimestampMs};
 use sqlx::SqliteExecutor;
 
 pub async fn password_hash(

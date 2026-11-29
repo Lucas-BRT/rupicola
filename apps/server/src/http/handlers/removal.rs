@@ -1,9 +1,7 @@
 //! `/captures/{id}` removal, `/captures/{id}/citations` and `/projects/{id}/deletion-policy`.
 
 use crate::services::removal;
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
-use rupicola_api::{CaptureRemoval, Citations, PolicyView};
+use rupicola_api::{CaptureId, CaptureRemoval, Citations, PolicyView, ProjectId};
 
 handler!(
     /// `GET /v1/captures/{id}/citations`: what cites the capture, the captures that descend from it,

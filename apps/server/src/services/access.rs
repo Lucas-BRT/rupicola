@@ -5,8 +5,7 @@ use crate::{
     repositories::projects,
     state::AppState,
 };
-use rupicola_api::ProjectId;
-use rupicola_api::{Role, TokenKind};
+use rupicola_api::{ProjectId, Role, TokenKind};
 
 /// Resolves the caller's access to `project`.
 ///

@@ -12,10 +12,9 @@ use axum::{
     http::StatusCode,
     response::Response,
 };
-use rupicola_api::CaptureId;
-use rupicola_api::ProjectId;
 use rupicola_api::{
-    Capture, CaptureCapabilities, CaptureSummary, Finding, Missing, MissingQuery, NewFinding,
+    Capture, CaptureCapabilities, CaptureId, CaptureSummary, Finding, Missing, MissingQuery,
+    NewFinding, ProjectId,
 };
 
 /// 201 for a file stored now, 200 for one already kept.
