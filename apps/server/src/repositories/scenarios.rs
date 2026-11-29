@@ -5,25 +5,14 @@ use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
 use sqlx::SqlitePool;
 
 /// A `scenario_versions` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = ScenarioVersion)]
 struct VersionRow {
     hash: String,
+    #[row(rename = "scenario", json)]
     definition: String,
     author: Option<String>,
     created_at: i64,
-}
-
-impl TryFrom<VersionRow> for ScenarioVersion {
-    type Error = ApiError;
-
-    fn try_from(row: VersionRow) -> Result<Self, ApiError> {
-        Ok(Self {
-            hash: row.hash,
-            scenario: serde_json::from_str(&row.definition).map_err(anyhow::Error::from)?,
-            author: row.author,
-            created_at: row.created_at,
-        })
-    }
 }
 
 /// Stores a version, or makes the existing one the latest again. Returns whether the hash

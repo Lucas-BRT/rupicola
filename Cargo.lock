@@ -714,7 +714,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2108,7 +2108,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2378,6 +2378,7 @@ version = "0.1.1"
 dependencies = [
  "async-trait",
  "rupicola-capture",
+ "rupicola-macros",
  "rupicola-protocol",
  "serde",
  "serde_json",
@@ -2389,7 +2390,7 @@ dependencies = [
 [[package]]
 name = "rupicola-capture"
 version = "0.3.0"
-source = "git+https://github.com/Lucas-BRT/rupicola-protocol.git?branch=develop#a1875442318f80b1a1d505776622464548a8ff93"
+source = "git+https://github.com/Lucas-BRT/rupicola-protocol.git?branch=develop#d6a53108c65006d352aaf93f9de3213403455a5c"
 dependencies = [
  "async-trait",
  "maybe-async-cfg",
@@ -2430,6 +2431,15 @@ dependencies = [
  "syn 2.0.119",
  "tempfile",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "rupicola-macros"
+version = "0.1.1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2479,7 +2489,7 @@ dependencies = [
 [[package]]
 name = "rupicola-protocol"
 version = "0.3.0"
-source = "git+https://github.com/Lucas-BRT/rupicola-protocol.git?branch=develop#a1875442318f80b1a1d505776622464548a8ff93"
+source = "git+https://github.com/Lucas-BRT/rupicola-protocol.git?branch=develop#d6a53108c65006d352aaf93f9de3213403455a5c"
 dependencies = [
  "serde",
  "serde_json",
@@ -2502,6 +2512,7 @@ dependencies = [
  "rupicola-api",
  "rupicola-capture",
  "rupicola-core",
+ "rupicola-macros",
  "rupicola-protocol",
  "serde",
  "serde_json",
@@ -2555,7 +2566,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2614,7 +2625,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3188,7 +3199,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4243,7 +4254,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

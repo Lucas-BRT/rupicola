@@ -1,65 +1,30 @@
 //! `/captures/{id}` removal, `/captures/{id}/citations` and `/projects/{id}/deletion-policy`.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::removal,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::removal;
 use rupicola_api::{CaptureRemoval, Citations, PolicyView};
 
-/// `GET /v1/captures/{id}/citations`: what cites the capture, the captures that descend from it,
-/// and what removing it would take.
-pub async fn citations(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(capture): Path<String>,
-) -> Result<Json<Citations>, ApiError> {
-    removal::citations(&state, &principal, &capture)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/captures/{id}/citations`: what cites the capture, the captures that descend from it,
+    /// and what removing it would take.
+    citations(capture) -> Citations => removal::citations
+);
 
-/// `DELETE /v1/captures/{id}`: removes the capture, leaving a tombstone. A cited capture needs
-/// an owner, a policy that allows it and the confirmation the citations returned. An open
-/// problem left with no live proof goes back to needs-reprocess.
-pub async fn remove(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(capture): Path<String>,
-    Json(form): Json<CaptureRemoval>,
-) -> Result<StatusCode, ApiError> {
-    removal::remove(&state, &principal, &capture, &form)
-        .await
-        .map(|()| StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/captures/{id}`: removes the capture, leaving a tombstone. A cited capture needs
+    /// an owner, a policy that allows it and the confirmation the citations returned. An open
+    /// problem left with no live proof goes back to needs-reprocess.
+    no_content remove(capture; form: CaptureRemoval) => removal::remove
+);
 
-/// `GET /v1/projects/{id}/deletion-policy`
-pub async fn policy(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<PolicyView>, ApiError> {
-    removal::policy(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/deletion-policy`
+    policy(project) -> PolicyView => removal::policy
+);
 
-/// `PUT /v1/projects/{id}/deletion-policy`: owners choose whether a cited capture may go.
-pub async fn set_policy(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<PolicyView>,
-) -> Result<Json<PolicyView>, ApiError> {
-    removal::set_policy(&state, &principal, &project, &form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/projects/{id}/deletion-policy`: owners choose whether a cited capture may go.
+    set_policy(project; form: PolicyView) -> PolicyView => removal::set_policy
+);
 
 #[cfg(test)]
 mod tests {

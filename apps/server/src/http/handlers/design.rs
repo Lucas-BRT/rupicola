@@ -1,36 +1,17 @@
 //! `/projects/{id}/design`: a project's design records.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::design,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::design;
 use rupicola_api::{DesignEntry, NewDesignEntry};
 
-/// `GET /v1/projects/{id}/design`, newest first.
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<DesignEntry>>, ApiError> {
-    design::list(&state, &principal, &project).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/design`, newest first.
+    list(project) -> Vec<DesignEntry> => design::list
+);
 
-/// `POST /v1/projects/{id}/design`
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<NewDesignEntry>,
-) -> Result<(StatusCode, Json<DesignEntry>), ApiError> {
-    let entry = design::create(&state, &principal, &project, form).await?;
-    Ok((StatusCode::CREATED, Json(entry)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/design`
+    created create(project; form: NewDesignEntry) -> DesignEntry => move design::create
+);
 
 #[cfg(test)]
 mod tests {

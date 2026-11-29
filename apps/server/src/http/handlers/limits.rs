@@ -1,26 +1,12 @@
 //! `/projects/{id}/limits`: what the caller may upload to a project.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::limits,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-};
+use crate::services::limits;
 use rupicola_api::Limits;
 
-/// `GET /v1/projects/{id}/limits`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Limits>, ApiError> {
-    limits::of_project(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/limits`
+    get(project) -> Limits => limits::of_project
+);
 
 #[cfg(test)]
 mod tests {

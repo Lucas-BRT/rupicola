@@ -13,14 +13,10 @@ use axum::{
 use rupicola_api::{CaptureSummary, NewTopic, Topic, TopicMove, TopicRename, TopicTree};
 use serde::Deserialize;
 
-/// `GET /v1/projects/{id}/topics`
-pub async fn tree(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<TopicTree>, ApiError> {
-    topics::tree(&state, &principal, &project).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/topics`
+    tree(project) -> TopicTree => topics::tree
+);
 
 /// `POST /v1/projects/{id}/topics`: 201 when something was made, 200 when it all existed.
 pub async fn create(
@@ -50,17 +46,10 @@ pub async fn rename(
         .map(Json)
 }
 
-/// `PUT /v1/topics/{id}/parent`
-pub async fn move_to(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(topic): Path<String>,
-    Json(form): Json<TopicMove>,
-) -> Result<Json<Topic>, ApiError> {
-    topics::move_to(&state, &principal, &topic, &form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/topics/{id}/parent`
+    move_to(topic; form: TopicMove) -> Topic => topics::move_to
+);
 
 #[derive(Deserialize)]
 pub struct Removal {
@@ -97,25 +86,15 @@ pub async fn captures(
         .map(Json)
 }
 
-/// `PUT /v1/topics/{id}/captures/{capture}`
-pub async fn file(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((topic, capture)): Path<(String, String)>,
-) -> Result<StatusCode, ApiError> {
-    topics::file(&state, &principal, &topic, &capture).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `PUT /v1/topics/{id}/captures/{capture}`
+    no_content file(topic, capture) => topics::file
+);
 
-/// `DELETE /v1/topics/{id}/captures/{capture}`
-pub async fn unfile(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((topic, capture)): Path<(String, String)>,
-) -> Result<StatusCode, ApiError> {
-    topics::unfile(&state, &principal, &topic, &capture).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/topics/{id}/captures/{capture}`
+    no_content unfile(topic, capture) => topics::unfile
+);
 
 #[cfg(test)]
 mod tests {

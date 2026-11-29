@@ -3,6 +3,8 @@
 //! Every route the backend serves takes and returns types from this crate, so a
 //! client and the server cannot drift apart.
 
+extern crate self as rupicola_api;
+
 use serde::{Deserialize, Serialize};
 
 #[macro_use]
@@ -22,6 +24,7 @@ mod project_config;
 pub mod record;
 mod removal;
 mod scenarios;
+pub mod schema;
 mod selections;
 mod topics;
 pub use design::*;
@@ -35,7 +38,9 @@ pub use plan_spec::*;
 pub use problems::*;
 pub use project_config::*;
 pub use removal::*;
+pub use rupicola_macros::JsonSchema;
 pub use scenarios::*;
+pub use schema::JsonSchema;
 pub use selections::*;
 pub use text_enum::UnknownValue;
 pub use topics::*;

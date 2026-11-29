@@ -7,29 +7,17 @@ use rupicola_api::{
 use sqlx::SqliteExecutor;
 
 /// A `captures` row as listed, with its first checkpoint as preview.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = CaptureSummary)]
 struct SummaryRow {
     id: String,
     scenario: String,
+    #[row(parse)]
     status: String,
+    #[row(parse)]
     inspection: String,
     created_at: i64,
     preview: Option<String>,
-}
-
-impl TryFrom<SummaryRow> for CaptureSummary {
-    type Error = ApiError;
-
-    fn try_from(row: SummaryRow) -> Result<Self, Self::Error> {
-        Ok(Self {
-            id: row.id,
-            scenario: row.scenario,
-            status: row.status.parse().map_err(super::corrupt)?,
-            inspection: row.inspection.parse().map_err(super::corrupt)?,
-            created_at: row.created_at,
-            preview: row.preview,
-        })
-    }
 }
 
 /// A `captures` row.
@@ -53,25 +41,14 @@ struct CaptureRow {
 }
 
 /// A `capture_findings` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(into = Finding)]
 struct FindingRow {
     id: String,
     note: String,
     evidence_artifact_id: Option<String>,
     author: Option<String>,
     created_at: i64,
-}
-
-impl From<FindingRow> for Finding {
-    fn from(row: FindingRow) -> Self {
-        Self {
-            id: row.id,
-            note: row.note,
-            evidence_artifact_id: row.evidence_artifact_id,
-            author: row.author,
-            created_at: row.created_at,
-        }
-    }
 }
 
 /// An `artifacts` row.

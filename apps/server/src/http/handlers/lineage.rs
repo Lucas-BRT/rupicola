@@ -29,37 +29,20 @@ pub async fn graph(
         .map(Json)
 }
 
-/// `GET /v1/captures/{a}/compare/{b}`
-pub async fn compare(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((before, after)): Path<(String, String)>,
-) -> Result<Json<CaptureDiff>, ApiError> {
-    lineage::compare(&state, &principal, &before, &after)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/captures/{a}/compare/{b}`
+    compare(before, after) -> CaptureDiff => lineage::compare
+);
 
-/// `GET /v1/captures/{id}/parents`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(capture): Path<String>,
-) -> Result<Json<Lineage>, ApiError> {
-    lineage::get(&state, &principal, &capture).await.map(Json)
-}
+handler!(
+    /// `GET /v1/captures/{id}/parents`
+    get(capture) -> Lineage => lineage::get
+);
 
-/// `PUT /v1/captures/{id}/parents`
-pub async fn edit(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(capture): Path<String>,
-    Json(form): Json<ParentsEdit>,
-) -> Result<Json<Lineage>, ApiError> {
-    lineage::edit(&state, &principal, &capture, &form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/captures/{id}/parents`
+    edit(capture; form: ParentsEdit) -> Lineage => lineage::edit
+);
 
 #[cfg(test)]
 mod tests {

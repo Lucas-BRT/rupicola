@@ -1,106 +1,49 @@
 //! `/projects/{id}/fixes` and `/fixes/{id}` handlers.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::fixes,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::fixes;
 use rupicola_api::{Fix, FixSelectionLink, FixSummary, NewFix, NewReview, NewStep, Step};
 
-/// `POST /v1/projects/{id}/fixes`
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(form): Json<NewFix>,
-) -> Result<(StatusCode, Json<Fix>), ApiError> {
-    fixes::create(&state, &principal, &project, &form)
-        .await
-        .map(|fix| (StatusCode::CREATED, Json(fix)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/fixes`
+    created create(project; form: NewFix) -> Fix => fixes::create
+);
 
-/// `GET /v1/projects/{id}/fixes`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<FixSummary>>, ApiError> {
-    fixes::list(&state, &principal, &project).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/fixes`
+    list(project) -> Vec<FixSummary> => fixes::list
+);
 
-/// `GET /v1/projects/{id}/fixes/details`
-pub async fn list_details(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<Fix>>, ApiError> {
-    fixes::list_details(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/fixes/details`
+    list_details(project) -> Vec<Fix> => fixes::list_details
+);
 
-/// `GET /v1/fixes/{id}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Fix>, ApiError> {
-    fixes::get(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/fixes/{id}`
+    get(id) -> Fix => fixes::get
+);
 
-/// `POST /v1/fixes/{id}/steps`: records one more verified step of the work.
-pub async fn add_step(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(step): Json<NewStep>,
-) -> Result<(StatusCode, Json<Step>), ApiError> {
-    fixes::add_step(&state, &principal, &id, step)
-        .await
-        .map(|step| (StatusCode::CREATED, Json(step)))
-}
+handler!(
+    /// `POST /v1/fixes/{id}/steps`: records one more verified step of the work.
+    created add_step(id; step: NewStep) -> Step => move fixes::add_step
+);
 
-/// `POST /v1/fixes/{id}/reviews`
-pub async fn review(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(form): Json<NewReview>,
-) -> Result<Json<Fix>, ApiError> {
-    fixes::review(&state, &principal, &id, &form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `POST /v1/fixes/{id}/reviews`
+    review(id; form: NewReview) -> Fix => fixes::review
+);
 
-/// `PUT /v1/fixes/{id}/selections/{selection}`: the fix cites a selection of the same project
-/// as its baseline or as proof that it works.
-pub async fn cite_selection(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((id, selection)): Path<(String, String)>,
-    Json(link): Json<FixSelectionLink>,
-) -> Result<Json<Fix>, ApiError> {
-    fixes::cite_selection(&state, &principal, &id, &selection, &link)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/fixes/{id}/selections/{selection}`: the fix cites a selection of the same project
+    /// as its baseline or as proof that it works.
+    cite_selection(id, selection; link: FixSelectionLink) -> Fix => fixes::cite_selection
+);
 
-/// `DELETE /v1/fixes/{id}/selections/{selection}`: the fix stops citing a selection, which
-/// stays.
-pub async fn uncite_selection(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((id, selection)): Path<(String, String)>,
-) -> Result<Json<Fix>, ApiError> {
-    fixes::uncite_selection(&state, &principal, &id, &selection)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `DELETE /v1/fixes/{id}/selections/{selection}`: the fix stops citing a selection, which
+    /// stays.
+    uncite_selection(id, selection) -> Fix => fixes::uncite_selection
+);
 
 #[cfg(test)]
 mod tests {

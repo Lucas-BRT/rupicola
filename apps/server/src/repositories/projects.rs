@@ -5,30 +5,14 @@ use rupicola_api::{Member, Project, Role};
 use sqlx::SqliteExecutor;
 
 /// A `projects` row with the caller's role in it, if any.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = Project)]
 struct ProjectRow {
     id: String,
     label: String,
     created_at: i64,
+    #[row(opt_parse)]
     role: Option<String>,
-}
-
-impl TryFrom<ProjectRow> for Project {
-    type Error = ApiError;
-
-    fn try_from(row: ProjectRow) -> Result<Self, Self::Error> {
-        Ok(Self {
-            id: row.id,
-            label: row.label,
-            created_at: row.created_at,
-            role: row
-                .role
-                .as_deref()
-                .map(str::parse)
-                .transpose()
-                .map_err(corrupt)?,
-        })
-    }
 }
 
 /// A `projects` row without a role.

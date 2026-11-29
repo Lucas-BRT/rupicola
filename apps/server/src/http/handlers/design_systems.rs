@@ -1,73 +1,32 @@
 //! `/projects/{id}/design-systems` handlers.
 
-use crate::{
-    domain::{ApiError, Principal},
-    services::design_systems,
-    state::Shared,
-};
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use crate::services::design_systems;
 use rupicola_api::{DocumentEdit, SystemActionForm, SystemList, SystemVersion};
 
-/// `GET /v1/projects/{id}/design-systems`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<SystemList>, ApiError> {
-    design_systems::list(&state, &principal, &project)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/design-systems`
+    list(project) -> SystemList => design_systems::list
+);
 
-/// `GET /v1/projects/{id}/design-systems/{version}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, id)): Path<(String, String)>,
-) -> Result<Json<SystemVersion>, ApiError> {
-    design_systems::get(&state, &principal, &project, &id)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/design-systems/{version}`
+    get(project, id) -> SystemVersion => design_systems::get
+);
 
-/// `POST /v1/projects/{id}/design-systems`: a new draft, starting from the adopted version.
-pub async fn create(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<(StatusCode, Json<SystemVersion>), ApiError> {
-    design_systems::create(&state, &principal, &project)
-        .await
-        .map(|version| (StatusCode::CREATED, Json(version)))
-}
+handler!(
+    /// `POST /v1/projects/{id}/design-systems`: a new draft, starting from the adopted version.
+    created create(project) -> SystemVersion => design_systems::create
+);
 
-/// `PUT /v1/projects/{id}/design-systems/{version}/document`
-pub async fn edit(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, id)): Path<(String, String)>,
-    Json(form): Json<DocumentEdit>,
-) -> Result<Json<SystemVersion>, ApiError> {
-    design_systems::edit(&state, &principal, &project, &id, form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `PUT /v1/projects/{id}/design-systems/{version}/document`
+    edit(project, id; form: DocumentEdit) -> SystemVersion => move design_systems::edit
+);
 
-/// `POST /v1/projects/{id}/design-systems/{version}/actions`
-pub async fn act(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path((project, id)): Path<(String, String)>,
-    Json(form): Json<SystemActionForm>,
-) -> Result<Json<SystemVersion>, ApiError> {
-    design_systems::act(&state, &principal, &project, &id, &form)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `POST /v1/projects/{id}/design-systems/{version}/actions`
+    act(project, id; form: SystemActionForm) -> SystemVersion => design_systems::act
+);
 
 #[cfg(test)]
 mod tests {

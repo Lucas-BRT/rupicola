@@ -58,57 +58,30 @@ pub async fn upload(
     receiving.finish(&state).await.map(stored)
 }
 
-/// `POST /v1/projects/{id}/blobs/missing`
-pub async fn missing(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-    Json(query): Json<MissingQuery>,
-) -> Result<Json<Missing>, ApiError> {
-    captures::missing(&state, &principal, &project, &query)
-        .await
-        .map(Json)
-}
+handler!(
+    /// `POST /v1/projects/{id}/blobs/missing`
+    missing(project; query: MissingQuery) -> Missing => captures::missing
+);
 
-/// `GET /v1/projects/{id}/captures`
-pub async fn list(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(project): Path<String>,
-) -> Result<Json<Vec<CaptureSummary>>, ApiError> {
-    captures::list(&state, &principal, &project).await.map(Json)
-}
+handler!(
+    /// `GET /v1/projects/{id}/captures`
+    list(project) -> Vec<CaptureSummary> => captures::list
+);
 
-/// `GET /v1/captures/{id}`
-pub async fn get(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-) -> Result<Json<Capture>, ApiError> {
-    captures::get(&state, &principal, &id).await.map(Json)
-}
+handler!(
+    /// `GET /v1/captures/{id}`
+    get(id) -> Capture => captures::get
+);
 
-/// `POST /v1/captures/{id}/findings`
-pub async fn add_finding(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(form): Json<NewFinding>,
-) -> Result<(StatusCode, Json<Finding>), ApiError> {
-    let finding = captures::add_finding(&state, &principal, &id, form).await?;
-    Ok((StatusCode::CREATED, Json(finding)))
-}
+handler!(
+    /// `POST /v1/captures/{id}/findings`
+    created add_finding(id; form: NewFinding) -> Finding => move captures::add_finding
+);
 
-/// `POST /v1/captures/{id}/recapture`
-pub async fn recapture(
-    State(state): State<Shared>,
-    principal: Principal,
-    Path(id): Path<String>,
-    Json(form): Json<rupicola_api::RecaptureRequest>,
-) -> Result<(StatusCode, Json<rupicola_api::Job>), ApiError> {
-    let job = crate::services::jobs::recapture_from_capture(&state, &principal, &id, &form).await?;
-    Ok((StatusCode::CREATED, Json(job)))
-}
+handler!(
+    /// `POST /v1/captures/{id}/recapture`
+    created recapture(id; form: rupicola_api::RecaptureRequest) -> rupicola_api::Job => crate::services::jobs::recapture_from_capture
+);
 
 /// `GET /v1/artifacts/{id}`: the file's bytes, for readers of its project.
 pub async fn artifact(

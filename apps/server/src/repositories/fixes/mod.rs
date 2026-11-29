@@ -14,27 +14,16 @@ use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::{BTreeSet, HashMap};
 
 /// A `fixes` row as listed.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = FixSummary)]
 struct SummaryRow {
     id: String,
     title: String,
+    #[row(parse)]
     status: String,
+    #[row(try_from)]
     problems: i64,
     updated_at: i64,
-}
-
-impl TryFrom<SummaryRow> for FixSummary {
-    type Error = ApiError;
-
-    fn try_from(row: SummaryRow) -> Result<Self, ApiError> {
-        Ok(Self {
-            id: row.id,
-            title: row.title,
-            status: row.status.parse().map_err(anyhow::Error::from)?,
-            problems: usize::try_from(row.problems).map_err(anyhow::Error::from)?,
-            updated_at: row.updated_at,
-        })
-    }
 }
 
 /// A `fixes` row; its problems, tactics, files, comparisons, steps and reviews live in their
@@ -53,42 +42,26 @@ pub(super) struct FixRow {
 }
 
 /// A `fix_comparisons` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = Comparison, extra(stale = false))]
 pub(super) struct ComparisonRow {
     label: String,
     route: String,
     viewport: String,
     theme: String,
+    #[row(rename = "before")]
     before_artifact_id: String,
+    #[row(rename = "after")]
     after_artifact_id: String,
+    #[row(rename = "diff")]
     diff_artifact_id: Option<String>,
     changed_ratio: Option<f64>,
+    #[row(parse)]
     view: String,
     base_revision: String,
     revision: String,
+    #[row(json)]
     applied_fixes: String,
-}
-
-impl TryFrom<ComparisonRow> for Comparison {
-    type Error = ApiError;
-
-    fn try_from(row: ComparisonRow) -> Result<Self, ApiError> {
-        Ok(Self {
-            label: row.label,
-            view: row.view.parse().map_err(anyhow::Error::from)?,
-            base_revision: row.base_revision,
-            revision: row.revision,
-            applied_fixes: serde_json::from_str(&row.applied_fixes).map_err(anyhow::Error::from)?,
-            stale: false,
-            route: row.route,
-            viewport: row.viewport,
-            theme: row.theme,
-            before: row.before_artifact_id,
-            after: row.after_artifact_id,
-            diff: row.diff_artifact_id,
-            changed_ratio: row.changed_ratio,
-        })
-    }
 }
 
 /// Ids of the project's approved fixes, which an integrated comparison is taken against.
@@ -121,49 +94,29 @@ pub(super) fn comparisons_of(
 }
 
 /// A `fix_steps` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(into = Step, nest(step = NewStep))]
 pub(super) struct StepRow {
+    #[row(group = step)]
     title: String,
+    #[row(group = step)]
     detail: String,
+    #[row(group = step)]
     verification: String,
+    #[row(group = step, rename = "evidence")]
     evidence_artifact_id: Option<String>,
     created_at: i64,
 }
 
-impl From<StepRow> for Step {
-    fn from(row: StepRow) -> Self {
-        Self {
-            step: NewStep {
-                title: row.title,
-                detail: row.detail,
-                verification: row.verification,
-                evidence: row.evidence_artifact_id,
-            },
-            created_at: row.created_at,
-        }
-    }
-}
-
 /// A `fix_reviews` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = Review)]
 pub(super) struct ReviewRow {
     author: Option<String>,
+    #[row(parse)]
     outcome: String,
     comment: String,
     created_at: i64,
-}
-
-impl TryFrom<ReviewRow> for Review {
-    type Error = ApiError;
-
-    fn try_from(row: ReviewRow) -> Result<Self, ApiError> {
-        Ok(Self {
-            author: row.author,
-            outcome: row.outcome.parse().map_err(anyhow::Error::from)?,
-            comment: row.comment,
-            created_at: row.created_at,
-        })
-    }
 }
 
 /// The project that owns `fix`, if it exists.

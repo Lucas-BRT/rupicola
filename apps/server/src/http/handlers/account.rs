@@ -5,28 +5,18 @@ use crate::{
     services::auth,
     state::Shared,
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 use rupicola_api::{Credentials, Me, PasswordChange, SessionToken, Setup, SetupStatus};
 
-/// `POST /v1/sessions`
-pub async fn sign_in(
-    State(state): State<Shared>,
-    Json(form): Json<Credentials>,
-) -> Result<(StatusCode, Json<SessionToken>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(auth::sign_in(&state, form).await?),
-    ))
-}
+handler!(
+    /// `POST /v1/sessions`
+    anon created sign_in(; form: Credentials) -> SessionToken => move auth::sign_in
+);
 
-/// `DELETE /v1/sessions/current`
-pub async fn sign_out(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<StatusCode, ApiError> {
-    auth::sign_out(&state, &principal).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/sessions/current`
+    no_content sign_out() => auth::sign_out
+);
 
 /// `GET /v1/me`
 pub async fn me(principal: Principal) -> Json<Me> {
@@ -38,24 +28,15 @@ pub async fn me(principal: Principal) -> Json<Me> {
     })
 }
 
-/// `PUT /v1/me/password`
-pub async fn change_password(
-    State(state): State<Shared>,
-    principal: Principal,
-    Json(form): Json<PasswordChange>,
-) -> Result<StatusCode, ApiError> {
-    auth::change_password(&state, &principal, form).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `PUT /v1/me/password`
+    no_content change_password(; form: PasswordChange) => move auth::change_password
+);
 
-/// `DELETE /v1/sessions/others`
-pub async fn sign_out_others(
-    State(state): State<Shared>,
-    principal: Principal,
-) -> Result<StatusCode, ApiError> {
-    auth::sign_out_others(&state, &principal).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
+handler!(
+    /// `DELETE /v1/sessions/others`
+    no_content sign_out_others() => auth::sign_out_others
+);
 
 /// `GET /v1/setup`
 pub async fn setup_status(State(state): State<Shared>) -> Result<Json<SetupStatus>, ApiError> {
@@ -64,10 +45,7 @@ pub async fn setup_status(State(state): State<Shared>) -> Result<Json<SetupStatu
     }))
 }
 
-/// `POST /v1/setup`
-pub async fn setup(
-    State(state): State<Shared>,
-    Json(form): Json<Setup>,
-) -> Result<(StatusCode, Json<SessionToken>), ApiError> {
-    Ok((StatusCode::CREATED, Json(auth::setup(&state, form).await?)))
-}
+handler!(
+    /// `POST /v1/setup`
+    anon created setup(; form: Setup) -> SessionToken => move auth::setup
+);
