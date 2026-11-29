@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "eval-runner"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2367,7 +2367,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2386,7 +2386,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-api"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "rupicola-capture",
@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-client"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "proc-macro2",
@@ -2448,7 +2448,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-macros"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2457,7 +2457,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-panel"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2478,7 +2478,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-photographer"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2510,7 +2510,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-server"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2545,7 +2545,7 @@ dependencies = [
 
 [[package]]
 name = "rupicola-site"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "http",
