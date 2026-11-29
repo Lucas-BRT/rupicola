@@ -6,6 +6,14 @@
 //! at build time by `sqlx::migrate!` and recorded (with checksums) in
 //! `_sqlx_migrations`. Never edit a file that has shipped: add a new one.
 
+/// Builds a compile-time `SELECT` query string from a column list and `FROM ...` tail,
+/// avoiding `format!` + `sqlx::AssertSqlSafe` when sharing column projections across queries.
+macro_rules! select_cols {
+    ($cols:expr, $tail:expr) => {
+        concat!("SELECT ", $cols, " ", $tail)
+    };
+}
+
 pub mod accounts;
 pub mod audit;
 pub mod blobs;

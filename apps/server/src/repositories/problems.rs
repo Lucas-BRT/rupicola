@@ -8,31 +8,19 @@ use rupicola_api::{
 use sqlx::{SqliteConnection, SqlitePool};
 
 /// A `problems` row as listed.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(try_into = ProblemSummary)]
 struct SummaryRow {
     id: String,
     title: String,
+    #[row(parse)]
     status: String,
+    #[row(parse)]
     severity: String,
+    #[row(parse)]
     origin: String,
     route: String,
     updated_at: i64,
-}
-
-impl TryFrom<SummaryRow> for ProblemSummary {
-    type Error = ApiError;
-
-    fn try_from(row: SummaryRow) -> Result<Self, ApiError> {
-        Ok(Self {
-            id: row.id,
-            title: row.title,
-            status: row.status.parse().map_err(anyhow::Error::from)?,
-            severity: row.severity.parse().map_err(anyhow::Error::from)?,
-            origin: row.origin.parse().map_err(anyhow::Error::from)?,
-            route: row.route,
-            updated_at: row.updated_at,
-        })
-    }
 }
 
 /// A `problems` row; its rules, evidence and comments live in their own tables.
@@ -55,41 +43,22 @@ struct ProblemRow {
 }
 
 /// A `problem_rules` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(into = Rule)]
 struct RuleRow {
     scope: String,
     code: String,
     title: String,
 }
 
-impl From<RuleRow> for Rule {
-    fn from(row: RuleRow) -> Self {
-        Self {
-            scope: row.scope,
-            code: row.code,
-            title: row.title,
-        }
-    }
-}
-
 /// A `problem_comments` row.
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, rupicola_macros::RowInto)]
+#[row(into = Comment)]
 struct CommentRow {
     id: String,
     author: Option<String>,
     text: String,
     created_at: i64,
-}
-
-impl From<CommentRow> for Comment {
-    fn from(row: CommentRow) -> Self {
-        Self {
-            id: row.id,
-            author: row.author,
-            text: row.text,
-            created_at: row.created_at,
-        }
-    }
 }
 
 impl ProblemRow {
