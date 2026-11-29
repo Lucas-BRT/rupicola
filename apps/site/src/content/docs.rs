@@ -12,182 +12,175 @@ pub struct DocPage {
     pub markdown: &'static str,
 }
 
+macro_rules! doc_page {
+    ($slug:literal, $group:literal, $title:literal, $path:literal) => {
+        DocPage {
+            slug: $slug,
+            group: $group,
+            title: $title,
+            source_path: $path,
+            markdown: include_str!(concat!("../../../../", $path)),
+        }
+    };
+}
+
 pub const DOCS: &[DocPage] = &[
-    DocPage {
-        slug: "overview",
-        group: "Getting Started",
-        title: "README & CLI Reference",
-        source_path: "README.md",
-        markdown: include_str!("../../../../README.md"),
-    },
-    DocPage {
-        slug: "skill",
-        group: "Getting Started",
-        title: "SKILL.md Entrypoint",
-        source_path: "SKILL.md",
-        markdown: include_str!("../../../../SKILL.md"),
-    },
-    DocPage {
-        slug: "common",
-        group: "Core Rules",
-        title: "Shared Rules (common.md)",
-        source_path: "reference/common.md",
-        markdown: include_str!("../../../../reference/common.md"),
-    },
-    DocPage {
-        slug: "visual-verification",
-        group: "Core Rules",
-        title: "Visual Verification",
-        source_path: "reference/visual-verification.md",
-        markdown: include_str!("../../../../reference/visual-verification.md"),
-    },
-    DocPage {
-        slug: "critique",
-        group: "Core Rules",
-        title: "Visual Critique",
-        source_path: "reference/critique.md",
-        markdown: include_str!("../../../../reference/critique.md"),
-    },
-    DocPage {
-        slug: "architecture",
-        group: "Core Rules",
-        title: "Architecture Criteria",
-        source_path: "reference/architecture.md",
-        markdown: include_str!("../../../../reference/architecture.md"),
-    },
-    DocPage {
-        slug: "workflows/plan",
-        group: "Workflows",
-        title: "Plan Workflow",
-        source_path: "reference/workflows/plan.md",
-        markdown: include_str!("../../../../reference/workflows/plan.md"),
-    },
-    DocPage {
-        slug: "workflows/build",
-        group: "Workflows",
-        title: "Build Workflow",
-        source_path: "reference/workflows/build.md",
-        markdown: include_str!("../../../../reference/workflows/build.md"),
-    },
-    DocPage {
-        slug: "workflows/review",
-        group: "Workflows",
-        title: "Review Workflow",
-        source_path: "reference/workflows/review.md",
-        markdown: include_str!("../../../../reference/workflows/review.md"),
-    },
-    DocPage {
-        slug: "workflows/improve",
-        group: "Workflows",
-        title: "Improve Workflow",
-        source_path: "reference/workflows/improve.md",
-        markdown: include_str!("../../../../reference/workflows/improve.md"),
-    },
-    DocPage {
-        slug: "ux/layout",
-        group: "UX Principles",
-        title: "Layout",
-        source_path: "reference/ux/layout.md",
-        markdown: include_str!("../../../../reference/ux/layout.md"),
-    },
-    DocPage {
-        slug: "ux/typography",
-        group: "UX Principles",
-        title: "Typography",
-        source_path: "reference/ux/typography.md",
-        markdown: include_str!("../../../../reference/ux/typography.md"),
-    },
-    DocPage {
-        slug: "ux/color",
-        group: "UX Principles",
-        title: "Color",
-        source_path: "reference/ux/color.md",
-        markdown: include_str!("../../../../reference/ux/color.md"),
-    },
-    DocPage {
-        slug: "ux/motion",
-        group: "UX Principles",
-        title: "Motion",
-        source_path: "reference/ux/motion.md",
-        markdown: include_str!("../../../../reference/ux/motion.md"),
-    },
-    DocPage {
-        slug: "ux/accessibility",
-        group: "UX Principles",
-        title: "Accessibility",
-        source_path: "reference/ux/accessibility.md",
-        markdown: include_str!("../../../../reference/ux/accessibility.md"),
-    },
-    DocPage {
-        slug: "ux/content",
-        group: "UX Principles",
-        title: "Content & Copy",
-        source_path: "reference/ux/content.md",
-        markdown: include_str!("../../../../reference/ux/content.md"),
-    },
-    DocPage {
-        slug: "environments/web",
-        group: "Environments",
-        title: "Web Environment",
-        source_path: "reference/environments/web.md",
-        markdown: include_str!("../../../../reference/environments/web.md"),
-    },
-    DocPage {
-        slug: "environments/desktop",
-        group: "Environments",
-        title: "Desktop Environment",
-        source_path: "reference/environments/desktop.md",
-        markdown: include_str!("../../../../reference/environments/desktop.md"),
-    },
-    DocPage {
-        slug: "environments/webview",
-        group: "Environments",
-        title: "Webview Environment",
-        source_path: "reference/environments/webview.md",
-        markdown: include_str!("../../../../reference/environments/webview.md"),
-    },
-    DocPage {
-        slug: "frameworks/topcoat",
-        group: "Frameworks",
-        title: "Topcoat",
-        source_path: "reference/frameworks/topcoat.md",
-        markdown: include_str!("../../../../reference/frameworks/topcoat.md"),
-    },
-    DocPage {
-        slug: "frameworks/iced",
-        group: "Frameworks",
-        title: "Iced",
-        source_path: "reference/frameworks/iced.md",
-        markdown: include_str!("../../../../reference/frameworks/iced.md"),
-    },
-    DocPage {
-        slug: "frameworks/leptos",
-        group: "Frameworks",
-        title: "Leptos",
-        source_path: "reference/frameworks/leptos.md",
-        markdown: include_str!("../../../../reference/frameworks/leptos.md"),
-    },
-    DocPage {
-        slug: "frameworks/dioxus",
-        group: "Frameworks",
-        title: "Dioxus",
-        source_path: "reference/frameworks/dioxus.md",
-        markdown: include_str!("../../../../reference/frameworks/dioxus.md"),
-    },
-    DocPage {
-        slug: "frameworks/gpui",
-        group: "Frameworks",
-        title: "GPUI",
-        source_path: "reference/frameworks/gpui.md",
-        markdown: include_str!("../../../../reference/frameworks/gpui.md"),
-    },
-    DocPage {
-        slug: "frameworks/gtk4",
-        group: "Frameworks",
-        title: "GTK4",
-        source_path: "reference/frameworks/gtk4.md",
-        markdown: include_str!("../../../../reference/frameworks/gtk4.md"),
-    },
+    // Getting Started
+    doc_page!(
+        "overview",
+        "Getting Started",
+        "README & CLI Reference",
+        "README.md"
+    ),
+    doc_page!(
+        "skill",
+        "Getting Started",
+        "SKILL.md Entrypoint",
+        "SKILL.md"
+    ),
+    // Core Rules
+    doc_page!(
+        "common",
+        "Core Rules",
+        "Shared Rules (common.md)",
+        "reference/common.md"
+    ),
+    doc_page!(
+        "visual-verification",
+        "Core Rules",
+        "Visual Verification",
+        "reference/visual-verification.md"
+    ),
+    doc_page!(
+        "critique",
+        "Core Rules",
+        "Visual Critique",
+        "reference/critique.md"
+    ),
+    doc_page!(
+        "architecture",
+        "Core Rules",
+        "Architecture Criteria",
+        "reference/architecture.md"
+    ),
+    // Workflows
+    doc_page!(
+        "workflows/plan",
+        "Workflows",
+        "Plan Workflow",
+        "reference/workflows/plan.md"
+    ),
+    doc_page!(
+        "workflows/build",
+        "Workflows",
+        "Build Workflow",
+        "reference/workflows/build.md"
+    ),
+    doc_page!(
+        "workflows/review",
+        "Workflows",
+        "Review Workflow",
+        "reference/workflows/review.md"
+    ),
+    doc_page!(
+        "workflows/improve",
+        "Workflows",
+        "Improve Workflow",
+        "reference/workflows/improve.md"
+    ),
+    // UX Principles
+    doc_page!(
+        "ux/layout",
+        "UX Principles",
+        "Layout",
+        "reference/ux/layout.md"
+    ),
+    doc_page!(
+        "ux/typography",
+        "UX Principles",
+        "Typography",
+        "reference/ux/typography.md"
+    ),
+    doc_page!(
+        "ux/color",
+        "UX Principles",
+        "Color",
+        "reference/ux/color.md"
+    ),
+    doc_page!(
+        "ux/motion",
+        "UX Principles",
+        "Motion",
+        "reference/ux/motion.md"
+    ),
+    doc_page!(
+        "ux/accessibility",
+        "UX Principles",
+        "Accessibility",
+        "reference/ux/accessibility.md"
+    ),
+    doc_page!(
+        "ux/content",
+        "UX Principles",
+        "Content & Copy",
+        "reference/ux/content.md"
+    ),
+    // Environments
+    doc_page!(
+        "environments/web",
+        "Environments",
+        "Web Environment",
+        "reference/environments/web.md"
+    ),
+    doc_page!(
+        "environments/desktop",
+        "Environments",
+        "Desktop Environment",
+        "reference/environments/desktop.md"
+    ),
+    doc_page!(
+        "environments/webview",
+        "Environments",
+        "Webview Environment",
+        "reference/environments/webview.md"
+    ),
+    // Frameworks
+    doc_page!(
+        "frameworks/topcoat",
+        "Frameworks",
+        "Topcoat",
+        "reference/frameworks/topcoat.md"
+    ),
+    doc_page!(
+        "frameworks/iced",
+        "Frameworks",
+        "Iced",
+        "reference/frameworks/iced.md"
+    ),
+    doc_page!(
+        "frameworks/leptos",
+        "Frameworks",
+        "Leptos",
+        "reference/frameworks/leptos.md"
+    ),
+    doc_page!(
+        "frameworks/dioxus",
+        "Frameworks",
+        "Dioxus",
+        "reference/frameworks/dioxus.md"
+    ),
+    doc_page!(
+        "frameworks/gpui",
+        "Frameworks",
+        "GPUI",
+        "reference/frameworks/gpui.md"
+    ),
+    doc_page!(
+        "frameworks/gtk4",
+        "Frameworks",
+        "GTK4",
+        "reference/frameworks/gtk4.md"
+    ),
 ];
 
 pub fn find_doc(slug: &str) -> Option<&'static DocPage> {
