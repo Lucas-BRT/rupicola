@@ -409,7 +409,12 @@ fn extract_frame_pngs(
     let out = Command::new("ffmpeg")
         .args(["-v", "error", "-i"])
         .arg(tmp.path())
-        .args(["-vf", &format!("select='{expr}'"), "-vsync", "0"])
+        .args([
+            "-vf",
+            &format!("select='{expr}'"),
+            "-fps_mode",
+            "passthrough",
+        ])
         .arg(&pattern)
         .output()
         .map_err(|e| ApiError::invalid(format!("ffmpeg unavailable: {e}")))?;
