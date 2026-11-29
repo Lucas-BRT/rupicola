@@ -112,7 +112,13 @@ mod tests {
         )
         .await;
         assert_eq!(status(&comment), StatusCode::CREATED, "{comment}");
-        assert_eq!(json::<Comment>(&comment).author.as_deref(), Some("ana"));
+        assert_eq!(
+            json::<Comment>(&comment)
+                .author
+                .as_ref()
+                .map(rupicola_api::Handle::as_str),
+            Some("ana")
+        );
 
         let listed: Vec<ProblemSummary> = json(
             &call(

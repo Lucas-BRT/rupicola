@@ -139,8 +139,8 @@ mod tests {
                     selections: Vec::new(),
                     comments: Vec::new(),
                     author: None,
-                    created_at: 0,
-                    updated_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
+                    updated_at: rupicola_api::TimestampMs::new(0),
                 })
             });
         let panel = Panel::for_test(api);

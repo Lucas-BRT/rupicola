@@ -8,7 +8,9 @@ use crate::{
     repositories::corrupt,
 };
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{Citation, CitationKind, DeletionPolicy};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
@@ -37,8 +39,8 @@ pub async fn set_project_policy(
     tx: &mut SqliteConnection,
     project: &ProjectId,
     policy: DeletionPolicy,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO project_settings (project_id, key, value, generation, updated_by, updated_at)
@@ -134,9 +136,9 @@ pub async fn children(db: &SqlitePool, capture: &CaptureId) -> Result<Vec<String
 pub async fn tombstone(
     tx: &mut SqliteConnection,
     capture: &CaptureId,
-    actor: &str,
+    actor: &Handle,
     reason: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE captures SET deleted_at = ?2, deleted_by = ?3, delete_reason = ?4
@@ -155,7 +157,7 @@ pub async fn tombstone(
 pub async fn reopen_uncited_problems(
     tx: &mut SqliteConnection,
     capture: &CaptureId,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE problems SET status = 'needs-reprocess', updated_at = ?2

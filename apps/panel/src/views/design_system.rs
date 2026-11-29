@@ -238,7 +238,7 @@ async fn proposal(
                 <h2>(&version.document.name)</h2>
                 <span>(if adopted { "Adopted" } else { version.phase.label() })</span>
             </div>
-            <p class="muted">"Created by " (&version.author)
+            <p class="muted">"Created by " (version.author.as_str())
                 if let Some(parent) = &version.parent {
                     " · " <a href=(version_url(base, "proposals", parent))>"Parent version"</a>
                 }
@@ -250,7 +250,7 @@ async fn proposal(
                 <h3>"Review history"</h3>
                 <ol class="design-notes">
                     for note in &version.notes {
-                        <li><strong>(&note.actor)</strong> " · " (&note.action) " · " (&note.target)
+                        <li><strong>(note.actor.as_str())</strong> " · " (&note.action) " · " (&note.target)
                             <time data-epoch-ms=(note.time.saturating_mul(1000).to_string())></time>
                             if !note.text.is_empty() { <p>(&note.text)</p> }
                         </li>

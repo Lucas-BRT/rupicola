@@ -1,7 +1,9 @@
 //! `scenario_versions`: capture definitions kept by the hash of the parsed definition.
 
 use crate::domain::ApiError;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{Scenario, ScenarioSummary, ScenarioVersion};
 use sqlx::SqlitePool;
 
@@ -12,8 +14,8 @@ struct VersionRow {
     hash: String,
     #[row(rename = "scenario", json)]
     definition: String,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// Stores a version, or makes the existing one the latest again. Returns whether the hash
@@ -23,8 +25,8 @@ pub async fn put(
     project: &ProjectId,
     scenario: &Scenario,
     hash: &str,
-    author: Option<&str>,
-    now: i64,
+    author: Option<&Handle>,
+    now: TimestampMs,
 ) -> Result<bool, ApiError> {
     let definition = serde_json::to_string(scenario).map_err(anyhow::Error::from)?;
     let created = sqlx::query(

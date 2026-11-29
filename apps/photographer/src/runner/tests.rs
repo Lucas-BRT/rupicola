@@ -97,9 +97,9 @@ fn sample_job() -> Job {
         runner: Some("runner".to_owned()),
         error: None,
         captures: Vec::new(),
-        created_by: Some("ana".to_owned()),
-        created_at: 0,
-        started_at: Some(0),
+        created_by: Some(rupicola_api::Handle::from("ana")),
+        created_at: rupicola_api::TimestampMs::new(0),
+        started_at: Some(rupicola_api::TimestampMs::new(0)),
         finished_at: None,
         plan_spec: None,
         parent_capture_id: None,
@@ -116,7 +116,7 @@ fn sample_capture(id: &str) -> Capture {
         blocker: None,
         inspection: Inspection::Pending,
         environment: Environment::default(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         checkpoints: vec![Checkpoint {
             id: "full-page".to_owned(),
             artifact: Artifact {
@@ -171,7 +171,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
             hash: h.to_owned(),
             scenario: scenario.clone(),
             author: None,
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
         })
     });
     mock.expect_missing_blobs().returning(|_, _, q| {
@@ -202,7 +202,7 @@ async fn runner_completes_job_and_reports_determinism_finding_when_unstable() {
                 note: f.note.clone(),
                 evidence_artifact_id: None,
                 author: None,
-                created_at: 0,
+                created_at: rupicola_api::TimestampMs::new(0),
             })
         });
     let progress_job = job.clone();
@@ -258,7 +258,7 @@ async fn runner_stops_cleanly_when_cancelled_and_fails_on_error() {
             hash: h.to_owned(),
             scenario: scenario.clone(),
             author: None,
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
         })
     });
     let failed_job = Job {

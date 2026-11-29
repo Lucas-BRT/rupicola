@@ -152,7 +152,7 @@ pub async fn edit(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Changed the parents of capture {capture}"),
     )
     .await?;

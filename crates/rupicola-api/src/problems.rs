@@ -2,8 +2,10 @@
 
 use crate::ArtifactId;
 use crate::CommentId;
+use crate::Handle;
 use crate::ProblemId;
 use crate::ProjectId;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -130,9 +132,9 @@ pub struct NewComment {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Comment {
     pub id: CommentId,
-    pub author: Option<String>,
+    pub author: Option<Handle>,
     pub text: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -154,9 +156,9 @@ pub struct Problem {
     /// The selections the problem cites.
     pub selections: Vec<crate::Selection>,
     pub comments: Vec<Comment>,
-    pub author: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub updated_at: TimestampMs,
 }
 
 /// One row of `GET /v1/projects/{id}/problems`, most recently updated first.
@@ -168,5 +170,5 @@ pub struct ProblemSummary {
     pub severity: Severity,
     pub origin: ProblemOrigin,
     pub route: String,
-    pub updated_at: i64,
+    pub updated_at: TimestampMs,
 }

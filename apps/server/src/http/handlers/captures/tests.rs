@@ -222,7 +222,10 @@ async fn a_published_capture_can_be_browsed_reviewed_and_downloaded() {
     .await;
     assert_eq!(status(&added), StatusCode::CREATED, "{added}");
     let finding: Finding = json(&added);
-    assert_eq!(finding.author.as_deref(), Some("ana"));
+    assert_eq!(
+        finding.author.as_ref().map(rupicola_api::Handle::as_str),
+        Some("ana")
+    );
 
     let reviewed: Capture = json(
         &call(

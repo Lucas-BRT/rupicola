@@ -103,7 +103,7 @@ async fn project_admin_device_ops_forward_requests() {
                 kind: TokenKind::Device,
                 project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                 label: "ci-runner".to_owned(),
-                created_at: 10,
+                created_at: rupicola_api::TimestampMs::new(10),
                 last_used_at: None,
                 expires_at: None,
             }])
@@ -118,7 +118,7 @@ async fn project_admin_device_ops_forward_requests() {
                     kind: TokenKind::Device,
                     project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                     label: form.label.clone(),
-                    created_at: 20,
+                    created_at: rupicola_api::TimestampMs::new(20),
                     last_used_at: None,
                     expires_at: None,
                 },

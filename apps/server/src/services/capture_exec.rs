@@ -145,7 +145,7 @@ async fn execute_and_publish(
             viewport.width, viewport.height
         ),
         parents: Vec::new(),
-        captured_at: now_ms(),
+        captured_at: now_ms().get(),
         status: CaptureStatus::Complete,
         blocker: None,
         environment: RecordEnvironment {

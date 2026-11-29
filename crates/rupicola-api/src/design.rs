@@ -1,6 +1,8 @@
 //! Design records: the briefs, directions, tactics and decisions behind a project's interface.
 
 use crate::ArtifactId;
+use crate::Handle;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -74,6 +76,6 @@ pub struct DesignEntry {
     pub id: String,
     #[serde(flatten)]
     pub entry: NewDesignEntry,
-    pub author: Option<String>,
-    pub created_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
 }

@@ -3,7 +3,9 @@
 
 use crate::ArtifactId;
 use crate::CaptureId;
+use crate::Handle;
 use crate::SelectionId;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 /// Most anchors one selection may hold.
@@ -61,8 +63,8 @@ pub struct NewSelection {
 pub struct Selection {
     pub id: SelectionId,
     pub label: String,
-    pub author: Option<String>,
-    pub created_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
     pub items: Vec<SelectionItem>,
 }
 

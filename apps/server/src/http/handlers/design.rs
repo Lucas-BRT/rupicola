@@ -34,7 +34,10 @@ mod tests {
         let first: DesignEntry = json(&first);
         assert_eq!(first.entry.kind, DesignKind::Tactic);
         assert_eq!(first.entry.status, DesignStatus::Adopted);
-        assert_eq!(first.author.as_deref(), Some("ana"));
+        assert_eq!(
+            first.author.as_ref().map(rupicola_api::Handle::as_str),
+            Some("ana")
+        );
 
         let extra = format!(
             r#","supersedes":"{}","evidence":"{PROJECT_ARTIFACT}""#,

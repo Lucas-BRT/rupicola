@@ -169,15 +169,34 @@ fn construction(input: &DeriveInput, validate: Option<&Path>) -> TokenStream2 {
     }
 }
 
-/// Lets the wrapper be bound in a query. There is deliberately no `Decode`: a column is
-/// read as the inner type and converted, so no row can skip validation.
-fn sql(input: &DeriveInput, inner: &Type) -> TokenStream2 {
+/// Lets the wrapper be bound in a query and, when `decode` is set, read from a column.
+/// Only a wrapper with no invariant and no secret gets `Decode`: the others are read as the
+/// inner type and converted, so no row can skip validation.
+fn sql(input: &DeriveInput, inner: &Type, decode: bool) -> TokenStream2 {
     let name = &input.ident;
+    let decode = decode.then(|| {
+        quote! {
+            #[cfg(feature = "sqlx")]
+            impl<'r> ::sqlx::Decode<'r, ::sqlx::Sqlite> for #name {
+                fn decode(
+                    value: ::sqlx::sqlite::SqliteValueRef<'r>,
+                ) -> ::std::result::Result<Self, ::sqlx::error::BoxDynError> {
+                    <#inner as ::sqlx::Decode<'r, ::sqlx::Sqlite>>::decode(value).map(Self)
+                }
+            }
+        }
+    });
     quote! {
+        #decode
+
         #[cfg(feature = "sqlx")]
         impl ::sqlx::Type<::sqlx::Sqlite> for #name {
             fn type_info() -> ::sqlx::sqlite::SqliteTypeInfo {
                 <#inner as ::sqlx::Type<::sqlx::Sqlite>>::type_info()
+            }
+
+            fn compatible(ty: &::sqlx::sqlite::SqliteTypeInfo) -> bool {
+                <#inner as ::sqlx::Type<::sqlx::Sqlite>>::compatible(ty)
             }
         }
 
@@ -197,7 +216,8 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream2> {
     let opts = parse_opts(input)?;
     let inner = inner_type(input)?;
     // A secret must not reach a query by accident, so a redacted wrapper has to ask.
-    let sql = (!opts.redact || opts.sql).then(|| sql(input, inner));
+    let decode = !opts.redact && opts.validate.is_none();
+    let sql = (!opts.redact || opts.sql).then(|| sql(input, inner, decode));
     if opts.numeric {
         let numeric = numeric(input, inner);
         return Ok(quote!(#numeric #sql));

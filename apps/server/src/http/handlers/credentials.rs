@@ -263,7 +263,10 @@ mod tests {
 
         let me: Me = json(&call(port, "GET", "/v1/me", Some(&machine), None).await);
         assert_eq!(
-            (me.kind, me.handle.as_deref()),
+            (
+                me.kind,
+                me.handle.as_ref().map(rupicola_api::Handle::as_str)
+            ),
             (TokenKind::Machine, Some("ana"))
         );
         let project: Project =

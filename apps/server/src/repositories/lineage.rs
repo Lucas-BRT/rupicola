@@ -2,7 +2,9 @@
 
 use crate::domain::{ApiError, lineage::Contents};
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{LineageEvent, LineageLink, LineageNode, ParentEdge, record::ParentRef};
 use sqlx::{SqliteConnection, SqliteExecutor};
 
@@ -16,7 +18,7 @@ struct NodeRow {
     id: CaptureId,
     scenario: String,
     series: Option<String>,
-    created_at: i64,
+    created_at: TimestampMs,
     deleted: bool,
 }
 
@@ -35,11 +37,11 @@ struct LinkRow {
 #[derive(sqlx::FromRow)]
 struct EventRow {
     generation: i64,
-    actor: String,
+    actor: Handle,
     reason: String,
     before: String,
     after: String,
-    created_at: i64,
+    created_at: TimestampMs,
 }
 
 /// A path and digest, or a facet key and value.
@@ -289,11 +291,11 @@ pub async fn replace(
 pub struct Event<'a> {
     pub capture: &'a str,
     pub generation: i64,
-    pub actor: &'a str,
+    pub actor: &'a Handle,
     pub reason: &'a str,
     pub before: &'a [ParentRef],
     pub after: &'a [ParentRef],
-    pub at: i64,
+    pub at: TimestampMs,
 }
 
 pub async fn insert_event(db: impl SqliteExecutor<'_>, event: &Event<'_>) -> Result<(), ApiError> {

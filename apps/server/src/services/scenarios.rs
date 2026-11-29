@@ -25,7 +25,7 @@ pub async fn put(
         project,
         scenario,
         &hash,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         now,
     )
     .await?;

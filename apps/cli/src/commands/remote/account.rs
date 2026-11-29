@@ -45,7 +45,7 @@ impl LoginArgs {
             let api = HttpApi::new(&url)?;
             let session = api
                 .sign_in(&Credentials {
-                    handle: handle.clone(),
+                    handle: handle.as_str().into(),
                     password,
                 })
                 .await?;
@@ -117,7 +117,10 @@ impl WhoamiArgs {
             if self.json {
                 json(&me)?;
             } else {
-                let name = me.handle.as_deref().unwrap_or("(no account)");
+                let name = me
+                    .handle
+                    .as_ref()
+                    .map_or("(no account)", rupicola_api::Handle::as_str);
                 let admin = if me.admin { ", administrator" } else { "" };
                 println!("{name} on {url} ({}{admin})", me.kind);
             }

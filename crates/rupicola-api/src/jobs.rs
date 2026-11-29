@@ -2,6 +2,8 @@
 
 use crate::CaptureId;
 use crate::FixId;
+use crate::Handle;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -99,10 +101,10 @@ pub struct Job {
     pub runner: Option<String>,
     pub error: Option<String>,
     pub captures: Vec<JobCapture>,
-    pub created_by: Option<String>,
-    pub created_at: i64,
-    pub started_at: Option<i64>,
-    pub finished_at: Option<i64>,
+    pub created_by: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub started_at: Option<TimestampMs>,
+    pub finished_at: Option<TimestampMs>,
     /// Frozen plan spec when this job was created from `capture_recapture`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_spec: Option<crate::CapturePlanSpec>,

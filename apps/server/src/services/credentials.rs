@@ -18,6 +18,7 @@ use crate::{
     state::AppState,
 };
 use rupicola_api::CredentialId;
+use rupicola_api::Handle;
 use rupicola_api::InviteCode;
 use rupicola_api::ProjectId;
 use rupicola_api::TokenDigest;
@@ -34,10 +35,10 @@ const INVITE_LOCKOUT_KEY: &str = "__register__";
 async fn issue(
     state: &AppState,
     kind: TokenKind,
-    handle: Option<&str>,
+    handle: Option<&Handle>,
     project: Option<&ProjectId>,
     label: String,
-    actor: Option<&str>,
+    actor: Option<&Handle>,
 ) -> Result<IssuedCredential, ApiError> {
     let token = secret::token();
     let credential = Credential {
@@ -58,7 +59,7 @@ async fn issue(
     audit::record(
         &mut *tx,
         project.map(ProjectId::as_str),
-        actor.or(handle).unwrap_or("system"),
+        actor.or(handle).map_or("system", Handle::as_str),
         &event,
     )
     .await?;
@@ -108,7 +109,7 @@ pub async fn delete_token(
     audit::record(
         &mut *tx,
         None,
-        handle,
+        handle.as_str(),
         &format!("Revoked credential {label}"),
     )
     .await?;
@@ -161,7 +162,7 @@ pub async fn delete_device(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Revoked device {label}"),
     )
     .await?;
@@ -185,14 +186,14 @@ pub async fn create_invite(
         id: TokenDigest::of(code.as_str()).credential_id(),
         role: form.role,
         created_by: Some(actor.to_owned()),
-        expires_at: now_ms() + hours * HOUR_MS,
+        expires_at: now_ms().after_ms(hours * HOUR_MS),
     };
     let mut tx = state.db.begin().await?;
     credentials::insert_invite(&mut *tx, &invite, project).await?;
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Invited a {}", invite.role.as_str()),
     )
     .await?;
@@ -225,7 +226,7 @@ pub async fn delete_invite(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         "Withdrew an invitation",
     )
     .await?;
@@ -251,8 +252,8 @@ async fn take_invite(
 /// Creates an account with an invitation code and signs it in.
 pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, ApiError> {
     state.lockout.check(INVITE_LOCKOUT_KEY).await?;
-    let handle = normal_handle(&form.handle);
-    if !valid_handle(&handle) || !PASSWORD_LEN.contains(&form.password.len()) {
+    let handle = normal_handle(form.handle.as_str());
+    if !valid_handle(handle.as_str()) || !PASSWORD_LEN.contains(&form.password.len()) {
         return Err(account_rules());
     }
     let password = state.passwords.hash(form.password).await?;
@@ -270,7 +271,7 @@ pub async fn register(state: &AppState, form: Register) -> Result<SessionToken, 
     audit::record(
         &mut *tx,
         Some(grant.project_id.as_str()),
-        &handle,
+        handle.as_str(),
         &format!("Joined as {}", grant.role),
     )
     .await?;
@@ -302,7 +303,7 @@ pub async fn redeem(
     audit::record(
         &mut *tx,
         Some(grant.project_id.as_str()),
-        handle,
+        handle.as_str(),
         &format!("Joined as {}", kept.as_str()),
     )
     .await?;

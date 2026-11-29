@@ -11,6 +11,7 @@ use crate::{
     services::{access::require, limits},
     state::AppState,
 };
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     DEFAULT_ALLOW_AGENT_MISMATCH_OVERRIDE, DEFAULT_AUTO_RECAPTURE, DEFAULT_BASE_REF, LimitSettings,
@@ -22,7 +23,7 @@ const KEY_BASE_REF: &str = "base_ref";
 const KEY_ALLOW_AGENT_MISMATCH_OVERRIDE: &str = "allow_agent_mismatch_override";
 
 /// Only an administrator changes the server; the name they act under.
-fn administrator(principal: &Principal) -> Result<&str, ApiError> {
+fn administrator(principal: &Principal) -> Result<&Handle, ApiError> {
     let handle = principal.person()?;
     if principal.admin {
         Ok(handle)
@@ -72,7 +73,7 @@ pub async fn set_server(
     audit::record(
         &mut *tx,
         None,
-        actor,
+        actor.as_str(),
         &format!("Set the server's {key} to {value}"),
     )
     .await?;
@@ -90,7 +91,13 @@ pub async fn reset_server(
     let key = key(raw)?;
     let mut tx = state.db.begin().await?;
     settings::reset_server(&mut *tx, key.as_str()).await?;
-    audit::record(&mut *tx, None, actor, &format!("Reset the server's {key}")).await?;
+    audit::record(
+        &mut *tx,
+        None,
+        actor.as_str(),
+        &format!("Reset the server's {key}"),
+    )
+    .await?;
     tx.commit().await?;
     server_view(state).await
 }
@@ -132,7 +139,7 @@ pub async fn set_project(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Set {key} to {value}"),
     )
     .await?;
@@ -155,7 +162,7 @@ pub async fn reset_project(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Reset {key}"),
     )
     .await?;

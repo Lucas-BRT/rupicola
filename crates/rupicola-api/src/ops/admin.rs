@@ -1,6 +1,7 @@
 //! Binary blob transfer, authentication/session, token, and project-admin traits.
 
 use super::{ArtifactBytes, OpsBase};
+use crate::Handle;
 use crate::{
     AuditEvent, Capture, Credential, CredentialId, Credentials, IssuedCredential, IssuedInvite,
     LimitSettings, LimitValue, Member, Missing, MissingQuery, NewCredential, NewInvite,
@@ -64,7 +65,7 @@ pub trait TokenOps: OpsBase {
 #[async_trait]
 pub trait ProjectAdminOps: OpsBase {
     async fn member_list(&self, project: &ProjectId) -> Result<Vec<Member>, Self::Error>;
-    async fn member_remove(&self, project: &ProjectId, handle: &str) -> Result<(), Self::Error>;
+    async fn member_remove(&self, project: &ProjectId, handle: &Handle) -> Result<(), Self::Error>;
     async fn invite_create(
         &self,
         project: &ProjectId,

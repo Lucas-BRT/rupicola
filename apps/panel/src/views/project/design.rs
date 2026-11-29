@@ -131,7 +131,7 @@ async fn record_item(cx: &Cx, entry: &DesignEntry) -> Result<impl View> {
             <h3>(&entry.entry.title)</h3>
             <p class="muted">(entry.entry.status.label())
                 if let Some(surface) = &entry.entry.surface { " · " (surface) }
-                if let Some(author) = &entry.author { " · " (author) }
+                if let Some(author) = &entry.author { " · " (author.as_str()) }
                 " · " moment(epoch_ms: records::millis(entry.created_at))
             </p>
             <p class="whitespace-pre-wrap">(&entry.entry.note)</p>

@@ -3,6 +3,8 @@
 use crate::domain::ApiError;
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
+use rupicola_api::TimestampMs;
 use rupicola_api::{
     Artifact, Capture, CaptureSummary, Checkpoint, Clip, Finding, Frame, Tombstone,
 };
@@ -20,7 +22,7 @@ struct SummaryRow {
     status: String,
     #[row(parse)]
     inspection: String,
-    created_at: i64,
+    created_at: TimestampMs,
     #[row(opt_parse)]
     preview: Option<String>,
 }
@@ -35,11 +37,11 @@ struct CaptureRow {
     blocker: Option<String>,
     inspection: String,
     environment: String,
-    created_at: i64,
+    created_at: TimestampMs,
     /// Set for a capture published as a record, whose environment has the record's shape.
     digest: Option<String>,
-    deleted_at: Option<i64>,
-    deleted_by: Option<String>,
+    deleted_at: Option<TimestampMs>,
+    deleted_by: Option<Handle>,
     delete_reason: Option<String>,
     plan_json: Option<String>,
     plan_digest: Option<String>,
@@ -54,8 +56,8 @@ struct FindingRow {
     note: String,
     #[row(opt_parse)]
     evidence_artifact_id: Option<String>,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// An `artifacts` row.
@@ -191,7 +193,7 @@ pub async fn insert_diff_artifact(
     owner: &str,
     sha256: &Sha256Hex,
     bytes: u64,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<ArtifactId, ApiError> {
     let path = format!("diffs/{owner}.png");
     let capture_id = uuid::Uuid::now_v7().to_string();

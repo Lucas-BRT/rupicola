@@ -85,7 +85,7 @@ pub async fn remove(
     audit::record_with_detail(
         &mut *tx,
         Some(project.as_str()),
-        &actor,
+        actor.as_str(),
         &format!("Removed capture {capture}"),
         Some(&detail.to_string()),
     )
@@ -123,7 +123,7 @@ pub async fn set_policy(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        &actor,
+        actor.as_str(),
         &format!("Set the removal of cited captures to {}", form.policy),
     )
     .await?;

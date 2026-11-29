@@ -18,7 +18,7 @@ fn run_of(project: &Project, capture: &Capture) -> Run {
         scenario: capture.scenario.clone(),
         status: capture.status.to_string(),
         inspection: capture.inspection.to_string(),
-        created_at_ms: capture.created_at,
+        created_at_ms: capture.created_at.get(),
         capture: capture.clone(),
     }
 }
@@ -128,7 +128,7 @@ mod tests {
                 color_scheme: Some("dark".to_owned()),
                 ..ApiEnvironment::default()
             },
-            created_at: 7,
+            created_at: rupicola_api::TimestampMs::new(7),
             checkpoints: vec![ApiCheckpoint {
                 id: "before".to_owned(),
                 artifact: artifact(ARTIFACT),
@@ -138,8 +138,8 @@ mod tests {
                 id: rupicola_api::FindingId::parse("f1").unwrap(),
                 note: NOTE.to_owned(),
                 evidence_artifact_id: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
-                author: Some("ana".to_owned()),
-                created_at: 8,
+                author: Some(rupicola_api::Handle::from("ana")),
+                created_at: rupicola_api::TimestampMs::new(8),
             }],
             deleted: None,
             plan_spec: None,
@@ -151,7 +151,7 @@ mod tests {
         Project {
             id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
             label: "Demo".to_owned(),
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
             role: None,
         }
     }

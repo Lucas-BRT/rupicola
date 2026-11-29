@@ -3,6 +3,7 @@
 use crate::domain::ApiError;
 use rupicola_api::CaptureId;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::record::{CaptureRecord, Member};
 use sqlx::{SqliteConnection, SqliteExecutor};
 use std::collections::HashMap;
@@ -61,7 +62,7 @@ pub async fn insert(
     project: &ProjectId,
     record: &CaptureRecord,
     digest: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     let (plan_json, plan_digest) = match &record.plan_spec {
         Some(spec) => {

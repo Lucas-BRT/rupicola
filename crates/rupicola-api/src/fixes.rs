@@ -2,8 +2,10 @@
 
 use crate::ArtifactId;
 use crate::FixId;
+use crate::Handle;
 use crate::ProblemId;
 use crate::ProjectId;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -131,7 +133,7 @@ pub struct NewStep {
 pub struct Step {
     #[serde(flatten)]
     pub step: NewStep,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 /// `POST /v1/projects/{id}/fixes`
@@ -175,10 +177,10 @@ pub struct NewReview {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Review {
-    pub author: Option<String>,
+    pub author: Option<Handle>,
     pub outcome: FixStatus,
     pub comment: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -200,9 +202,9 @@ pub struct Fix {
     pub reviews: Vec<Review>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mismatch_override_reason: Option<String>,
-    pub author: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
+    pub updated_at: TimestampMs,
 }
 
 /// One row of `GET /v1/projects/{id}/fixes`, most recently updated first.
@@ -212,5 +214,5 @@ pub struct FixSummary {
     pub title: String,
     pub status: FixStatus,
     pub problems: usize,
-    pub updated_at: i64,
+    pub updated_at: TimestampMs,
 }

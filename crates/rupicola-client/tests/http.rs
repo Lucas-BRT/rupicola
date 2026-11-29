@@ -56,7 +56,7 @@ fn credential() -> Credential {
         kind: TokenKind::Machine,
         label: TOKEN_LABEL.to_owned(),
         project_id: None,
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         expires_at: None,
         last_used_at: None,
     }
@@ -66,7 +66,7 @@ fn project() -> Project {
     Project {
         id: rupicola_api::ProjectId::parse(PROJECT).unwrap(),
         label: LABEL.to_owned(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         role: Some(Role::Owner),
     }
 }
@@ -80,7 +80,7 @@ fn new_project() -> NewProject {
 
 fn credentials(password: &str) -> Credentials {
     Credentials {
-        handle: HANDLE.to_owned(),
+        handle: rupicola_api::Handle::from(HANDLE),
         password: password.to_owned(),
     }
 }
@@ -116,7 +116,7 @@ fn capture_routes() -> Router {
                     scenario: SCENARIO.to_owned(),
                     status: CaptureStatus::Complete,
                     inspection: Inspection::Pending,
-                    created_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
                     preview: None,
                 }])
             }),
@@ -138,8 +138,8 @@ fn capture_routes() -> Router {
                     id: rupicola_api::FindingId::parse("f1").unwrap(),
                     note: form.note,
                     evidence_artifact_id: form.evidence_artifact_id,
-                    author: Some(HANDLE.to_owned()),
-                    created_at: 0,
+                    author: Some(rupicola_api::Handle::from(HANDLE)),
+                    created_at: rupicola_api::TimestampMs::new(0),
                 })
             }),
         )
@@ -172,7 +172,7 @@ fn capture(id: &str) -> Capture {
         blocker: None,
         inspection: Inspection::Pending,
         environment: Environment::default(),
-        created_at: 0,
+        created_at: rupicola_api::TimestampMs::new(0),
         checkpoints: vec![],
         clips: vec![],
         findings: vec![],
@@ -190,7 +190,7 @@ fn access_routes() -> Router {
             "/v1/projects/{id}/members",
             get(|Path(id): Path<String>| async move {
                 Json(vec![Member {
-                    handle: id,
+                    handle: rupicola_api::Handle::from(id),
                     role: Role::Reader,
                 }])
             }),
@@ -210,9 +210,9 @@ fn access_routes() -> Router {
             get(|Path(id): Path<String>| async move {
                 Json(vec![AuditEvent {
                     id: rupicola_api::AuditEventId::parse("1").unwrap(),
-                    actor: id,
+                    actor: rupicola_api::Handle::from(id),
                     event: AUDIT_EVENT.to_owned(),
-                    occurred_at: 0,
+                    occurred_at: rupicola_api::TimestampMs::new(0),
                 }])
             }),
         )
@@ -225,7 +225,7 @@ fn access_routes() -> Router {
                         id: id_of("digest"),
                         role: form.role,
                         created_by: None,
-                        expires_at: 0,
+                        expires_at: rupicola_api::TimestampMs::new(0),
                     },
                 })
             }),
@@ -335,7 +335,7 @@ async fn serve() -> (HttpApi, Arc<AtomicUsize>) {
                 if form.password == PASSWORD {
                     Ok(Json(SessionToken {
                         token: rupicola_api::SecretToken::from(TOKEN),
-                        expires_at: 0,
+                        expires_at: rupicola_api::TimestampMs::new(0),
                     }))
                 } else {
                     Err((
@@ -355,7 +355,7 @@ async fn serve() -> (HttpApi, Arc<AtomicUsize>) {
                 if bearer(&headers) == Some(TOKEN) {
                     Ok(Json(Me {
                         kind: TokenKind::Session,
-                        handle: Some(HANDLE.to_owned()),
+                        handle: Some(rupicola_api::Handle::from(HANDLE)),
                         admin: false,
                         project: None,
                     }))
@@ -388,7 +388,10 @@ async fn calls_reach_their_routes_with_the_bearer_token() {
     let (api, _) = serve().await;
     let session = api.sign_in(&credentials(PASSWORD)).await.unwrap();
     assert_eq!(session.token, TOKEN);
-    assert_eq!(api.me(TOKEN).await.unwrap().handle.as_deref(), Some(HANDLE));
+    assert_eq!(
+        api.me(TOKEN).await.unwrap().handle,
+        Some(rupicola_api::Handle::from(HANDLE))
+    );
     assert_eq!(api.projects(TOKEN).await.unwrap(), vec![project()]);
     assert!(api.setup_required().await.unwrap());
     api.sign_out(TOKEN).await.unwrap();

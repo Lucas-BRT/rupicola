@@ -126,7 +126,7 @@ pub async fn rename(
     audit::record(
         &mut *tx,
         Some(project.as_str()),
-        actor,
+        actor.as_str(),
         &format!("Renamed a topic to {name}"),
     )
     .await?;
@@ -155,7 +155,13 @@ pub async fn move_to(
     topics::move_to(&mut *tx, topic, form.parent_id.as_deref(), form.generation)
         .await?
         .done()?;
-    audit::record(&mut *tx, Some(project.as_str()), actor, "Moved a topic").await?;
+    audit::record(
+        &mut *tx,
+        Some(project.as_str()),
+        actor.as_str(),
+        "Moved a topic",
+    )
+    .await?;
     tx.commit().await?;
     one(state, topic).await
 }
@@ -177,7 +183,13 @@ pub async fn remove(
         ));
     }
     topics::delete_tree(&mut *tx, topic).await?;
-    audit::record(&mut *tx, Some(project.as_str()), actor, "Removed a topic").await?;
+    audit::record(
+        &mut *tx,
+        Some(project.as_str()),
+        actor.as_str(),
+        "Removed a topic",
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -215,7 +227,7 @@ pub async fn file(
         &project,
         topic,
         capture,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         now_ms(),
     )
     .await?;

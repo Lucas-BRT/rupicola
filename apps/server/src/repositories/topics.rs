@@ -3,7 +3,9 @@
 use crate::domain::ApiError;
 use crate::domain::topic::Change;
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::Topic;
 use sqlx::SqliteExecutor;
 
@@ -137,7 +139,7 @@ pub async fn insert(
     project: &ProjectId,
     parent: Option<&str>,
     name: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> sqlx::Result<bool> {
     let inserted = sqlx::query(
         "INSERT INTO topics (id, project_id, parent_id, name, created_at)
@@ -243,8 +245,8 @@ pub async fn file(
     project: &ProjectId,
     topic: &str,
     capture: &CaptureId,
-    by: Option<&str>,
-    now: i64,
+    by: Option<&Handle>,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT OR IGNORE INTO capture_topics (project_id, topic_id, capture_id, added_by, added_at)

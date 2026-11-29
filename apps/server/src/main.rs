@@ -304,7 +304,10 @@ mod tests {
         let me = call(port, "GET", "/v1/me", Some(&token_of(&created)), None).await;
         let me: rupicola_api::Me = serde_json::from_str(body(&me)).unwrap();
         assert_eq!(me.kind, rupicola_api::TokenKind::Session);
-        assert_eq!(me.handle.as_deref(), Some("ana"));
+        assert_eq!(
+            me.handle.as_ref().map(rupicola_api::Handle::as_str),
+            Some("ana")
+        );
         assert!(me.admin);
 
         let again = call(port, "POST", "/v1/setup", None, Some(OWNER)).await;

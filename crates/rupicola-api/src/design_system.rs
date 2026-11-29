@@ -1,6 +1,7 @@
 //! Design systems: versioned documents of tokens and guidance that a project reviews, adopts
 //! and shows as examples.
 
+use crate::Handle;
 use serde::{Deserialize, Serialize};
 
 text_enum! {
@@ -149,7 +150,7 @@ impl Default for Document {
 /// A comment or decision on a version.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct SystemNote {
-    pub actor: String,
+    pub actor: Handle,
     /// Unix milliseconds.
     pub time: i64,
     pub target: String,
@@ -176,7 +177,7 @@ pub struct SystemReport {
 pub struct SystemVersion {
     pub id: String,
     pub parent: Option<String>,
-    pub author: String,
+    pub author: Handle,
     pub phase: SystemPhase,
     /// Changes with every write; a write names the one it read.
     pub generation: i64,

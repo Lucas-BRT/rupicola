@@ -67,7 +67,7 @@ pub enum HealthStatus {
 /// `POST /v1/sessions`: sign in with a username and password.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Credentials {
-    pub handle: String,
+    pub handle: Handle,
     pub password: String,
 }
 
@@ -75,7 +75,7 @@ pub struct Credentials {
 /// code, required unless the backend only listens on loopback.
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Setup {
-    pub handle: String,
+    pub handle: Handle,
     pub password: String,
     #[serde(default)]
     pub code: Option<String>,
@@ -99,7 +99,7 @@ pub struct SetupStatus {
 #[derive(Clone, Deserialize, Serialize)]
 pub struct SessionToken {
     pub token: SecretToken,
-    pub expires_at: i64,
+    pub expires_at: TimestampMs,
 }
 
 text_enum! {
@@ -118,7 +118,7 @@ text_enum! {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Me {
     pub kind: TokenKind,
-    pub handle: Option<String>,
+    pub handle: Option<Handle>,
     /// Administers the whole server.
     pub admin: bool,
     pub project: Option<ProjectId>,
@@ -141,7 +141,7 @@ text_enum! {
 pub struct Project {
     pub id: ProjectId,
     pub label: String,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// The caller's role; `None` for a capture device, which may only publish.
     pub role: Option<Role>,
 }
@@ -162,7 +162,7 @@ pub struct ProjectUpdate {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Member {
-    pub handle: String,
+    pub handle: Handle,
     pub role: Role,
 }
 
@@ -175,9 +175,9 @@ pub struct MemberRole {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct AuditEvent {
     pub id: AuditEventId,
-    pub actor: String,
+    pub actor: Handle,
     pub event: String,
-    pub occurred_at: i64,
+    pub occurred_at: TimestampMs,
 }
 
 /// A file already uploaded with `PUT /v1/blobs/{sha256}`, placed at `path` inside
@@ -399,8 +399,8 @@ pub struct Finding {
     pub id: FindingId,
     pub note: String,
     pub evidence_artifact_id: Option<ArtifactId>,
-    pub author: Option<String>,
-    pub created_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
 }
 
 /// `POST /v1/captures/{id}/findings`: a review note, optionally pointing at one of
@@ -422,7 +422,7 @@ pub struct Capture {
     pub blocker: Option<String>,
     pub inspection: Inspection,
     pub environment: Environment,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     pub checkpoints: Vec<Checkpoint>,
     pub clips: Vec<Clip>,
     pub findings: Vec<Finding>,
@@ -455,7 +455,7 @@ pub struct CaptureSummary {
     pub scenario: String,
     pub status: CaptureStatus,
     pub inspection: Inspection,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// Artifact id of the first checkpoint, for a thumbnail.
     pub preview: Option<ArtifactId>,
 }
@@ -474,8 +474,8 @@ pub struct Invite {
     /// SHA-256 of the code; the code itself is shown only once.
     pub id: CredentialId,
     pub role: Role,
-    pub created_by: Option<String>,
-    pub expires_at: i64,
+    pub created_by: Option<Handle>,
+    pub expires_at: TimestampMs,
 }
 
 /// A new invitation: give `code` to the invitee.
@@ -489,7 +489,7 @@ pub struct IssuedInvite {
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Register {
     pub code: InviteCode,
-    pub handle: String,
+    pub handle: Handle,
     pub password: String,
 }
 
@@ -513,9 +513,9 @@ pub struct Credential {
     pub kind: TokenKind,
     pub label: String,
     pub project_id: Option<ProjectId>,
-    pub created_at: i64,
-    pub expires_at: Option<i64>,
-    pub last_used_at: Option<i64>,
+    pub created_at: TimestampMs,
+    pub expires_at: Option<TimestampMs>,
+    pub last_used_at: Option<TimestampMs>,
 }
 
 /// A new credential: `token` is the bearer secret, shown only this once.
@@ -582,7 +582,7 @@ mod tests {
                 id: TokenDigest::of("invite").credential_id(),
                 role: Role::Reviewer,
                 created_by: Some("owner".into()),
-                expires_at: SAMPLE_EXPIRY_MS,
+                expires_at: TimestampMs::new(SAMPLE_EXPIRY_MS),
             },
         };
         let debug = format!("{issued:?}");
@@ -602,7 +602,7 @@ mod tests {
                 kind: TokenKind::Machine,
                 label: "ci".into(),
                 project_id: None,
-                created_at: SAMPLE_CREATED_MS,
+                created_at: TimestampMs::new(SAMPLE_CREATED_MS),
                 expires_at: None,
                 last_used_at: None,
             },

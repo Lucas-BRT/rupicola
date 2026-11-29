@@ -4,6 +4,8 @@
 //! definition under the hash of its canonical JSON, and a runner expands it into captures.
 
 use crate::CaptureStep;
+use crate::Handle;
+use crate::TimestampMs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -200,8 +202,8 @@ impl Scenario {
 pub struct ScenarioVersion {
     pub hash: String,
     pub scenario: Scenario,
-    pub author: Option<String>,
-    pub created_at: i64,
+    pub author: Option<Handle>,
+    pub created_at: TimestampMs,
 }
 
 /// A scenario in a project's list: its latest version.
@@ -212,7 +214,7 @@ pub struct ScenarioSummary {
     pub url: String,
     /// Captures a run of the latest version makes.
     pub cells: usize,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 #[cfg(test)]

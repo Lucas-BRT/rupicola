@@ -1,6 +1,7 @@
 //! Secrets, their digests, and the clock every record is stamped with.
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
+use rupicola_api::TimestampMs;
 use rupicola_api::{InviteCode, SecretToken};
 
 /// Random bytes in every secret (sessions, tokens, invitation codes).
@@ -9,12 +10,12 @@ const SECRET_BYTES: usize = 32;
 pub const HEX_SECRET_LEN: usize = 64;
 
 /// Current time in Unix milliseconds.
-pub fn now_ms() -> i64 {
+pub fn now_ms() -> TimestampMs {
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    i64::try_from(millis).unwrap_or(i64::MAX)
+    TimestampMs::new(i64::try_from(millis).unwrap_or(i64::MAX))
 }
 
 /// A new 256-bit secret, hex encoded.

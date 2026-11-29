@@ -2,7 +2,9 @@
 
 use crate::{domain::ApiError, repositories::corrupt};
 use rupicola_api::CredentialId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::TokenDigest;
 use rupicola_api::{Credential, Invite, TokenKind};
 use sqlx::SqliteExecutor;
@@ -15,9 +17,9 @@ struct CredentialRow {
     kind: String,
     label: String,
     project_id: Option<String>,
-    created_at: i64,
-    expires_at: Option<i64>,
-    last_used_at: Option<i64>,
+    created_at: TimestampMs,
+    expires_at: Option<TimestampMs>,
+    last_used_at: Option<TimestampMs>,
 }
 
 impl CredentialRow {
@@ -40,8 +42,8 @@ struct InviteRow {
     #[sqlx(try_from = "String")]
     digest: CredentialId,
     role: String,
-    created_by: Option<String>,
-    expires_at: i64,
+    created_by: Option<Handle>,
+    expires_at: TimestampMs,
 }
 
 impl InviteRow {
@@ -66,7 +68,7 @@ pub struct InviteGrant {
 pub async fn insert(
     db: impl SqliteExecutor<'_>,
     credential: &Credential,
-    handle: Option<&str>,
+    handle: Option<&Handle>,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO tokens (digest, kind, handle, project_id, label, created_at)
@@ -86,8 +88,8 @@ pub async fn insert(
 /// A person's live sessions and machine tokens, newest first.
 pub async fn of_person(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
-    now: i64,
+    handle: &Handle,
+    now: TimestampMs,
 ) -> Result<Vec<Credential>, ApiError> {
     let rows: Vec<CredentialRow> = sqlx::query_as(
         "SELECT digest, kind, label, project_id, created_at, expires_at, last_used_at
@@ -125,7 +127,7 @@ pub async fn devices(
 pub async fn delete_of_person(
     db: impl SqliteExecutor<'_>,
     digest: &CredentialId,
-    handle: &str,
+    handle: &Handle,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("DELETE FROM tokens WHERE digest = ?1 AND handle = ?2 RETURNING label")
         .bind(digest)
@@ -174,7 +176,7 @@ pub async fn insert_invite(
 pub async fn invites(
     db: impl SqliteExecutor<'_>,
     project: &ProjectId,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<Vec<Invite>, ApiError> {
     let rows: Vec<InviteRow> = sqlx::query_as(
         "SELECT digest, role, created_by, expires_at FROM invites
@@ -206,7 +208,7 @@ pub async fn delete_invite(
 pub async fn take_invite(
     db: impl SqliteExecutor<'_>,
     digest: &TokenDigest,
-    now: i64,
+    now: TimestampMs,
 ) -> sqlx::Result<Option<InviteGrant>> {
     sqlx::query_as(
         "DELETE FROM invites WHERE digest = ?1 AND expires_at > ?2

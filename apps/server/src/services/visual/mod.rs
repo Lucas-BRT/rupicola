@@ -299,7 +299,7 @@ pub async fn diff_images(
                 kind: ParentKind::Input,
             },
         ],
-        captured_at: now_ms(),
+        captured_at: now_ms().get(),
         status: CaptureStatus::Complete,
         blocker: None,
         environment: RecordEnvironment {

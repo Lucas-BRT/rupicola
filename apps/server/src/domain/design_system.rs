@@ -1,6 +1,7 @@
 //! Design system domain rules: token/contrast validation, fingerprinting and version lifecycle.
 
 use crate::domain::{ApiError, secret::now_ms};
+use rupicola_api::Handle;
 use rupicola_api::{
     Document, Outcome, SystemAction, SystemActionForm, SystemNote, SystemPhase, SystemReport,
     SystemVersion,
@@ -138,7 +139,7 @@ pub struct Stored {
     pub id: String,
     pub generation: i64,
     pub parent: Option<String>,
-    pub author: String,
+    pub author: Handle,
     pub phase: SystemPhase,
     pub document: Document,
     pub notes: Vec<SystemNote>,
@@ -147,7 +148,7 @@ pub struct Stored {
 
 impl Stored {
     #[must_use]
-    pub fn draft(parent: Option<String>, author: String, document: Document) -> Self {
+    pub fn draft(parent: Option<String>, author: Handle, document: Document) -> Self {
         Self {
             id: uuid::Uuid::now_v7().to_string(),
             generation: 0,
@@ -180,17 +181,17 @@ impl Stored {
         Ok(())
     }
 
-    pub fn note(&mut self, actor: &str, action: &str, target: &str, text: String) {
+    pub fn note(&mut self, actor: &Handle, action: &str, target: &str, text: String) {
         self.notes.push(SystemNote {
             actor: actor.to_owned(),
-            time: now_ms() / 1000,
+            time: now_ms().get() / 1000,
             action: action.to_owned(),
             target: target.to_owned(),
             text,
         });
     }
 
-    pub fn review(&mut self, actor: &str, form: &SystemActionForm) -> Result<(), ApiError> {
+    pub fn review(&mut self, actor: &Handle, form: &SystemActionForm) -> Result<(), ApiError> {
         if form.note.len() > MAX_NOTE_BYTES || self.notes.len() >= MAX_NOTES {
             return Err(ApiError::invalid(
                 "the note is too long or the version has too many",

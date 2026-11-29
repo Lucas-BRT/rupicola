@@ -2,6 +2,8 @@
 //! edit set since, with the history of every edit.
 
 use crate::CaptureId;
+use crate::Handle;
+use crate::TimestampMs;
 use crate::record::{ParentKind, ParentRef};
 use serde::{Deserialize, Serialize};
 
@@ -28,11 +30,11 @@ pub struct ParentEdge {
 pub struct LineageEvent {
     /// The generation the change produced.
     pub generation: i64,
-    pub actor: String,
+    pub actor: Handle,
     pub reason: String,
     pub before: Vec<ParentRef>,
     pub after: Vec<ParentRef>,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
 }
 
 /// `GET /v1/captures/{id}/parents`.
@@ -61,7 +63,7 @@ pub struct LineageNode {
     pub id: CaptureId,
     pub scenario: String,
     pub series: Option<String>,
-    pub created_at: i64,
+    pub created_at: TimestampMs,
     /// Whether the capture was removed; it stays in the graph as a tombstone.
     pub deleted: bool,
 }

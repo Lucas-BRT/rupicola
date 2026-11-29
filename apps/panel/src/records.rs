@@ -2,7 +2,9 @@
 //! reads them through the [`Api`] and shapes each into the view model the screens render.
 
 use super::{PageResult, backend, media, project::AssetOption};
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{
     ComparisonView, DesignEntry, Fix, FixStatus, Problem as ApiProblem, ProblemOrigin,
     ProblemStatus, Severity,
@@ -128,12 +130,12 @@ pub struct FixRecord {
     pub created_at_ms: u64,
 }
 
-pub(crate) fn millis(value: i64) -> u64 {
-    u64::try_from(value).unwrap_or_default()
+pub(crate) fn millis(value: TimestampMs) -> u64 {
+    u64::try_from(value.get()).unwrap_or_default()
 }
 
-fn author(name: Option<String>) -> String {
-    name.unwrap_or_else(|| UNKNOWN_AUTHOR.to_owned())
+fn author(name: Option<Handle>) -> String {
+    name.map_or_else(|| UNKNOWN_AUTHOR.to_owned(), Handle::into_inner)
 }
 
 /// The artifact a media URL of this panel serves; text that is no such URL is returned as is.
@@ -354,8 +356,8 @@ mod tests {
             selections: vec![],
             comments: vec![],
             author: None,
-            created_at: SECOND_MS,
-            updated_at: SECOND_MS,
+            created_at: rupicola_api::TimestampMs::new(SECOND_MS),
+            updated_at: rupicola_api::TimestampMs::new(SECOND_MS),
         }
     }
 
@@ -422,18 +424,18 @@ mod tests {
                     verification: String::new(),
                     evidence: Some(rupicola_api::ArtifactId::parse(ARTIFACT).unwrap()),
                 },
-                created_at: SECOND_MS,
+                created_at: rupicola_api::TimestampMs::new(SECOND_MS),
             }],
             reviews: vec![Review {
-                author: Some("ada".to_owned()),
+                author: Some(rupicola_api::Handle::from("ada")),
                 outcome: FixStatus::Approved,
                 comment: "ok".to_owned(),
-                created_at: SECOND_MS,
+                created_at: rupicola_api::TimestampMs::new(SECOND_MS),
             }],
             mismatch_override_reason: None,
             author: None,
-            created_at: SECOND_MS,
-            updated_at: SECOND_MS,
+            created_at: rupicola_api::TimestampMs::new(SECOND_MS),
+            updated_at: rupicola_api::TimestampMs::new(SECOND_MS),
         };
         let shaped = fix_of(fix);
         assert_eq!(shaped.status, FixStatus::Approved);

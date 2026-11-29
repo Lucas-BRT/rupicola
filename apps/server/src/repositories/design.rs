@@ -1,7 +1,9 @@
 //! The `design_entries` table.
 
 use crate::domain::ApiError;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{DesignEntry, NewDesignEntry};
 use sqlx::SqliteExecutor;
 
@@ -35,8 +37,8 @@ struct Row {
     reference: Option<String>,
     #[row(group = entry, opt_parse)]
     evidence: Option<String>,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// A project's records, newest first.
@@ -82,8 +84,8 @@ pub async fn insert(
     id: &str,
     project: &ProjectId,
     form: &NewDesignEntry,
-    author: Option<&str>,
-    now: i64,
+    author: Option<&Handle>,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO design_entries (id, project_id, kind, status, title, note, surface,

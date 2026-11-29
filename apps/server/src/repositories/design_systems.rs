@@ -4,6 +4,7 @@ use crate::{
     domain::{ApiError, design_system::Stored, secret::now_ms},
     repositories::corrupt,
 };
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::SystemItem;
 use sqlx::{SqliteConnection, SqliteExecutor};
@@ -26,7 +27,7 @@ struct ListRow {
 #[derive(sqlx::FromRow)]
 struct ReadRow {
     parent_id: Option<String>,
-    author: String,
+    author: Handle,
     phase: String,
     generation: i64,
     document: String,

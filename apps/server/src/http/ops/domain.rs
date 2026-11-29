@@ -283,7 +283,7 @@ impl CapturePublishOps for ServerOps {
             revision: req.revision.clone().filter(|r| !r.trim().is_empty()),
             series: format!("{scenario}@{vp_tag}@{theme_tag}"),
             parents: Vec::new(),
-            captured_at: now_ms(),
+            captured_at: now_ms().get(),
             status: CaptureStatus::Complete,
             blocker: None,
             environment: RecordEnvironment {

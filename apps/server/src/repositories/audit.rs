@@ -3,7 +3,9 @@
 use crate::domain::secret::now_ms;
 use rupicola_api::AuditEvent;
 use rupicola_api::AuditEventId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use sqlx::SqliteExecutor;
 
 /// An `audit_events` row.
@@ -11,9 +13,9 @@ use sqlx::SqliteExecutor;
 struct AuditRow {
     #[sqlx(try_from = "String")]
     id: AuditEventId,
-    actor: String,
+    actor: Handle,
     event: String,
-    occurred_at: i64,
+    occurred_at: TimestampMs,
     detail: Option<String>,
 }
 

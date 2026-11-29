@@ -32,7 +32,7 @@ pub async fn access(
     if principal.admin {
         return Ok(Access::Person(Role::Owner));
     }
-    projects::role(&state.db, project, principal.handle.as_deref())
+    projects::role(&state.db, project, principal.handle.as_ref())
         .await?
         .as_deref()
         .and_then(|text| text.parse().ok())

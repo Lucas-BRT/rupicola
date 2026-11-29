@@ -4,9 +4,11 @@
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
 use rupicola_api::FixId;
+use rupicola_api::Handle;
 use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
+use rupicola_api::TimestampMs;
 mod batch;
 
 pub use batch::list_details;
@@ -30,7 +32,7 @@ struct SummaryRow {
     status: String,
     #[row(try_from)]
     problems: i64,
-    updated_at: i64,
+    updated_at: TimestampMs,
 }
 
 /// A `fixes` row; its problems, tactics, files, comparisons, steps and reviews live in their
@@ -43,9 +45,9 @@ pub(super) struct FixRow {
     git_ref: Option<String>,
     status: String,
     mismatch_override_reason: Option<String>,
-    author: Option<String>,
-    created_at: i64,
-    updated_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
+    updated_at: TimestampMs,
 }
 
 /// A `fix_comparisons` row.
@@ -118,18 +120,18 @@ pub(super) struct StepRow {
     #[row(group = step, rename = "evidence")]
     #[row(opt_parse)]
     evidence_artifact_id: Option<String>,
-    created_at: i64,
+    created_at: TimestampMs,
 }
 
 /// A `fix_reviews` row.
 #[derive(sqlx::FromRow, rupicola_macros::RowInto)]
 #[row(try_into = Review)]
 pub(super) struct ReviewRow {
-    author: Option<String>,
+    author: Option<Handle>,
     #[row(parse)]
     outcome: String,
     comment: String,
-    created_at: i64,
+    created_at: TimestampMs,
 }
 
 /// The project that owns `fix`, if it exists.
@@ -226,8 +228,8 @@ pub async fn insert(
     id: &FixId,
     project: &ProjectId,
     form: &NewFix,
-    author: Option<&str>,
-    now: i64,
+    author: Option<&Handle>,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     let override_reason = form
         .mismatch_override_reason
@@ -270,7 +272,7 @@ pub async fn set_problem_status(
     tx: &mut SqliteConnection,
     problem: &ProblemId,
     status: ProblemStatus,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query("UPDATE problems SET status = ?2, updated_at = ?3 WHERE id = ?1")
         .bind(problem)
@@ -286,7 +288,7 @@ pub async fn insert_details(
     tx: &mut SqliteConnection,
     id: &FixId,
     form: &NewFix,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     for tactic in &form.tactics {
         sqlx::query("INSERT OR IGNORE INTO fix_tactics (fix_id, tactic) VALUES (?1, ?2)")
@@ -338,7 +340,7 @@ pub async fn insert_step(
     tx: &mut SqliteConnection,
     fix: &FixId,
     step: &NewStep,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO fix_steps (id, fix_id, position, title, detail, verification,
@@ -358,7 +360,11 @@ pub async fn insert_step(
 }
 
 /// Updates `fixes.updated_at` inside `tx`.
-pub async fn touch(tx: &mut SqliteConnection, fix: &FixId, now: i64) -> Result<(), ApiError> {
+pub async fn touch(
+    tx: &mut SqliteConnection,
+    fix: &FixId,
+    now: TimestampMs,
+) -> Result<(), ApiError> {
     sqlx::query("UPDATE fixes SET updated_at = ?2 WHERE id = ?1")
         .bind(fix)
         .bind(now)
@@ -433,10 +439,10 @@ pub async fn list(db: &SqlitePool, project: &ProjectId) -> Result<Vec<FixSummary
 pub async fn apply_review(
     tx: &mut SqliteConnection,
     fix: &FixId,
-    author: Option<&str>,
+    author: Option<&Handle>,
     outcome: FixStatus,
     comment: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<Vec<ProblemId>, ApiError> {
     sqlx::query(
         "INSERT INTO fix_reviews (id, fix_id, author, outcome, comment, created_at)

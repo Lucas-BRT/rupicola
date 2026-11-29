@@ -304,7 +304,7 @@ mod tests {
                         kind: rupicola_api::TokenKind::Device,
                         project_id: Some(rupicola_api::ProjectId::parse("demo").unwrap()),
                         label: form.label.clone(),
-                        created_at: 1,
+                        created_at: rupicola_api::TimestampMs::new(1),
                         last_used_at: None,
                         expires_at: None,
                     },

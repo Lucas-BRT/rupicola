@@ -7,6 +7,7 @@ use crate::{
     services::access::{require_publisher, require_reader},
     state::AppState,
 };
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
 use rupicola_api::{NewSelection, Role, Selection};
@@ -21,7 +22,7 @@ use sqlx::SqliteConnection;
 pub async fn keep(
     tx: &mut SqliteConnection,
     project: &ProjectId,
-    author: Option<&str>,
+    author: Option<&Handle>,
     form: &NewSelection,
 ) -> Result<SelectionId, ApiError> {
     let label = selection::validate(form)?;
@@ -64,7 +65,7 @@ pub async fn create(
 ) -> Result<Selection, ApiError> {
     require_publisher(state, principal, project, Role::Reviewer).await?;
     let mut tx = state.db.begin().await?;
-    let id = keep(&mut tx, project, principal.handle.as_deref(), form).await?;
+    let id = keep(&mut tx, project, principal.handle.as_ref(), form).await?;
     tx.commit().await?;
     let kept = selections::load(&state.db, std::slice::from_ref(&id)).await?;
     kept.into_iter().next().ok_or(ApiError::NotFound)

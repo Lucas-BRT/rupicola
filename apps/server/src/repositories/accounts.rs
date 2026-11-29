@@ -1,10 +1,12 @@
 //! The `accounts` table.
 
+use rupicola_api::Handle;
+use rupicola_api::TimestampMs;
 use sqlx::SqliteExecutor;
 
 pub async fn password_hash(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
+    handle: &Handle,
 ) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("SELECT password_hash FROM accounts WHERE handle = ?1")
         .bind(handle)
@@ -14,7 +16,7 @@ pub async fn password_hash(
 
 pub async fn set_password(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
+    handle: &Handle,
     password_hash: &str,
 ) -> sqlx::Result<()> {
     sqlx::query("UPDATE accounts SET password_hash = ?1 WHERE handle = ?2")
@@ -25,7 +27,7 @@ pub async fn set_password(
         .map(drop)
 }
 
-pub async fn exists(db: impl SqliteExecutor<'_>, handle: &str) -> sqlx::Result<bool> {
+pub async fn exists(db: impl SqliteExecutor<'_>, handle: &Handle) -> sqlx::Result<bool> {
     let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM accounts WHERE handle = ?1")
         .bind(handle)
         .fetch_optional(db)
@@ -36,9 +38,9 @@ pub async fn exists(db: impl SqliteExecutor<'_>, handle: &str) -> sqlx::Result<b
 /// Creates an ordinary account; `false` when the handle is taken.
 pub async fn create(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
+    handle: &Handle,
     password_hash: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> sqlx::Result<bool> {
     let created = sqlx::query(
         "INSERT INTO accounts (handle, password_hash, admin, created_at) VALUES (?1, ?2, 0, ?3)
@@ -63,9 +65,9 @@ pub async fn admin_exists(db: impl SqliteExecutor<'_>) -> sqlx::Result<bool> {
 /// Creates the first administrator; `false` when one already exists.
 pub async fn create_first_admin(
     db: impl SqliteExecutor<'_>,
-    handle: &str,
+    handle: &Handle,
     password_hash: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> sqlx::Result<bool> {
     let created = sqlx::query(
         "INSERT OR IGNORE INTO accounts (handle, password_hash, admin, created_at)

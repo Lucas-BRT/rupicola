@@ -287,8 +287,8 @@ pub async fn access_lists(
         .map_err(|e| auth::api_error(&e))?
         .into_iter()
         .map(|member| AccessItem {
-            key: member.handle.clone(),
-            label: member.handle,
+            key: member.handle.as_str().to_owned(),
+            label: member.handle.into_inner(),
             detail: member.role.to_string(),
         })
         .collect();
@@ -301,7 +301,7 @@ pub async fn access_lists(
         .map(|event| AccessItem {
             key: event.occurred_at.to_string(),
             label: event.event,
-            detail: event.actor,
+            detail: event.actor.into_inner(),
         })
         .collect();
     Ok((members, audit))

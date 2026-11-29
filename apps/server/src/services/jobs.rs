@@ -81,7 +81,7 @@ pub async fn create(
             fix: form.fix.as_ref(),
             trees: &form.trees,
             cells_total: u32::try_from(cells).map_err(anyhow::Error::from)?,
-            created_by: principal.handle.as_deref(),
+            created_by: principal.handle.as_ref(),
             now: now_ms(),
             plan_spec: None,
             parent_capture_id: None,
@@ -130,7 +130,7 @@ pub async fn recapture_from_capture(
             fix: form.fix.as_ref(),
             trees: &trees,
             cells_total: u32::try_from(trees.len()).map_err(anyhow::Error::from)?,
-            created_by: principal.handle.as_deref(),
+            created_by: principal.handle.as_ref(),
             now: now_ms(),
             plan_spec: Some(&norm),
             parent_capture_id: Some(capture_id),
@@ -468,7 +468,7 @@ async fn replace_isolated_selections(
             let sel_id = keep(
                 tx,
                 project,
-                principal.handle.as_deref(),
+                principal.handle.as_ref(),
                 &NewSelection {
                     label: label.to_owned(),
                     items,

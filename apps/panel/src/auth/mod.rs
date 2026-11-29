@@ -43,7 +43,7 @@ mod tests {
     fn me(kind: TokenKind, admin: bool) -> Me {
         Me {
             kind,
-            handle: Some(HANDLE.to_owned()),
+            handle: Some(rupicola_api::Handle::from(HANDLE)),
             admin,
             project: None,
         }
@@ -62,7 +62,7 @@ mod tests {
         Project {
             id: rupicola_api::ProjectId::parse(id).unwrap(),
             label: id.to_owned(),
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
             role: Some(role),
         }
     }

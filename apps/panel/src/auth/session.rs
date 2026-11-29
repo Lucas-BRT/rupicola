@@ -33,7 +33,7 @@ pub async fn identify(api: &dyn Api, session: &str) -> PageResult<Account> {
 fn account_of(me: Me, session: &str) -> PageResult<Account> {
     match (me.kind, me.handle) {
         (TokenKind::Session, Some(handle)) => Ok(Account {
-            handle,
+            handle: handle.into_inner(),
             owner: me.admin,
             session: session.to_owned(),
             csrf: csrf_for(session),
@@ -152,7 +152,7 @@ pub async fn login(
     check_form(&panel, &headers, &form)?;
     let handle = form.handle.trim().to_ascii_lowercase();
     let attempt = SignIn {
-        handle: handle.clone(),
+        handle: handle.as_str().into(),
         password: form.password,
     };
     match panel.api.sign_in(&attempt).await {
@@ -202,7 +202,7 @@ pub async fn register(
         panel
             .api
             .setup(&Setup {
-                handle: handle.clone(),
+                handle: handle.as_str().into(),
                 password: form.password,
                 code: (!code.is_empty()).then_some(code),
             })
@@ -212,7 +212,7 @@ pub async fn register(
             .api
             .register(&Register {
                 code: code.into(),
-                handle: handle.clone(),
+                handle: handle.as_str().into(),
                 password: form.password,
             })
             .await
@@ -240,7 +240,7 @@ pub async fn register(
 
 /// Keeps the backend's session token in a cookie and goes to the dashboard.
 fn start_session(panel: &Panel, session: &rupicola_api::SessionToken) -> Response {
-    let age = ((session.expires_at / MS_PER_SEC) - now()).max(1);
+    let age = ((session.expires_at.get() / MS_PER_SEC) - now()).max(1);
     let mut response = redirect("/dashboard");
     response.headers_mut().append(
         header::SET_COOKIE,

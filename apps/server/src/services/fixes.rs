@@ -20,6 +20,7 @@ use rupicola_api::ArtifactId;
 use rupicola_api::FixId;
 use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{
     CapturePlanSpec, ComparisonView, Fix, FixSelectionLink, FixSelectionRole, FixStatus,
     FixSummary, NewFix, NewReview, NewSelection, NewStep, ProblemStatus, Role, SelectionItem,
@@ -261,15 +262,7 @@ pub async fn create(
         .map_err(anyhow::Error::from)?;
     let now = now_ms();
     let mut tx = state.db.begin().await?;
-    fixes::insert(
-        &mut tx,
-        &id,
-        project,
-        form,
-        principal.handle.as_deref(),
-        now,
-    )
-    .await?;
+    fixes::insert(&mut tx, &id, project, form, principal.handle.as_ref(), now).await?;
     for problem in &problems {
         fixes::link_problem(&mut tx, &id, problem).await?;
         fixes::set_problem_status(&mut tx, problem, ProblemStatus::InProgress, now).await?;
@@ -280,7 +273,7 @@ pub async fn create(
         .into_iter()
         .enumerate()
     {
-        let selection = keep(&mut tx, project, principal.handle.as_deref(), &proof).await?;
+        let selection = keep(&mut tx, project, principal.handle.as_ref(), &proof).await?;
         let position = i64::try_from(position).map_err(anyhow::Error::from)?;
         fixes::cite(&mut tx, project, &id, selection.as_str(), role, position).await?;
     }
@@ -361,7 +354,7 @@ pub async fn review(
     let problems = fixes::apply_review(
         &mut tx,
         id,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         form.outcome,
         &form.comment,
         now,
@@ -393,7 +386,7 @@ async fn enqueue_integrated_recaptures(
     principal: &Principal,
     project: &ProjectId,
     approved_fix_id: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     let pending = fixes::pending_with_refs(&state.db, project, approved_fix_id).await?;
     if pending.is_empty() {
@@ -432,7 +425,7 @@ async fn enqueue_integrated_recaptures(
                 fix: Some(&pending_id),
                 trees: &trees,
                 cells_total: u32::try_from(cells).map_err(anyhow::Error::from)?,
-                created_by: principal.handle.as_deref(),
+                created_by: principal.handle.as_ref(),
                 now,
                 plan_spec: None,
                 parent_capture_id: None,

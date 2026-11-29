@@ -3,8 +3,10 @@
 use crate::domain::ApiError;
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{Fragment, Selection, SelectionItem};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
@@ -15,8 +17,8 @@ struct HeadRow {
     #[sqlx(try_from = "String")]
     id: SelectionId,
     label: String,
-    author: Option<String>,
-    created_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
 }
 
 /// A `selection_items` row.
@@ -37,8 +39,8 @@ pub async fn insert(
     id: &str,
     project: &ProjectId,
     label: &str,
-    author: Option<&str>,
-    created_at: i64,
+    author: Option<&Handle>,
+    created_at: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO selections (id, project_id, label, author, created_at)

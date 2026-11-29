@@ -45,7 +45,7 @@ pub async fn create(
         &id,
         project,
         &form,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         now_ms(),
     )
     .await?;

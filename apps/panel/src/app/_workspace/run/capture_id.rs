@@ -428,7 +428,7 @@ mod tests {
             blocker: None,
             inspection: Inspection::Pending,
             environment: Environment::default(),
-            created_at: 0,
+            created_at: rupicola_api::TimestampMs::new(0),
             checkpoints: vec![Checkpoint {
                 id: "hero".to_owned(),
                 artifact: Artifact {
@@ -501,7 +501,7 @@ mod tests {
                     label: form.label.clone(),
                     items: form.items.clone(),
                     author: None,
-                    created_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
                 })
             });
         api.expect_cite_problem_selection()
@@ -525,8 +525,8 @@ mod tests {
                     selections: Vec::new(),
                     comments: Vec::new(),
                     author: None,
-                    created_at: 0,
-                    updated_at: 0,
+                    created_at: rupicola_api::TimestampMs::new(0),
+                    updated_at: rupicola_api::TimestampMs::new(0),
                 })
             });
 

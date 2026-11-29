@@ -459,7 +459,7 @@ fn build_sampled_record(
             id: parent_capture_id,
             kind: ParentKind::Input,
         }],
-        captured_at: now_ms(),
+        captured_at: now_ms().get(),
         status: CaptureStatus::Complete,
         blocker: None,
         environment: RecordEnvironment {

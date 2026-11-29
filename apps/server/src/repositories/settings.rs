@@ -1,6 +1,8 @@
 //! The `server_settings` and `project_settings` tables.
 
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use sqlx::SqliteExecutor;
 
 /// A stored setting, as text.
@@ -30,8 +32,8 @@ pub async fn set_server(
     db: impl SqliteExecutor<'_>,
     key: &str,
     value: &str,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO server_settings (key, value, generation, updated_by, updated_at)
@@ -61,8 +63,8 @@ pub async fn set_project(
     project: &ProjectId,
     key: &str,
     value: &str,
-    actor: &str,
-    now: i64,
+    actor: &Handle,
+    now: TimestampMs,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO project_settings (project_id, key, value, generation, updated_by, updated_at)

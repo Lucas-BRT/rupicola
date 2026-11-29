@@ -2,6 +2,7 @@ use super::WorkspaceClient;
 use crate::{Api, Result};
 use async_trait::async_trait;
 use rupicola_api::CredentialId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::{
     AuditEvent, AuthSessionOps, Credential, Credentials, IssuedCredential, IssuedInvite,
@@ -65,8 +66,10 @@ impl<A: Api> ProjectAdminOps for WorkspaceClient<A> {
         self.api.members(&self.token, project).await
     }
 
-    async fn member_remove(&self, project: &ProjectId, handle: &str) -> Result<()> {
-        self.api.remove_member(&self.token, project, handle).await
+    async fn member_remove(&self, project: &ProjectId, handle: &Handle) -> Result<()> {
+        self.api
+            .remove_member(&self.token, project, handle.as_str())
+            .await
     }
 
     async fn invite_create(&self, project: &ProjectId, form: &NewInvite) -> Result<IssuedInvite> {

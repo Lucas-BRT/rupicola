@@ -3,7 +3,9 @@
 use crate::domain::ApiError;
 use rupicola_api::CaptureId;
 use rupicola_api::FixId;
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{Job, JobCapture, JobStatus, TreeSpec};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
@@ -22,10 +24,10 @@ struct JobRow {
     cells_done: i64,
     runner: Option<String>,
     error: Option<String>,
-    created_by: Option<String>,
-    created_at: i64,
-    started_at: Option<i64>,
-    finished_at: Option<i64>,
+    created_by: Option<Handle>,
+    created_at: TimestampMs,
+    started_at: Option<TimestampMs>,
+    finished_at: Option<TimestampMs>,
     plan_spec_json: Option<String>,
     parent_capture_id: Option<String>,
 }
@@ -96,8 +98,8 @@ pub struct NewRow<'a> {
     pub fix: Option<&'a FixId>,
     pub trees: &'a [TreeSpec],
     pub cells_total: u32,
-    pub created_by: Option<&'a str>,
-    pub now: i64,
+    pub created_by: Option<&'a Handle>,
+    pub now: TimestampMs,
     pub plan_spec: Option<&'a rupicola_api::CapturePlanSpec>,
     pub parent_capture_id: Option<&'a str>,
 }
@@ -216,7 +218,7 @@ pub async fn claim(
     project: &ProjectId,
     key: &str,
     runner: &str,
-    now: i64,
+    now: TimestampMs,
     lease_ms: i64,
 ) -> Result<Option<String>, ApiError> {
     Ok(sqlx::query_scalar(
@@ -245,7 +247,7 @@ pub async fn progress(
     id: &str,
     key: &str,
     cells_done: u32,
-    now: i64,
+    now: TimestampMs,
     lease_ms: i64,
 ) -> Result<bool, ApiError> {
     Ok(sqlx::query(
@@ -269,7 +271,7 @@ pub async fn complete(
     id: &str,
     key: &str,
     captures: &[JobCapture],
-    now: i64,
+    now: TimestampMs,
 ) -> Result<bool, ApiError> {
     let held = sqlx::query(
         "UPDATE capture_jobs SET status = 'done', cells_done = cells_total, finished_at = ?3,
@@ -309,7 +311,7 @@ pub async fn fail(
     id: &str,
     key: &str,
     error: &str,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<bool, ApiError> {
     Ok(sqlx::query(
         "UPDATE capture_jobs SET status = 'failed', error = ?3, finished_at = ?4,
@@ -327,7 +329,7 @@ pub async fn fail(
 }
 
 /// Cancels a job that has not finished. False when it already had.
-pub async fn cancel(db: &SqlitePool, id: &str, now: i64) -> Result<bool, ApiError> {
+pub async fn cancel(db: &SqlitePool, id: &str, now: TimestampMs) -> Result<bool, ApiError> {
     Ok(sqlx::query(
         "UPDATE capture_jobs SET status = 'cancelled', finished_at = ?2, lease_expires_at = NULL
          WHERE id = ?1 AND status IN ('queued', 'running')",
@@ -359,7 +361,7 @@ pub async fn latest_scenario_for_fix(
 pub async fn cancel_open_for_fix(
     db: &SqlitePool,
     fix_id: &FixId,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<u64, ApiError> {
     Ok(sqlx::query(
         "UPDATE capture_jobs SET status = 'cancelled', finished_at = ?2, lease_expires_at = NULL
@@ -393,7 +395,7 @@ mod tests {
                 trees: &[TreeSpec::default()],
                 cells_total: 4,
                 created_by: None,
-                now,
+                now: rupicola_api::TimestampMs::new(now),
                 plan_spec: None,
                 parent_capture_id: None,
             },
@@ -423,7 +425,7 @@ mod tests {
             &PROJECT.parse().unwrap(),
             "a",
             "ana",
-            START_MS,
+            rupicola_api::TimestampMs::new(START_MS),
             LEASE_MS,
         )
         .await
@@ -434,7 +436,7 @@ mod tests {
             &PROJECT.parse().unwrap(),
             "b",
             "bia",
-            START_MS,
+            rupicola_api::TimestampMs::new(START_MS),
             LEASE_MS,
         )
         .await
@@ -446,7 +448,7 @@ mod tests {
                 &PROJECT.parse().unwrap(),
                 "c",
                 "cid",
-                START_MS,
+                rupicola_api::TimestampMs::new(START_MS),
                 LEASE_MS
             )
             .await
@@ -455,30 +457,69 @@ mod tests {
         );
 
         assert!(
-            progress(&db, "old", "a", 3, START_MS, LEASE_MS)
-                .await
-                .unwrap()
+            progress(
+                &db,
+                "old",
+                "a",
+                3,
+                rupicola_api::TimestampMs::new(START_MS),
+                LEASE_MS
+            )
+            .await
+            .unwrap()
         );
         assert!(
-            !progress(&db, "old", "b", 4, START_MS, LEASE_MS)
-                .await
-                .unwrap()
+            !progress(
+                &db,
+                "old",
+                "b",
+                4,
+                rupicola_api::TimestampMs::new(START_MS),
+                LEASE_MS
+            )
+            .await
+            .unwrap()
         );
 
         // Only "old" kept reporting; "new" was abandoned and is taken over from the start.
         let later = START_MS + LEASE_MS + 1;
         assert!(
-            progress(&db, "old", "a", 3, later - 1, LEASE_MS)
-                .await
-                .unwrap()
-        );
-        let taken = claim(&db, &PROJECT.parse().unwrap(), "c", "cid", later, LEASE_MS)
+            progress(
+                &db,
+                "old",
+                "a",
+                3,
+                rupicola_api::TimestampMs::new(later - 1),
+                LEASE_MS
+            )
             .await
-            .unwrap();
+            .unwrap()
+        );
+        let taken = claim(
+            &db,
+            &PROJECT.parse().unwrap(),
+            "c",
+            "cid",
+            rupicola_api::TimestampMs::new(later),
+            LEASE_MS,
+        )
+        .await
+        .unwrap();
         assert_eq!(taken.as_deref(), Some("new"));
         let job = get(&db, "new").await.unwrap().unwrap();
         assert_eq!((job.runner.as_deref(), job.cells_done), (Some("cid"), 0));
-        assert!(!progress(&db, "new", "b", 1, later, LEASE_MS).await.unwrap());
+        assert!(
+            !progress(
+                &db,
+                "new",
+                "b",
+                1,
+                rupicola_api::TimestampMs::new(later),
+                LEASE_MS
+            )
+            .await
+            .unwrap()
+        );
     }
 
     #[tokio::test]
@@ -490,18 +531,39 @@ mod tests {
             &PROJECT.parse().unwrap(),
             "a",
             "ana",
-            START_MS,
+            rupicola_api::TimestampMs::new(START_MS),
             LEASE_MS,
         )
         .await
         .unwrap();
-        assert!(fail(&db, "job", "a", "no browser", START_MS).await.unwrap());
         assert!(
-            !progress(&db, "job", "a", 1, START_MS, LEASE_MS)
+            fail(
+                &db,
+                "job",
+                "a",
+                "no browser",
+                rupicola_api::TimestampMs::new(START_MS)
+            )
+            .await
+            .unwrap()
+        );
+        assert!(
+            !progress(
+                &db,
+                "job",
+                "a",
+                1,
+                rupicola_api::TimestampMs::new(START_MS),
+                LEASE_MS
+            )
+            .await
+            .unwrap()
+        );
+        assert!(
+            !cancel(&db, "job", rupicola_api::TimestampMs::new(START_MS))
                 .await
                 .unwrap()
         );
-        assert!(!cancel(&db, "job", START_MS).await.unwrap());
         let job = get(&db, "job").await.unwrap().unwrap();
         assert_eq!(job.status, JobStatus::Failed);
         assert_eq!(job.error.as_deref(), Some("no browser"));

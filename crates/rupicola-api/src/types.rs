@@ -136,6 +136,59 @@ entity_ids! {
     AuditEventId,
 }
 
+/// A person's user name, as stored and shown. Any text is accepted, so that a sign-in with a
+/// malformed name reaches the server and counts against its lockout.
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    NewType,
+)]
+#[serde(transparent)]
+pub struct Handle(String);
+
+/// A moment as Unix milliseconds.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    NewType,
+)]
+#[serde(transparent)]
+#[newtype(numeric)]
+pub struct TimestampMs(i64);
+
+impl TimestampMs {
+    /// The moment `millis` after this one; negative goes back. Saturates at the limits.
+    #[must_use]
+    pub const fn after_ms(self, millis: i64) -> Self {
+        Self(self.0.saturating_add(millis))
+    }
+
+    /// Milliseconds from `earlier` to this moment; negative if `earlier` is later.
+    #[must_use]
+    pub const fn ms_since(self, earlier: Self) -> i64 {
+        self.0.saturating_sub(earlier.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +213,14 @@ mod tests {
             assert!(shown.contains("[redacted]"), "{shown}");
             assert!(!shown.contains(text), "{shown}");
         }
+    }
+
+    #[test]
+    fn moments_are_plain_numbers_on_the_wire_and_never_overflow() {
+        let now = TimestampMs::new(1_000);
+        assert_eq!(serde_json::to_value(now).unwrap(), 1_000);
+        assert_eq!(now.after_ms(500).ms_since(now), 500);
+        assert_eq!(TimestampMs::new(i64::MAX).after_ms(1).get(), i64::MAX);
     }
 
     #[test]

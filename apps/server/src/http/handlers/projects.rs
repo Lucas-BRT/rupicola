@@ -9,6 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use rupicola_api::Handle;
 use rupicola_api::ProjectId;
 use rupicola_api::{AuditEvent, Member, MemberRole, NewProject, Project, ProjectUpdate};
 
@@ -58,14 +59,14 @@ pub async fn put_member(
     Json(form): Json<MemberRole>,
 ) -> Result<Json<Member>, ApiError> {
     let id = crate::http::extract::segment(&id)?;
-    projects::put_member(&state, &principal, &id, &handle, form.role)
+    projects::put_member(&state, &principal, &id, &handle.into(), form.role)
         .await
         .map(Json)
 }
 
 handler!(
     /// `DELETE /v1/projects/{id}/members/{handle}`
-    no_content delete_member(id: ProjectId, handle) => projects::delete_member
+    no_content delete_member(id: ProjectId, handle: Handle) => projects::delete_member
 );
 
 handler!(

@@ -3,9 +3,11 @@
 use crate::{domain::ApiError, repositories::selections};
 use rupicola_api::ArtifactId;
 use rupicola_api::CaptureId;
+use rupicola_api::Handle;
 use rupicola_api::ProblemId;
 use rupicola_api::ProjectId;
 use rupicola_api::SelectionId;
+use rupicola_api::TimestampMs;
 use rupicola_api::{
     Comment, NewProblem, Problem, ProblemPatch, ProblemStatus, ProblemSummary, Rule, Selection,
     Severity,
@@ -26,7 +28,7 @@ struct SummaryRow {
     #[row(parse)]
     origin: String,
     route: String,
-    updated_at: i64,
+    updated_at: TimestampMs,
 }
 
 /// A `problems` row; its rules, evidence and comments live in their own tables.
@@ -43,9 +45,9 @@ struct ProblemRow {
     theme: String,
     diagnosis: String,
     proposed_solution: String,
-    author: Option<String>,
-    created_at: i64,
-    updated_at: i64,
+    author: Option<Handle>,
+    created_at: TimestampMs,
+    updated_at: TimestampMs,
 }
 
 /// A `problem_rules` row.
@@ -63,9 +65,9 @@ struct RuleRow {
 struct CommentRow {
     #[row(try_from)]
     id: String,
-    author: Option<String>,
+    author: Option<Handle>,
     text: String,
-    created_at: i64,
+    created_at: TimestampMs,
 }
 
 impl ProblemRow {
@@ -139,8 +141,8 @@ pub async fn insert_with_status(
     project: &ProjectId,
     form: &NewProblem,
     status: ProblemStatus,
-    author: Option<&str>,
-    now: i64,
+    author: Option<&Handle>,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "INSERT INTO problems (id, project_id, title, status, severity, origin, route, viewport,
@@ -310,7 +312,7 @@ pub async fn update(
     tx: &mut SqliteConnection,
     id: &ProblemId,
     patch: &ProblemPatch,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE problems SET status = COALESCE(?2, status), severity = COALESCE(?3, severity),
@@ -351,7 +353,7 @@ pub async fn insert_comment(
 pub async fn touch(
     tx: &mut SqliteConnection,
     problem: &ProblemId,
-    now: i64,
+    now: TimestampMs,
 ) -> Result<(), ApiError> {
     sqlx::query("UPDATE problems SET updated_at = ?2 WHERE id = ?1")
         .bind(problem)

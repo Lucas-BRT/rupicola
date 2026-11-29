@@ -101,12 +101,12 @@ async fn insert_problem_in_tx(
         project,
         form,
         status,
-        principal.handle.as_deref(),
+        principal.handle.as_ref(),
         now,
     )
     .await?;
     for (position, proof) in proofs.iter().enumerate() {
-        let selection = keep(tx, project, principal.handle.as_deref(), proof).await?;
+        let selection = keep(tx, project, principal.handle.as_ref(), proof).await?;
         problems::cite(tx, project, &id, selection.as_str(), position).await?;
     }
     audit::record(
