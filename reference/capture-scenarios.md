@@ -1,84 +1,44 @@
-# Headless web capture
+# Capture bundles & web scenarios
 
-Use a v1 TOML scenario with an existing HTTP(S) preview for before and after runs. Each run launches its own headless Chromium context and writes a v1 manifest. Start the preview server with your project's normal command and use test accounts and fixture data.
+Use either **scenario jobs** (`scenario_put` + `job_create` executed by `rupicola-photographer`) or **direct MCP publication (`capture_publish`)** when capturing locally (e.g. against `127.0.0.1` or a native toolkit). Start the preview server with your project's normal command and use test accounts and fixture data.
 
-## Run a scenario
+## Direct publication via MCP (`capture_publish`)
 
-Install Node.js and Playwright with its Chromium browser. From the project directory, where Playwright is installed:
+Agents connected to Rupicola MCP do not need to shell out to the CLI to upload screenshots or recordings:
+
+- Pass `project`, `scenario`, optional `viewport` (`"1280x800"`), `theme` (`"dark"` | `"light"`), `revision`, and `members`.
+- Over remote `POST /mcp`, supply `data_base64` per member.
+- Over `rupicola mcp-bridge`, you can pass local `file_path` per member (or `bundle_dir` pointing at a `record.json` directory); the bridge streams missing blobs directly over binary HTTP (`PUT /v1/projects/{id}/blobs/{sha256}`) and forwards only the content hashes.
+- The response returns the stored `Capture` with every `artifact.id` ready for `problem_create`, `fix_create`, and `capture_review`.
+
+## Declarative web scenarios (`scenario_put` + `job_create`)
+
+Store declarative scenarios in `.rupicola/scenarios/*.toml` (or push them with `scenario_put`) and queue matrix runs with `job_create`. `rupicola-photographer` executes them using `rupicola-protocol`'s in-house Chromium CDP backend (`rupicola-capture`).
+
+Step kinds: `click`, `hover`, `fill`, `press` and `ready` need a `selector` (CSS). `scroll_into_view` needs a `selector` and does not move the pointer. `scroll` (`dx`, `dy` pixels), `scroll_to` (`x`, `y` offset) and `scroll_to_end` take an optional `selector`: the page when absent, otherwise that element (`scroll` uses its closest ancestor that scrolls). `wait` pauses `ms` milliseconds, at most `10_000` each and `30_000` in total. `checkpoint` takes `full_page: true` to shoot the whole scrollable page instead of the viewport. `clip` records `2..=60` samples spanning at most `10_000` ms (`interval_ms` `16..=5000`) around a `trigger` action.
+
+## CLI fallback (`rupicola publish`)
+
+When publishing a finished canonical `record.json` bundle outside MCP:
 
 ```sh
-npx playwright install chromium
-rupicola capture settings.toml --out .rupicola/captures/settings-before --video
+rupicola publish .rupicola/captures/settings-before --project settings-client --server-url https://rupicola.example.com
 ```
 
-Supply `--playwright-module /path/to/node_modules/playwright` when Playwright is installed elsewhere. Without `--video`, the run needs only Node.js and Playwright. MP4 previews additionally require an `ffmpeg` build with `libx264`. The output directory must be new. Exit code `0` means capture and requested artifact generation completed. A blocked run exits `1` and includes its blocker and any usable artifacts in the manifest. A scenario rejected before capture exits `1` with a validation message.
-
-A settings preview with a button and a visible popup can use this scenario:
-
-```toml
-version = 1
-name = "Settings popover"
-url = "http://127.0.0.1:4321/settings"
-revision = "before-focus-fix" # Optional identifier for the target revision.
-timeout_ms = 5000 # Optional per-operation timeout.
-
-[project]
-id = "settings-client"
-label = "Settings client"
-
-[profile]
-width = 800
-height = 600
-scale = 1.0
-locale = "en-US"
-color_scheme = "light"
-reduced_motion = false
-
-[[steps]]
-kind = "ready"
-selector = "#theme-options"
-
-[[steps]]
-kind = "checkpoint"
-id = "closed"
-
-[[steps]]
-kind = "clip"
-id = "open"
-samples = 16
-interval_ms = 40
-trigger = { kind = "click", selector = "#theme-options" }
-
-[[steps]]
-kind = "ready"
-selector = "#theme-panel"
-
-[[steps]]
-kind = "checkpoint"
-id = "opened"
-```
-
-Actions use Playwright locator selectors and support `click`, `hover`, `fill` (with `value`), `press` (with `key`), and `ready` (wait for a visible element). Checkpoints and clips need distinct IDs with ASCII letters, digits, hyphens or underscores. A clip captures a baseline, performs its trigger, then samples the viewport. Keep each clip at 2–60 post-trigger samples spanning at most 10 seconds. Use another profile for dark theme, a different viewport or reduced motion.
-
-In a Git checkout, omit `--out` to write directly to the local panel directory.
-Rupicola detects the project from Git or uses an explicit `rupicola link`.
-The `[project]` section is optional in this mode. With `--out`, supply that
-section to choose the project recorded in the manifest.
+`rupicola publish DIR` reads `record.json` and uploads only missing SHA-256 member blobs.
 
 ## Inspect a run
 
-Open the checkpoints and clip contact sheets. The clip's `analysis.json` records the pixel-change heuristic, sample indices, scheduled times and observed screenshot start times relative to the trigger. The baseline came before the trigger and uses a zero marker. When a preview exists, each retained frame includes a separate `video_ms` seek offset. Keep the timing difference in mind when judging apparent stalls, jumps or cuts. Screenshot sampling and the constant-frame-rate MP4 preview provide approximate motion evidence. They cannot establish compositor frame pacing.
+Inspect stored PNGs with `artifact_read` (using the returned `artifact.id` values) or in the panel. Compare the same checkpoint across runs in the panel (`Before/After` view). Record a concrete observation after inspecting the evidence with `capture_review` (`evidence_artifact_id` points at one of the capture's artifact IDs), and file deduplicated findings as project problems with `problem_analyze` or `problem_create`.
 
-The run retains the baseline, midpoint and last PNG, plus frames near changes or flagged steps where available. The manifest points to those frames and the analysis, contact sheet and optional MP4. The run removes the other PNG samples after processing.
+Capture status and inspection status are independent. After an authorized fix, rerun the same scenario with the updated `revision`, then inspect and record new observations.
 
-Compare the same checkpoint across runs with `rupicola diff` or use the optional local panel. Record a concrete observation after inspecting the evidence:
+## Progressive Video & Visual Inspection (Token-Efficient MCP Ladder)
 
-```sh
-rupicola capture-review .rupicola/captures/settings-before/manifest.json \
-  --note 'Popup becomes visible but keyboard focus stays on the toolbar button.' \
-  --evidence checkpoints/opened.png
-```
+When inspecting recorded UI clips (such as 60 FPS transitions) or comparing before/after screenshots through MCP, follow this ladder to avoid flooding context with raw frames:
 
-Capture status and inspection status are independent. The command appends a finding and marks inspection recorded. After an authorized fix, rerun the same scenario into a new directory with the updated revision, then inspect and record new observations. If an interrupted review leaves `.review.lock`, remove the empty lock directory only after confirming there is no review in progress.
-
-The [Playwright Browser API](https://playwright.dev/docs/api/class-browser) documents the context settings used here.
+1. **`media_probe`** — read dimensions, duration, FPS, and total frame count (0 images in context).
+2. **`media_motion_diff`** — detect numeric pixel/luminance spikes (flashes, flickers, layout jumps) as pure JSON before opening any PNG.
+3. **`media_contact_sheet`** — render one `cols x rows` contact-sheet PNG for single-image visual triage.
+4. **`media_sample_frames`** — extract frames progressively (`strategy: "coarse"` → `"bisect"` with `exclude_frames` → `"window"` at 60 FPS strictly around the suspect timestamps), then inspect only the targeted frames with `artifact_read`.
+5. **`visual_diff_images` + `visual_crop_region`** — compute changed bounding boxes and inspect only cropped regions instead of full-page screenshots.
